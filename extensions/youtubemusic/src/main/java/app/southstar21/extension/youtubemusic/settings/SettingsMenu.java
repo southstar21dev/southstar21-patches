@@ -87,6 +87,8 @@ public final class SettingsMenu {
     private final ArrayDeque<Page> stack = new ArrayDeque<>();
     /** Set while a page slides, so a quick second tap or back press can't mix up the pages. */
     private boolean animating;
+    /** A back press that came while a page slid: it goes back once the page is in place. */
+    private boolean backQueued;
     /** YouTube Music's own views, zoomed a little behind the menu as it opens. */
     private final List<View> behind = new ArrayList<>();
     /** Shades YouTube Music while the menu covers it. */
@@ -480,7 +482,10 @@ public final class SettingsMenu {
         view.setElevation(dp(2));
         animating = true;
         view.animate().translationX(0f).setDuration(PUSH_MS).setInterpolator(ease())
-                .withEndAction(() -> animating = false).start();
+                .withEndAction(() -> {
+                    animating = false;
+                    runQueuedBack();
+                }).start();
         previous.animate().translationX(-width * 0.3f).alpha(0.6f).setDuration(PUSH_MS).setInterpolator(ease())
                 .withEndAction(() -> previous.setVisibility(View.INVISIBLE)).start();
     }
@@ -497,7 +502,11 @@ public final class SettingsMenu {
 
     /** Slides the page on top away, then runs {@code then} with the page now on top. */
     private boolean pop(AfterPop then) {
-        if (animating) return true;
+        if (animating) {
+            // Not lost: it goes back once the page sliding now is in place, if there's a page to go back to.
+            if (stack.size() > 1 && !closing) backQueued = true;
+            return true;
+        }
         if (stack.size() <= 1 || pages.getChildCount() < 2) return false;
         stack.pop();
         animating = true;
@@ -542,8 +551,16 @@ public final class SettingsMenu {
                     pages.removeView(top);
                     animating = false;
                     if (then != null) then.run(fresh);
+                    runQueuedBack();
                 }).start();
         return true;
+    }
+
+    /** Goes back for a back press that came while a page slid. */
+    private void runQueuedBack() {
+        if (!backQueued) return;
+        backQueued = false;
+        if (!closing) pop();
     }
 
     /** Builds the page on top again in place, scrolled where it was, e.g. after a reset. */
