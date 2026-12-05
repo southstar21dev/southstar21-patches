@@ -484,17 +484,21 @@ final class MiniPlayerGlass implements ViewTreeObserver.OnPreDrawListener {
                 }
                 fullGlass.apply(relayout, now);
                 // YouTube Music fades its own song color in over the page while swiping between
-                // songs, over the blurred cover: kept clear while the player is open. Lightweight
-                // glass has no blurred cover: YouTube Music's own background stays as it is.
+                // songs, over the blurred cover: kept clear while the player is open. Without the
+                // blurred cover (lightweight glass, a neutral player color) YouTube Music's own
+                // background stays as it is.
                 if (pageBackground == null || !isInside(pageBackground)) {
                     pageBackground = pageBackgroundId == 0 ? null : page.findViewById(pageBackgroundId);
                 }
-                float pageAlpha = lightweight() ? 1f : 0f;
+                boolean own = ownBackground();
+                float pageAlpha = own ? 1f : 0f;
                 if (pageBackground != null && pageBackground.getAlpha() != pageAlpha) pageBackground.setAlpha(pageAlpha);
                 // Redrawn when the cover image changes (a new song), fading over from the old one.
-                // A video can't be drawn: the last cover stays behind it. Never with lightweight
-                // glass, which shows no blurred cover.
-                if (!lightweight()) {
+                // A video can't be drawn: the last cover stays behind it. Never without the
+                // blurred cover; drawn again from the current cover once it shows again.
+                if (own) {
+                    lastCover = null;
+                } else {
                     Drawable cover = coverImage();
                     boolean due = cover != null ? cover != lastCover
                             : !background.hasBackdrop() && now - lastBackdrop > 1000;
@@ -1345,9 +1349,15 @@ final class MiniPlayerGlass implements ViewTreeObserver.OnPreDrawListener {
         return controller;
     }
 
-    /** Lightweight glass (the settings menu's choice): no blurred cover behind the full player. */
-    private static boolean lightweight() {
-        return app.southstar21.extension.youtubemusic.settings.Settings.lightweightGlass();
+    /**
+     * Whether the full player keeps YouTube Music's own background instead of the blurred cover:
+     * with lightweight glass (the settings menu's choice), and with Neutral player color on,
+     * whose plain color is what was asked for behind the player.
+     */
+    private static boolean ownBackground() {
+        return app.southstar21.extension.youtubemusic.settings.Settings.lightweightGlass()
+                || app.southstar21.extension.youtubemusic.playercolor.PlayerColorPatch.isIncluded()
+                && app.southstar21.extension.youtubemusic.settings.Settings.playerColorEnabled();
     }
 
     /**
@@ -1384,9 +1394,9 @@ final class MiniPlayerGlass implements ViewTreeObserver.OnPreDrawListener {
 
         @Override
         public void draw(Canvas canvas) {
-            if (glassAlpha < 1f && lightweight()) {
-                // Lightweight glass: the full player keeps YouTube Music's own background, with
-                // no blurred cover recorded or drawn.
+            if (glassAlpha < 1f && ownBackground()) {
+                // Lightweight glass or a neutral player color: the full player keeps YouTube
+                // Music's own background, with no blurred cover recorded or drawn.
                 if (original != null) {
                     original.setAlpha(Math.round((1f - glassAlpha) * 255));
                     original.draw(canvas);
@@ -1599,8 +1609,9 @@ final class MiniPlayerGlass implements ViewTreeObserver.OnPreDrawListener {
          * art as last drawn, without recording anything again.
          */
         void drawUnder(Canvas canvas) {
-            if (original != null && glassAlpha < 1f && (glassAlpha > 0f || !hasBackdrop())) original.draw(canvas);
-            if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.S
+            boolean own = ownBackground();
+            if (original != null && glassAlpha < 1f && (own || glassAlpha > 0f || !hasBackdrop())) original.draw(canvas);
+            if (!own && android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.S
                     && canvas.isHardwareAccelerated()) {
                 paintBackdrop(canvas);
             }

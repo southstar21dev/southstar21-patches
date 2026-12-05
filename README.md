@@ -322,7 +322,7 @@ No hooks in YouTube Music's code: the extension hides the buttons after each lay
 
 ### Disable dynamic player color
 
-YouTube Music colors the full player's background from each song's album art, so it changes with every song. This patch keeps it one neutral color. It's off by default, both in Morphe Manager and once included: switch it on in the southstar21 Patches menu (*Neutral player color*), where the color can be chosen too: *YouTube Music* (the dark grey it shows between songs), *Black*, *Dark grey* or *Custom*, a color of your own picked with a hue and a shade slider (kept muted and dark so the player's white text stays readable). Changes apply to the player right away.
+YouTube Music colors the full player's background from each song's album art, so it changes with every song. This patch keeps it one neutral color. It's off by default, both in Morphe Manager and once included: switch it on in the southstar21 Patches menu (*Neutral player color*), where the color can be chosen too: *YouTube Music* (the dark grey it shows between songs), *Black*, *Dark grey* or *Custom*, a color of your own picked with a hue and a shade slider (kept muted and dark so the player's white text stays readable). With the full Liquid Glass style the neutral color also takes the place of the blurred album cover behind the player. Changes apply to the player right away.
 
 The Up next sheet (the queue you pull up over the player) takes on the song's colors as well. Its own switch, *Up next sheet*, keeps it the same neutral color, with or without the player's background. The lyrics have their own switch too, *Lyrics* (on by default): no song color and no blurred album art behind them, just the neutral color.
 
