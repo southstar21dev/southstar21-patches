@@ -21,13 +21,16 @@ import app.southstar21.extension.youtubemusic.settings.Settings;
  * <p>
  * Remember the filter: YouTube Music keeps the Library's page while it runs, but after a restart
  * the Library opens unfiltered. The chips at its top are Litho views in a horizontal strip, so
- * this notes which one is tapped (by where it sits along the strip, the same every time for the
- * same chips) and taps it again once the Library opened from its tab has its chips. Taps are
- * noticed through each chip's accessibility delegate, which a click always reports to.
+ * this notes which one is tapped (by its label, and where it sits along the strip in case no chip
+ * has that label) and taps it again once the Library opened from its tab has its chips. Taps are
+ * noticed through each chip's accessibility delegate, which a click always reports to. The chips
+ * a page shows first may not take a tap yet: until the filter shows, the tap is tried again.
  */
 @SuppressWarnings("unused")
 public final class LibraryTweaksPatch {
     private static final String LIBRARY = "FEmusic_library_landing";
+    /** The Library on its downloads, where YouTube Music opens it while it thinks it's offline. */
+    private static final String OFFLINE = "FEmusic_offline";
     private static final String LITHO_HOST = "com.facebook.litho.ComponentHost";
     /** How long after the Library opens its chips may still come. */
     private static final long WAIT_MS = 15_000;
@@ -40,6 +43,15 @@ public final class LibraryTweaksPatch {
     private static volatile long openedAt;
     /** Scrolls made to bring the chip in, for this opening. */
     private static int scrolls;
+    /** Taps this made on the chip, for this opening, and when it made the last one (uptime ms). */
+    private static int taps;
+    private static long lastTap;
+    /** Set while this taps a chip itself: that tap isn't the user's pick. */
+    private static boolean replaying;
+    /** How long a tap may take to show the filter before it's tried again, and how many tries. */
+    private static final long TAP_RETRY_MS = 800;
+    private static final int MAX_TAPS = 3;
+    private static final int MAX_SCROLLS = 4;
 
     private LibraryTweaksPatch() {
     }
@@ -71,9 +83,12 @@ public final class LibraryTweaksPatch {
     public static void onNavigate(Object command) {
         try {
             if (!isIncluded() || command == null) return;
-            onLibrary = LIBRARY.equals(browseId(command, null, 0));
+            String id = browseId(command, null, 0);
+            // Its downloads page is the Library too (its X clears the filter), but already filtered.
+            onLibrary = LIBRARY.equals(id) || OFFLINE.equals(id);
             scrolls = 0;
-            openedAt = onLibrary && Settings.rememberLibraryFilter() && Settings.libraryChip() >= 0
+            taps = 0;
+            openedAt = LIBRARY.equals(id) && Settings.rememberLibraryFilter() && Settings.libraryChip() >= 0
                     ? System.currentTimeMillis() : 0;
         } catch (Throwable t) {
             Log.e(YouTubeMusicHooks.TAG, "Library filter", t);
@@ -118,42 +133,98 @@ public final class LibraryTweaksPatch {
             openedAt = 0;
             return;
         }
-        if (filtered) {
-            openedAt = 0;
-            return;
-        }
         int target = Settings.libraryChip();
         if (target < 0) {
             openedAt = 0;
             return;
         }
+        // Filtered: the tap took, or YouTube Music kept the Library's page as it was.
+        if (filtered) {
+            openedAt = 0;
+            return;
+        }
+        if (taps > 0) {
+            // Not yet: a look again once it had time, then another tap.
+            if (android.os.SystemClock.uptimeMillis() - lastTap < TAP_RETRY_MS) return;
+            if (taps >= MAX_TAPS) {
+                openedAt = 0;
+                return;
+            }
+        }
+        // The chip with the label picked, if it's in the strip; otherwise the one at its place.
+        String label = Settings.libraryChipLabel();
+        if (label != null) {
+            for (int i = 0; i < strip.getChildCount(); i++) {
+                View chip = chipOf(strip.getChildAt(i));
+                if (chip != null && sameLabel(chip.getContentDescription(), label)) {
+                    tap(decor, strip, chip);
+                    return;
+                }
+            }
+            // Further along, maybe: the strip only has the chips on screen.
+            if (strip.canScrollHorizontally(1) && scrolls < MAX_SCROLLS) {
+                scrolls++;
+                strip.scrollBy(strip.getWidth() * 2 / 3, 0);
+                strip.post(() -> lookAgain(decor));
+                return;
+            }
+        }
         int offset = scrollOffset(strip);
         if (target < offset || target >= offset + strip.getWidth()) {
             // Off screen: bring it in, and look again once it has scrolled.
-            if (++scrolls > 3) {
+            if (++scrolls > MAX_SCROLLS) {
                 openedAt = 0;
                 return;
             }
             strip.scrollBy(target - offset - strip.getWidth() / 2, 0);
-            strip.post(() -> {
-                try {
-                    onLayout(decor);
-                } catch (Throwable t) {
-                    Log.e(YouTubeMusicHooks.TAG, "Library filter", t);
-                }
-            });
+            strip.post(() -> lookAgain(decor));
             return;
         }
         for (int i = 0; i < strip.getChildCount(); i++) {
             View wrapper = strip.getChildAt(i);
             if (target >= wrapper.getLeft() + offset && target < wrapper.getRight() + offset) {
                 View chip = chipOf(wrapper);
-                if (chip == null) return;
-                openedAt = 0;
-                chip.post(chip::performClick);
+                if (chip != null) tap(decor, strip, chip);
                 return;
             }
         }
+    }
+
+    /** Taps the chip (soon, as a tap would), then looks whether it took. */
+    private static void tap(ViewGroup decor, ViewGroup strip, View chip) {
+        taps++;
+        lastTap = android.os.SystemClock.uptimeMillis();
+        chip.post(() -> {
+            if (!chip.isAttachedToWindow()) return;
+            replaying = true;
+            try {
+                chip.performClick();
+            } finally {
+                replaying = false;
+            }
+        });
+        // The chips may not lay out again if the tap didn't take.
+        strip.postDelayed(() -> lookAgain(decor), TAP_RETRY_MS + 50);
+    }
+
+    private static void lookAgain(ViewGroup decor) {
+        try {
+            if (onLibrary && openedAt != 0) onLayout(decor);
+        } catch (Throwable t) {
+            Log.e(YouTubeMusicHooks.TAG, "Library filter", t);
+        }
+    }
+
+    /**
+     * Whether a chip's label is the one noted. YouTube Music labels a chip with its name at first
+     * ("Downloads") and with what it does once it's ready ("Show downloads"): either matches.
+     */
+    private static boolean sameLabel(CharSequence label, String noted) {
+        if (label == null || noted == null) return false;
+        String a = label.toString().trim().toLowerCase(java.util.Locale.ROOT);
+        String b = noted.trim().toLowerCase(java.util.Locale.ROOT);
+        if (a.isEmpty() || b.isEmpty()) return false;
+        return a.equals(b) || a.endsWith(" " + b) || b.endsWith(" " + a);
     }
 
     /** The Library's chip strip: under the header shown, a row of views each with a Litho chip. */
@@ -212,15 +283,23 @@ public final class LibraryTweaksPatch {
 
     /** Notes the chip tapped: one from the unfiltered row, or the clear button. */
     private static void onChipClicked(View chip) {
+        // This one's own tap, which may land on another chip if the strip changed meanwhile.
+        if (replaying) return;
         if (!(chip.getParent() instanceof View) || !(((View) chip.getParent()).getParent() instanceof ViewGroup)) return;
         View wrapper = (View) chip.getParent();
         ViewGroup strip = (ViewGroup) wrapper.getParent();
+        // A page left in the hierarchy, or one opened without the navigation this hears about.
+        if (!strip.isShown()) return;
+        // A pick of the user's ends any tap of this one's still to come.
+        openedAt = 0;
         if (isFiltered(strip)) {
             // The clear button: the Library opens on everything again.
-            if (strip.getChildAt(0) == wrapper) Settings.setLibraryChip(-1);
+            if (strip.getChildAt(0) == wrapper) Settings.setLibraryChip(-1, null);
             return;
         }
-        Settings.setLibraryChip(scrollOffset(strip) + (wrapper.getLeft() + wrapper.getRight()) / 2);
+        CharSequence label = chip.getContentDescription();
+        Settings.setLibraryChip(scrollOffset(strip) + (wrapper.getLeft() + wrapper.getRight()) / 2,
+                label == null ? null : label.toString());
     }
 
     /** Passes everything to the chip's own delegate (or the default) and notes its clicks. */

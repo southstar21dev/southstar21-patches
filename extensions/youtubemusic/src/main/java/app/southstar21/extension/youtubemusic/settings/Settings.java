@@ -45,6 +45,7 @@ public final class Settings {
     private static final String KEY_SEARCH_DOWNLOADS = "library_search_downloads";
     private static final String KEY_REMEMBER_FILTER = "library_remember_filter";
     private static final String KEY_LIBRARY_CHIP = "library_filter_chip";
+    private static final String KEY_LIBRARY_CHIP_LABEL = "library_filter_chip_label";
     private static final String KEY_HIDE_SMART_DOWNLOADS = "home_hide_smart_downloads";
     private static final String KEY_HIDDEN_SHELVES = "home_hidden_shelves";
     private static final String KEY_SEEN_SHELVES = "home_seen_shelves";
@@ -423,8 +424,19 @@ public final class Settings {
         return preferences == null ? -1 : preferences.getInt(KEY_LIBRARY_CHIP, -1);
     }
 
-    public static void setLibraryChip(int position) {
-        putInt(KEY_LIBRARY_CHIP, position);
+    /** Library tweaks: the last Library chip picked, by its label (its content description), or null. */
+    public static String libraryChipLabel() {
+        ensureLoaded();
+        return preferences == null ? null : preferences.getString(KEY_LIBRARY_CHIP_LABEL, null);
+    }
+
+    /** Notes the chip picked (its position along the chips, its label), or none with -1. */
+    public static void setLibraryChip(int position, String label) {
+        if (preferences == null) return;
+        android.content.SharedPreferences.Editor editor = preferences.edit().putInt(KEY_LIBRARY_CHIP, position);
+        if (position < 0 || label == null || label.isEmpty()) editor.remove(KEY_LIBRARY_CHIP_LABEL);
+        else editor.putString(KEY_LIBRARY_CHIP_LABEL, label);
+        editor.apply();
     }
 
     /** List cover size: an index into ListCoverSizePatch.SIZE_NAMES. */

@@ -405,7 +405,7 @@ Two Library options in the southstar21 Patches menu (*Library tweaks*), both on 
 
 LocalSearchUtils (found by its name, which R8 keeps as a string) asks a getter of the server's client settings whether to search downloads. The patch passes that getter's answer through the extension, which turns it on. YouTube Music checks the same getter to keep its AppSearch index of the downloads, so the index and the tab come on together.
 
-The Library's chips are Litho views in a horizontal strip under the page's header. Each chip's accessibility delegate is wrapped, as a click always reports to it, so the extension notes where along the strip the chip tapped sits (or that the filter was cleared). The patch hooks the navigation the bottom bar's tabs go through, and once the Library opened from its tab has its chips, the extension scrolls to that spot and taps the chip there. YouTube Music keeps the Library's page while it runs, so this matters after a restart.
+The Library's chips are Litho views in a horizontal strip under the page's header. Each chip's accessibility delegate is wrapped, as a click always reports to it, so the extension notes the chip tapped by its label and where along the strip it sits (or that the filter was cleared, also on the downloads page YouTube Music opens the Library on while it thinks it's offline). The patch hooks the navigation the bottom bar's tabs go through, and once the Library opened from its tab has its chips, the extension taps the chip with that label (scrolling along to find it), or the one at that spot if none has it. The first chips a page shows may not take a tap yet, so it taps again if the filter doesn't show. YouTube Music keeps the Library's page while it runs, so this matters after a restart.
 
 </details>
 
