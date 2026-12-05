@@ -189,6 +189,10 @@ public final class SettingsMenu {
             + "had. A shelf with a hidden title is hidden wherever YouTube Music shows it. Changes apply the next time "
             + "Home loads: pull it down to refresh.";
 
+    private static final String DISLIKE_HELP = "On, the dislike button is left out of the like and dislike "
+            + "button under the song, with no gap: like stays as a button of its own. It changes the next time "
+            + "YouTube Music builds the buttons, usually on the next song.";
+
     private static final String LIST_COVERS_TITLE = "List cover size";
     private static final String LIST_COVERS_DESCRIPTION = "Bigger covers next to the songs in your playlists.";
     private static final String LIST_COVERS_WHAT = "Songs in a playlist, and the rows of other lists built the same "
@@ -387,7 +391,7 @@ public final class SettingsMenu {
         if (PlayerTweaksPatch.isIncluded()) {
             if (patchCard.getChildCount() > 0) patchCard.addView(dividerView(true));
             patchCard.addView(navigationRow(Icons.Glyph.PLAYER, ACCENT, PLAYER_TITLE, shortDescription(PLAYER_DESCRIPTION),
-                    countOn(Settings.iconOnlyButtons(), Settings.hidePlayerCover(), Settings.hideMiniCover(),
+                    countOn(Settings.iconOnlyButtons(), Settings.hideDislike(), Settings.hidePlayerCover(), Settings.hideMiniCover(),
                             Settings.timeSize() != 0, Settings.coverSize() != 0, Settings.miniCoverSize() != 1,
                             Settings.keepPlayerOnMix(), Settings.miniSeek() != 0, Settings.miniDragSeek()),
                     () -> push(this::buildPlayerTweaksPage, true)));
@@ -665,6 +669,9 @@ public final class SettingsMenu {
                     PlayerTweaksPatch.refresh();
                 }));
         main.addView(dividerView(false));
+        main.addView(switchRow("Hide dislike", "Like stays, on its own.", DISLIKE_HELP,
+                Settings.hideDislike(), Settings::setHideDislike));
+        main.addView(dividerView(false));
         main.addView(switchRow("Hide album art", "Songs in the full player.", COVER_HELP,
                 Settings.hidePlayerCover(), on -> {
                     Settings.setHidePlayerCover(on);
@@ -740,6 +747,7 @@ public final class SettingsMenu {
 
     private void resetPlayerTweaks() {
         Settings.setIconOnlyButtons(false);
+        Settings.setHideDislike(false);
         Settings.setHidePlayerCover(false);
         Settings.setHideMiniCover(false);
         Settings.setCoverSize(0);

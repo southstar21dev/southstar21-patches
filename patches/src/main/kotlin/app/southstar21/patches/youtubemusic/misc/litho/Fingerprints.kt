@@ -1,4 +1,4 @@
-package app.southstar21.patches.youtubemusic.layout.home
+package app.southstar21.patches.youtubemusic.misc.litho
 
 import app.morphe.patcher.Fingerprint
 import com.android.tools.smali.dexlib2.AccessFlags

@@ -19,6 +19,7 @@ public final class Settings {
     private static final String KEY_NOTIFICATION_REPEAT = "notification_repeat";
     private static final String KEY_NOTIFICATION_HIDE_ART = "notification_hide_art";
     private static final String KEY_ICON_ONLY_BUTTONS = "player_icon_only_buttons";
+    private static final String KEY_HIDE_DISLIKE = "player_hide_dislike";
     /** The old single switch for both; read once, as both new ones' default. */
     private static final String KEY_HIDE_COVER = "player_hide_cover";
     private static final String KEY_HIDE_PLAYER_COVER = "player_hide_cover_player";
@@ -51,6 +52,7 @@ public final class Settings {
     private static volatile boolean notificationRepeat = true;
     private static volatile boolean notificationHideArt;
     private static volatile boolean iconOnlyButtons;
+    private static volatile boolean hideDislike;
     private static volatile boolean hidePlayerCover;
     private static volatile boolean hideMiniCover;
     private static volatile int coverSize;
@@ -86,6 +88,7 @@ public final class Settings {
         notificationRepeat = preferences.getBoolean(KEY_NOTIFICATION_REPEAT, true);
         notificationHideArt = preferences.getBoolean(KEY_NOTIFICATION_HIDE_ART, false);
         iconOnlyButtons = preferences.getBoolean(KEY_ICON_ONLY_BUTTONS, false);
+        hideDislike = preferences.getBoolean(KEY_HIDE_DISLIKE, false);
         boolean hideCover = preferences.getBoolean(KEY_HIDE_COVER, false);
         hidePlayerCover = preferences.getBoolean(KEY_HIDE_PLAYER_COVER, hideCover);
         hideMiniCover = preferences.getBoolean(KEY_HIDE_MINI_COVER, hideCover);
@@ -277,6 +280,17 @@ public final class Settings {
     public static void setHideMiniCover(boolean on) {
         hideMiniCover = on;
         put(KEY_HIDE_MINI_COVER, on);
+    }
+
+    /** Player tweaks: the dislike button left out of the like and dislike pill under the song. */
+    public static boolean hideDislike() {
+        ensureLoaded();
+        return hideDislike;
+    }
+
+    public static void setHideDislike(boolean on) {
+        hideDislike = on;
+        put(KEY_HIDE_DISLIKE, on);
     }
 
     /** Player tweaks: the album art's size in the full player, an index into PlayerTweaksPatch.COVER_SIZE_NAMES. */

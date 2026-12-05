@@ -680,6 +680,65 @@ public final class PlayerTweaksPatch {
     }
 
     private static final String LIKE_ICON_PATH = "|animated_like_icon.eml";
+    /** The like and dislike pill's halves: "...|video_action_button_pill.eml-fe|id|" and three containers. */
+    private static final String PILL_PATH = "|video_action_button_pill.eml";
+    private static final String HALF_SUFFIX = "|ContainerType|ContainerType|ContainerType|";
+    private static final byte[] THUMB_DOWN = "thumb_down".getBytes(java.nio.charset.StandardCharsets.ISO_8859_1);
+
+    /**
+     * Called by the component filter for each Litho component built. True for the halves of the
+     * like and dislike pill, while the dislike button is hidden: {@link #hide} tells them apart
+     * by their data (their paths are the same).
+     */
+    public static boolean mayHide(Object context) {
+        try {
+            if (!isIncluded() || !Settings.hideDislike()) return false;
+            CharSequence path = path(context);
+            if (path == null || !startsWith(path, ACTION_BAR_PATH) || !endsWith(path, HALF_SUFFIX)) return false;
+            String text = path.toString();
+            int pill = text.lastIndexOf(PILL_PATH);
+            if (pill < 0) return false;
+            // Right under the pill: its name, its id, then the three containers.
+            int bars = 0;
+            for (int i = pill + 1; i < text.length(); i++) if (text.charAt(i) == '|') bars++;
+            return bars == 5;
+        } catch (Throwable t) {
+            Log.e(YouTubeMusicHooks.TAG, "Hide dislike", t);
+            return false;
+        }
+    }
+
+    /**
+     * The dislike half: its data names its icon (thumb_down, outlined or filled), and unlike the
+     * like half (whose data names it too) it has no like animation. The line between the halves
+     * goes too: the only one with next to no data.
+     */
+    public static boolean hide(Object context, byte[] data) {
+        try {
+            if (data == null || !mayHide(context)) return false;
+            if (contains(data, LIKE_ANIMATION)) return false;
+            return contains(data, THUMB_DOWN) || data.length <= DIVIDER_MAX_BYTES;
+        } catch (Throwable t) {
+            Log.e(YouTubeMusicHooks.TAG, "Hide dislike", t);
+            return false;
+        }
+    }
+
+    private static final byte[] LIKE_ANIMATION =
+            "like-button-animation".getBytes(java.nio.charset.StandardCharsets.ISO_8859_1);
+    /** The line between the halves has only its size and color (42 bytes on 9.46.51). */
+    private static final int DIVIDER_MAX_BYTES = 64;
+
+    private static boolean contains(byte[] data, byte[] wanted) {
+        outer:
+        for (int i = 0; i <= data.length - wanted.length; i++) {
+            for (int k = 0; k < wanted.length; k++) {
+                if (data[i + k] != wanted[k]) continue outer;
+            }
+            return true;
+        }
+        return false;
+    }
 
     private static boolean endsWith(CharSequence text, String suffix) {
         int start = text.length() - suffix.length();

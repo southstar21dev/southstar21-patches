@@ -10,6 +10,7 @@ import app.morphe.patcher.util.smali.ExternalLabel
 import app.southstar21.patches.youtubemusic.misc.extension.markYouTubeMusicPatchIncluded
 import app.southstar21.patches.youtubemusic.misc.extension.requireGmsCoreSupport
 import app.southstar21.patches.youtubemusic.misc.extension.youTubeMusicSharedExtensionPatch
+import app.southstar21.patches.youtubemusic.misc.litho.youTubeMusicComponentFilterPatch
 import app.southstar21.patches.youtubemusic.shared.Constants.COMPATIBILITY_YOUTUBE_MUSIC
 import com.android.tools.smali.dexlib2.Opcode
 import com.android.tools.smali.dexlib2.iface.instruction.OneRegisterInstruction
@@ -25,7 +26,7 @@ private const val EXTENSION_CLASS =
 val youTubeMusicPlayerTweaksPatch = bytecodePatch(
     name = "Player tweaks",
     description = "Adds player options to the southstar21 Patches menu in the top bar: the buttons under the " +
-        "song with only their icons, hiding or resizing the album art in the player and the mini player, " +
+        "song with only their icons or without dislike, hiding or resizing the album art in the player and the mini player, " +
         "bigger times under the seek bar, the player staying open when you start a mix from it, and " +
         "seeking from the mini player. " +
         "Requires Morphe Patches with GmsCore support, applied together in Expert mode.",
@@ -33,7 +34,8 @@ val youTubeMusicPlayerTweaksPatch = bytecodePatch(
 ) {
     compatibleWith(COMPATIBILITY_YOUTUBE_MUSIC)
 
-    dependsOn(youTubeMusicSharedExtensionPatch)
+    // The component filter hides the dislike button.
+    dependsOn(youTubeMusicSharedExtensionPatch, youTubeMusicComponentFilterPatch)
 
     execute {
         // The times' text size, once YouTube Music has set up the paint.
