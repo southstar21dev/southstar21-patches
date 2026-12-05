@@ -39,6 +39,7 @@ body:
         - Player tweaks
         - Notification tweaks
         - Hide Home background
+        - Hide Home shelves
         - Settings menu
         - Not sure
     validations:

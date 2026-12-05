@@ -1,0 +1,179 @@
+package app.southstar21.extension.youtubemusic.home;
+
+import android.util.Log;
+
+import java.lang.reflect.Field;
+import java.nio.ByteBuffer;
+import java.nio.charset.CharacterCodingException;
+import java.nio.charset.CharsetDecoder;
+import java.nio.charset.CodingErrorAction;
+import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
+import java.util.List;
+
+import app.southstar21.extension.youtubemusic.YouTubeMusicHooks;
+import app.southstar21.extension.youtubemusic.settings.Settings;
+
+/**
+ * Hide Home shelves: drops the shelves you pick (by their title) and the speed dial.
+ * <p>
+ * Home is built from Litho components, each from YouTube Music's server data. The patch hands
+ * every component it builds to {@link #mayHide} with its conversion context (which holds its
+ * path in the tree) and then, if asked, to {@link #hide} with its data; a hidden one is swapped
+ * for an empty component.
+ * <p>
+ * The titles come from the shelves' headers (music_shelf_header.eml), whose data has the
+ * title right after their name. A shelf is a top component (its path is empty), and its own data holds its
+ * header's title near its start or its end (before or after its items), so that's where the
+ * title is looked for: the same words as an item's name in the middle don't count.
+ */
+@SuppressWarnings("unused")
+public final class HomeShelvesPatch {
+    private static final String HEADER = "music_shelf_header.eml";
+    private static final String SPEED_DIAL = "music_speed_dial_shelf.eml";
+    /** How far from a shelf's start or end its title may be. */
+    private static final int TITLE_WINDOW = 2048;
+
+    private static Field pathField;
+    private static boolean pathFieldSearched;
+
+    private HomeShelvesPatch() {
+    }
+
+    /** The patch makes this return true. */
+    public static boolean isIncluded() {
+        return false;
+    }
+
+    /**
+     * Called by the patch for each component built, from Litho's threads. True asks for its data
+     * ({@link #hide}): for a shelf's parts (one of them is its header, to note the title), and
+     * for top components while something is hidden.
+     */
+    public static boolean mayHide(Object context) {
+        try {
+            if (!isIncluded()) return false;
+            CharSequence path = path(context);
+            if (!(path instanceof StringBuilder)) return false;
+            StringBuilder builder = (StringBuilder) path;
+            int length = builder.length();
+            if (length == 0) return Settings.hideSpeedDial() || !Settings.hiddenShelves().isEmpty();
+            // A header is one of a shelf's parts ("<shelf>|<hash>|CellType|"), or of a grid
+            // shelf's inner part ("...|<shelf>_internal.eml-fe|<hash>|ContainerType|").
+            if (builder.lastIndexOf("Type|") != length - 5 || builder.indexOf(SPEED_DIAL) == 0) return false;
+            int bars = 0;
+            for (int i = 0; i < length; i++) if (builder.charAt(i) == '|') bars++;
+            return bars == 3 || (bars == 6 && builder.indexOf("_internal.eml") >= 0);
+        } catch (Throwable t) {
+            Log.e(YouTubeMusicHooks.TAG, "Home shelves", t);
+            return false;
+        }
+    }
+
+    /** Called by the patch with a component {@link #mayHide} asked for. True swaps it for an empty one. */
+    public static boolean hide(Object context, byte[] data) {
+        try {
+            if (data == null) return false;
+            String start = new String(data, 0, Math.min(80, data.length), StandardCharsets.ISO_8859_1);
+            if (start.contains(HEADER)) {
+                String title = headerTitle(data);
+                if (title != null && !title.isEmpty()) Settings.noteShelf(title);
+                return false;
+            }
+            if (Settings.hideSpeedDial() && start.contains(SPEED_DIAL)) return true;
+            for (String title : Settings.hiddenShelves()) {
+                if (hasTitle(data, title)) return true;
+            }
+        } catch (Throwable t) {
+            Log.e(YouTubeMusicHooks.TAG, "Home shelves", t);
+        }
+        return false;
+    }
+
+    /**
+     * A header's title: the first text in its data after its identifier (a protobuf string: its
+     * length, then UTF-8), skipping the identifier-like ones ("capabilities|...").
+     */
+    private static String headerTitle(byte[] data) {
+        String latin = new String(data, 0, Math.min(200, data.length), StandardCharsets.ISO_8859_1);
+        int at = latin.indexOf(HEADER);
+        if (at < 0) return null;
+        // Past the identifier: its name, a '|' and a hash.
+        int i = latin.indexOf('|', at);
+        if (i < 0) return null;
+        while (i < data.length && (data[i] & 0xff) >= 0x20) i++;
+        CharsetDecoder decoder = StandardCharsets.UTF_8.newDecoder()
+                .onMalformedInput(CodingErrorAction.REPORT)
+                .onUnmappableCharacter(CodingErrorAction.REPORT);
+        for (int limit = Math.min(data.length, 600); i < limit; i++) {
+            int length = data[i] & 0xff;
+            if (length < 2 || length > 100 || i + 1 + length > data.length) continue;
+            String text = text(decoder, data, i + 1, length);
+            if (text == null || text.indexOf('|') >= 0 || text.startsWith("http")) continue;
+            return text.trim();
+        }
+        return null;
+    }
+
+    /** The bytes as text, if they're whole UTF-8 with no control characters. */
+    private static String text(CharsetDecoder decoder, byte[] data, int offset, int length) {
+        for (int k = offset; k < offset + length; k++) {
+            if ((data[k] & 0xff) < 0x20) return null;
+        }
+        try {
+            return decoder.reset().decode(ByteBuffer.wrap(data, offset, length)).toString();
+        } catch (CharacterCodingException e) {
+            return null;
+        }
+    }
+
+    /** Whether the shelf's data has this title, as a whole protobuf string, near its start or end. */
+    private static boolean hasTitle(byte[] data, String title) {
+        byte[] wanted = title.getBytes(StandardCharsets.UTF_8);
+        if (wanted.length == 0 || wanted.length > 127) return false;
+        return find(data, wanted, 1, Math.min(data.length, TITLE_WINDOW))
+                || find(data, wanted, Math.max(1, data.length - TITLE_WINDOW), data.length);
+    }
+
+    /** Whether {@code wanted}, right after its length, starts between {@code from} and {@code to}. */
+    private static boolean find(byte[] data, byte[] wanted, int from, int to) {
+        int last = Math.min(to, data.length - wanted.length);
+        outer:
+        for (int i = from; i <= last; i++) {
+            if ((data[i - 1] & 0xff) != wanted.length) continue;
+            for (int k = 0; k < wanted.length; k++) {
+                if (data[i + k] != wanted[k]) continue outer;
+            }
+            return true;
+        }
+        return false;
+    }
+
+    /** The component's path in its tree (empty for a top component), from the conversion context. */
+    private static CharSequence path(Object context) throws IllegalAccessException {
+        Field field = pathField;
+        if (field == null) {
+            if (pathFieldSearched) return null;
+            for (Field f : context.getClass().getDeclaredFields()) {
+                if (f.getType() == StringBuilder.class) {
+                    f.setAccessible(true);
+                    field = f;
+                    break;
+                }
+            }
+            pathField = field;
+            pathFieldSearched = true;
+            if (field == null) return null;
+        }
+        return (CharSequence) field.get(context);
+    }
+
+    /** The shelves to list in the menu: those seen lately (newest first), then any other hidden ones. */
+    public static List<String> knownShelves() {
+        List<String> titles = new ArrayList<>(Settings.seenShelves());
+        for (String hidden : Settings.hiddenShelves()) {
+            if (!titles.contains(hidden)) titles.add(hidden);
+        }
+        return titles;
+    }
+}

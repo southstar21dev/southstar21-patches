@@ -324,28 +324,31 @@ No hooks in YouTube Music's code: the extension hides the buttons after each lay
 
 YouTube Music colors the full player's background from each song's album art, so it changes with every song. This patch keeps it one neutral color. It's off by default, both in Morphe Manager and once included: switch it on in the southstar21 Patches menu (*Neutral player color*), where the color can be chosen too: *YouTube Music* (the dark grey it shows between songs), *Black* or *Dark grey*. Changes apply to the player right away.
 
-The Up next sheet (the queue you pull up over the player) takes on the song's colors as well. Its own switch, *Up next sheet*, keeps it the same neutral color, with or without the player's background.
+The Up next sheet (the queue you pull up over the player) takes on the song's colors as well. Its own switch, *Up next sheet*, keeps it the same neutral color, with or without the player's background. The lyrics have their own switch too, *Lyrics* (on by default): no song color and no blurred album art behind them, just the neutral color.
 
 <details>
 <summary>How it works</summary>
 
-YouTube Music colors the player in one method of its player page controller, which takes the two colors (top and bottom) and puts them on the page's gradient, on the color that fades in while swiping between songs, and on the scrims. The patch passes both colors through the extension at the start of that method. To apply a changed setting at once, the extension runs the method again with the last song's colors. The Up next sheet gets its color from the one call to `PlayerBottomSheet.setBackgroundColor`, whose color goes through the extension too.
+YouTube Music colors the player in one method of its player page controller, which takes the two colors (top and bottom) and puts them on the page's gradient, on the color that fades in while swiping between songs, and on the scrims. The patch passes both colors through the extension at the start of that method. To apply a changed setting at once, the extension runs the method again with the last song's colors. The Up next sheet gets its color from the one call to `PlayerBottomSheet.setBackgroundColor`, whose color goes through the extension too. The lyrics panel (`watch_engagement_panel`) has no hook: before each frame while it shows, the extension recolors its header and content backgrounds, hides the blurred album art behind the lyrics and tints the fades above and below them.
 
 </details>
 
 ### Player tweaks
 
-A few options for the full player, all off by default except the last, in the southstar21 Patches menu (*Player tweaks*):
+Options for the full player and the mini player in the southstar21 Patches menu (*Player tweaks*):
 
 - **Icon-only buttons.** The buttons under the song (like, lyrics, comments, save, share, download, mix) show only their icons, without labels or counts, and move closer together. They change the next time they're built, for example on the next song.
-- **Hide album art.** The album art goes while a song plays, in the full player and in the mini player, which closes the gap: with Liquid Glass the docked art and its ring go and the tab bar keeps the whole row, under the glass playback bar. Videos still show in the open player.
+- **Hide album art**, separately for the player and the mini player. In the player the art goes while a song plays (videos still show). In the mini player the gap closes: with Liquid Glass the docked art and its ring go and the tab bar keeps the whole row, under the glass playback bar.
+- **Album art size.** The player's art at *90%*, *80%* or *70%*, songs only, and the mini player's art *Small*, *Default* or *Large* (without Liquid Glass).
+- **Long press to seek** (10 s by default). Long-pressing the mini player's previous or next button skips back or ahead 5, 10 or 15 seconds instead of changing the song. It works on the previous and next buttons of Morphe Patches' *Miniplayer previous and next buttons* and on the Liquid Glass playback bar.
+- **Drag to seek** (on by default, without Liquid Glass). Dragging sideways along the mini player's progress line at its bottom edge seeks through the song, with the time shown while you drag.
 - **Times.** The elapsed and total time under the seek bar in their default size, *Large* or *Extra large*.
-- **Keep the player open on Mix.** On some versions, starting a mix from its button under the song drops the player to the mini player. With this on (the default) the player stays open; swiping down or the collapse button still close it.
+- **Keep the player open on Mix** (on by default). On some versions, starting a mix from its button under the song drops the player to the mini player. With this on the player stays open; swiping down or the collapse button still close it.
 
 <details>
 <summary>How it works</summary>
 
-The buttons under the song are Litho components built from YouTube Music's server data, so the labels are drawn, not views. The patch passes every text a Litho text component builds through the extension, along with the component's conversion context; texts whose component path starts with `video_action_bar.eml` come back empty. The layout styles YouTube Music's server gives those components go through the extension the same way: the labels get none (so their margin goes), the buttons lose their minimum width, and the like button's animation gets a box the size of the other icons, so each button is little more than its icon. The extension then centers each icon in its button, as YouTube Music leaves a little more padding where the label was. The times' paints are scaled where `MusicPlaybackControlsTimeBar` sets them up. Mix is handled in `WatchWhileLayout`: its touches note a tap on the button bar, and its method that moves the player to a new state refuses MINIMIZED for two seconds after one. The album art (`watch_fragment_container` and the pager over it) is faded out after each layout pass while `player_thumbnail` shows, which it does for songs only.
+The buttons under the song are Litho components built from YouTube Music's server data, so the labels are drawn, not views. The patch passes every text a Litho text component builds through the extension, along with the component's conversion context; texts whose component path starts with `video_action_bar.eml` come back empty. The layout styles YouTube Music's server gives those components go through the extension the same way: the labels get none (so their margin goes), the buttons lose their minimum width, and the like button's animation gets a box the size of the other icons, so each button is little more than its icon. The extension then centers each icon in its button, as YouTube Music leaves a little more padding where the label was. The times' paints are scaled where `MusicPlaybackControlsTimeBar` sets them up. Mix is handled in `WatchWhileLayout`: its touches note a tap on the button bar, and its method that moves the player to a new state refuses MINIMIZED for two seconds after one. The album art (`watch_fragment_container` and the pager over it) is faded out and scaled before each frame, blending the player's and the mini player's settings by how far the player is open, while `player_thumbnail` shows, which it does for songs only. In the mini player the art's slot (`mini_player_watch_fragment_spacer` and the swipeable pages' thumbnails) gets the chosen size; the frame after such a change is skipped, so a new song never flashes in the old size. Seeking goes through YouTube Music's media session. The drag along the mini player is read in `WatchWhileLayout`'s touches: once it moves sideways the extension keeps the touches and YouTube Music's views get a cancel.
 
 </details>
 
@@ -354,14 +357,14 @@ The buttons under the song are Litho components built from YouTube Music's serve
 The playback notification, which is also the media player on the lock screen and in quick settings, in the southstar21 Patches menu (*Notification tweaks*):
 
 - **Repeat instead of like** (on by default). YouTube Music's own repeat button takes the like button's place, so it cycles off, repeat all and repeat one as in the app.
-- **Hide album art.** The album art is left out of the notification and the lock screen's player.
+- **Hide album art.** The album art is left out of the notification and the lock screen's player. In its place, *Instead of the album art*: *Album color* (a plain background in the song's own color, the default), *Black*, *Dark grey*, or *System* (your phone's own pick, a bright green on some phones). The notification and the lock screen get the art from the same place, so they can't be set apart.
 
 The notification picks up a change the next time it updates, for example on the next song.
 
 <details>
 <summary>How it works</summary>
 
-YouTube Music gives its media session a list of custom buttons and the system shows the first ones that are switched on. The patch passes that list through the extension as it's read, which moves repeat (`loop_mode_action`) into like's (`thumbs_up_action`) place. The album art reaches the system twice: in the session's metadata, set in the support library's `setMetadata`, and as the notification's large icon. Both pass through the extension, which leaves the art out when asked.
+YouTube Music gives its media session a list of custom buttons and the system shows the first ones that are switched on. The patch passes that list through the extension as it's read, which moves repeat (`loop_mode_action`) into like's (`thumbs_up_action`) place. The album art reaches the system twice: in the session's metadata, set in the support library's `setMetadata`, and as the notification's large icon. Both pass through the extension, which swaps the art for a small bitmap of the chosen color when asked.
 
 </details>
 
@@ -376,6 +379,17 @@ No hooks in YouTube Music's code: the picture is one view, `background_image_con
 
 </details>
 
+### Hide Home shelves
+
+Home is a stack of shelves YouTube Music picks for you. In the southstar21 Patches menu (*Hide Home shelves*) every shelf Home has shown is listed by its title, like *Forgotten favorites*, *Podcasts for you* or *Music videos for you*: switch one on and it's hidden, wherever YouTube Music shows a shelf with that title. Titles are in your app's language, so this works in any language. *Hide speed dial* hides the grid of tiles at the top of Home; YouTube Music lays it out as a fixed grid, so it goes as a whole. Changes apply the next time Home loads (pull it down to refresh).
+
+<details>
+<summary>How it works</summary>
+
+Home is built from Litho components, each from YouTube Music's server data. The patch hooks the converter that builds a component from its element (the method that throws "Element missing type"), right before it returns. The extension sees the component's path from the conversion context and, only when it may need it, the element's data (its protobuf, encoded by the native code). A shelf is a top component, with an empty path: when its data has a hidden title as a whole protobuf string near its start or its end (where its header sits, before or after its items), the component returned is swapped for Litho's empty one. The titles listed come from the shelves' headers (`music_shelf_header.eml`), whose data has the title right after their name. YouTube Music's own code still runs in full, and the method keeps its one return, which is where Morphe Patches' Litho filter hooks it too.
+
+</details>
+
 
 ## Settings menu
 
@@ -383,7 +397,7 @@ Every patched Instagram gets a **southstar21 Patches** button in the top bar of 
 
 Patches you didn't select in Morphe Manager aren't listed. **Restart Instagram** applies settings that only take effect at launch, and **Reset all settings** puts everything back to its defaults.
 
-YouTube Music gets the same menu, in its dark colors, behind a sliders button next to the notifications bell in the top bar. It lists the included patches with settings (Liquid Glass's lightweight or full glass, Hide Ask Music, Neutral player color, Player tweaks, Notification tweaks and Hide Home background), with **Restart YouTube Music** and **Reset all settings**. A long press on the YouTube Music logo in the top left opens the menu too, so the sliders button can be switched off (*Button in the top bar*) to save room. The first time YouTube Music opens with the patches, a welcome card points at that button, thanks you for installing, and explains how to switch to the full Liquid Glass.
+YouTube Music gets the same menu, in its dark colors, behind a sliders button next to the notifications bell in the top bar. It lists the included patches with settings (Liquid Glass's lightweight or full glass, Hide Ask Music, Neutral player color, Player tweaks, Notification tweaks, Hide Home background and Hide Home shelves), with **Restart YouTube Music** and **Reset all settings**. A long press on the YouTube Music logo in the top left opens the menu too, so the sliders button can be switched off (*Button in the top bar*) to save room. The first time YouTube Music opens with the patches, a welcome card points at that button, thanks you for installing, and explains how to switch to the full Liquid Glass.
 
 ## Contributing
 

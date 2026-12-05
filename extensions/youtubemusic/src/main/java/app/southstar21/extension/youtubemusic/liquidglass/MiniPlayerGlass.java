@@ -34,6 +34,8 @@ import android.widget.TextView;
 
 import java.util.ArrayList;
 
+import app.southstar21.extension.youtubemusic.player.PlayerTweaksPatch;
+
 /**
  * Turns YouTube Music's mini player into a small glass capsule docked right of the tab bar
  * (see {@link Dock}): the round thumbnail ringed by the song's progress, and play/pause. A
@@ -240,16 +242,22 @@ final class MiniPlayerGlass implements ViewTreeObserver.OnPreDrawListener {
         bar.addView(box, new android.widget.LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f));
         chipText = text;
 
-        bar.addView(button(new Glyph(Glyph.PREVIOUS), "Previous", v -> {
+        View previous = button(new Glyph(Glyph.PREVIOUS), "Previous", v -> {
             MediaController c = controller();
             if (c != null) c.getTransportControls().skipToPrevious();
-        }));
+        });
+        bar.addView(previous);
         playButton = button(playGlyph, "Play", v -> togglePlay());
         bar.addView(playButton);
-        bar.addView(button(new Glyph(Glyph.NEXT), "Next", v -> {
+        View next = button(new Glyph(Glyph.NEXT), "Next", v -> {
             MediaController c = controller();
             if (c != null) c.getTransportControls().skipToNext();
-        }));
+        });
+        bar.addView(next);
+        // A long press skips back or forward within the song instead (Player tweaks); without
+        // that, it's an ordinary tap when the finger lifts.
+        previous.setOnLongClickListener(v -> PlayerTweaksPatch.longPressSeek(v, false));
+        next.setOnLongClickListener(v -> PlayerTweaksPatch.longPressSeek(v, true));
         return bar;
     }
 

@@ -5,6 +5,7 @@ import android.util.Log;
 
 import app.southstar21.extension.youtubemusic.askmusic.HideAskMusicPatch;
 import app.southstar21.extension.youtubemusic.home.HomeBackgroundPatch;
+import app.southstar21.extension.youtubemusic.home.HomeShelvesPatch;
 import app.southstar21.extension.youtubemusic.liquidglass.LiquidGlassNavBarPatch;
 import app.southstar21.extension.youtubemusic.notification.NotificationTweaksPatch;
 import app.southstar21.extension.youtubemusic.player.PlayerTweaksPatch;
@@ -33,11 +34,13 @@ public final class YouTubeMusicHooks {
             if (askMusic) HideAskMusicPatch.onMainActivityReady(activity);
             boolean player = PlayerTweaksPatch.isIncluded();
             if (player) PlayerTweaksPatch.onMainActivityReady(activity);
+            boolean color = PlayerColorPatch.isIncluded();
+            if (color) PlayerColorPatch.onMainActivityReady(activity);
             boolean home = HomeBackgroundPatch.isIncluded();
             if (home) HomeBackgroundPatch.onMainActivityReady(activity);
             // The menu, for every patch with settings.
-            if (glass || askMusic || player || home || PlayerColorPatch.isIncluded()
-                    || NotificationTweaksPatch.isIncluded()) {
+            if (glass || askMusic || player || home || color
+                    || NotificationTweaksPatch.isIncluded() || HomeShelvesPatch.isIncluded()) {
                 SettingsButton.ensureInstalled(activity);
             }
             // Once ever: thanks, where the settings are, and how to get the full glass.

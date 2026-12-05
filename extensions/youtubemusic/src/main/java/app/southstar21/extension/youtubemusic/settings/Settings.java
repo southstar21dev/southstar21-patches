@@ -19,11 +19,25 @@ public final class Settings {
     private static final String KEY_NOTIFICATION_REPEAT = "notification_repeat";
     private static final String KEY_NOTIFICATION_HIDE_ART = "notification_hide_art";
     private static final String KEY_ICON_ONLY_BUTTONS = "player_icon_only_buttons";
+    /** The old single switch for both; read once, as both new ones' default. */
     private static final String KEY_HIDE_COVER = "player_hide_cover";
+    private static final String KEY_HIDE_PLAYER_COVER = "player_hide_cover_player";
+    private static final String KEY_HIDE_MINI_COVER = "player_hide_cover_mini";
+    private static final String KEY_COVER_SIZE = "player_cover_size";
+    private static final String KEY_MINI_COVER_SIZE = "player_mini_cover_size";
+    private static final String KEY_MINI_SEEK = "player_mini_seek_seconds";
+    private static final String KEY_MINI_DRAG_SEEK = "player_mini_drag_seek";
+    private static final String KEY_LYRICS_COLOR = "player_color_lyrics";
+    private static final String KEY_NOTIFICATION_ART_COLOR = "notification_art_color";
     private static final String KEY_TIME_SIZE = "player_time_size";
     private static final String KEY_KEEP_PLAYER_ON_MIX = "player_keep_open_on_mix";
     private static final String KEY_HIDE_HOME_BACKGROUND = "hide_home_background";
     private static final String KEY_MENU_BUTTON = "menu_button_shown";
+    private static final String KEY_HIDE_SPEED_DIAL = "home_hide_speed_dial";
+    private static final String KEY_HIDDEN_SHELVES = "home_hidden_shelves";
+    private static final String KEY_SEEN_SHELVES = "home_seen_shelves";
+    /** How many shelf titles the menu remembers having seen. */
+    private static final int SEEN_SHELVES_MAX = 40;
 
     private static SharedPreferences preferences;
     private static Context appContext;
@@ -35,11 +49,22 @@ public final class Settings {
     private static volatile boolean notificationRepeat = true;
     private static volatile boolean notificationHideArt;
     private static volatile boolean iconOnlyButtons;
-    private static volatile boolean hideCover;
+    private static volatile boolean hidePlayerCover;
+    private static volatile boolean hideMiniCover;
+    private static volatile int coverSize;
+    private static volatile int miniCoverSize = 1;
+    private static volatile int miniSeek = 2;
+    private static volatile boolean miniDragSeek = true;
+    private static volatile boolean lyricsColor = true;
+    private static volatile int notificationArtColor = 1;
     private static volatile int timeSize;
     private static volatile boolean keepPlayerOnMix = true;
     private static volatile boolean hideHomeBackground = true;
     private static volatile boolean menuButton = true;
+    private static volatile boolean hideSpeedDial;
+    /** Replaced whole on each change, so Litho's threads can read them without a lock. */
+    private static volatile java.util.Set<String> hiddenShelves = java.util.Collections.emptySet();
+    private static volatile java.util.List<String> seenShelves = java.util.Collections.emptyList();
 
     private Settings() {
     }
@@ -57,11 +82,30 @@ public final class Settings {
         notificationRepeat = preferences.getBoolean(KEY_NOTIFICATION_REPEAT, true);
         notificationHideArt = preferences.getBoolean(KEY_NOTIFICATION_HIDE_ART, false);
         iconOnlyButtons = preferences.getBoolean(KEY_ICON_ONLY_BUTTONS, false);
-        hideCover = preferences.getBoolean(KEY_HIDE_COVER, false);
+        boolean hideCover = preferences.getBoolean(KEY_HIDE_COVER, false);
+        hidePlayerCover = preferences.getBoolean(KEY_HIDE_PLAYER_COVER, hideCover);
+        hideMiniCover = preferences.getBoolean(KEY_HIDE_MINI_COVER, hideCover);
+        coverSize = preferences.getInt(KEY_COVER_SIZE, 0);
+        miniCoverSize = preferences.getInt(KEY_MINI_COVER_SIZE, 1);
+        miniSeek = preferences.getInt(KEY_MINI_SEEK, 2);
+        miniDragSeek = preferences.getBoolean(KEY_MINI_DRAG_SEEK, true);
+        lyricsColor = preferences.getBoolean(KEY_LYRICS_COLOR, true);
+        notificationArtColor = preferences.getInt(KEY_NOTIFICATION_ART_COLOR, 1);
         timeSize = preferences.getInt(KEY_TIME_SIZE, 0);
         keepPlayerOnMix = preferences.getBoolean(KEY_KEEP_PLAYER_ON_MIX, true);
         hideHomeBackground = preferences.getBoolean(KEY_HIDE_HOME_BACKGROUND, true);
         menuButton = preferences.getBoolean(KEY_MENU_BUTTON, true);
+        hideSpeedDial = preferences.getBoolean(KEY_HIDE_SPEED_DIAL, false);
+        hiddenShelves = java.util.Collections.unmodifiableSet(new java.util.LinkedHashSet<>(
+                lines(preferences.getString(KEY_HIDDEN_SHELVES, ""))));
+        seenShelves = java.util.Collections.unmodifiableList(lines(preferences.getString(KEY_SEEN_SHELVES, "")));
+    }
+
+    /** The non-empty lines of a stored list. */
+    private static java.util.List<String> lines(String stored) {
+        java.util.List<String> list = new java.util.ArrayList<>();
+        for (String line : stored.split("\n")) if (!line.isEmpty()) list.add(line);
+        return list;
     }
 
     /**
@@ -146,6 +190,20 @@ public final class Settings {
         put(KEY_QUEUE_COLOR, on);
     }
 
+    /**
+     * The lyrics keep the neutral color too (Disable dynamic player color), without the song's
+     * color and blurred art behind them. On by default.
+     */
+    public static boolean lyricsColor() {
+        ensureLoaded();
+        return lyricsColor;
+    }
+
+    public static void setLyricsColor(boolean on) {
+        lyricsColor = on;
+        put(KEY_LYRICS_COLOR, on);
+    }
+
     /** Notification tweaks: the repeat button takes the like button's place. On by default. */
     public static boolean notificationRepeat() {
         ensureLoaded();
@@ -168,6 +226,20 @@ public final class Settings {
         put(KEY_NOTIFICATION_HIDE_ART, on);
     }
 
+    /**
+     * Notification tweaks: what shows instead of the album art when it's hidden, an index into
+     * NotificationTweaksPatch.ART_COLOR_NAMES. The album's color by default.
+     */
+    public static int notificationArtColor() {
+        ensureLoaded();
+        return notificationArtColor;
+    }
+
+    public static void setNotificationArtColor(int choice) {
+        notificationArtColor = choice;
+        putInt(KEY_NOTIFICATION_ART_COLOR, choice);
+    }
+
     /** Player tweaks: the buttons under the song (like, lyrics, save...) show only their icons. */
     public static boolean iconOnlyButtons() {
         ensureLoaded();
@@ -179,15 +251,73 @@ public final class Settings {
         put(KEY_ICON_ONLY_BUTTONS, on);
     }
 
-    /** Player tweaks: no album art in the player and the mini player. */
-    public static boolean hideCover() {
+    /** Player tweaks: no album art in the full player (a song's; videos still show). */
+    public static boolean hidePlayerCover() {
         ensureLoaded();
-        return hideCover;
+        return hidePlayerCover;
     }
 
-    public static void setHideCover(boolean on) {
-        hideCover = on;
-        put(KEY_HIDE_COVER, on);
+    public static void setHidePlayerCover(boolean on) {
+        hidePlayerCover = on;
+        put(KEY_HIDE_PLAYER_COVER, on);
+    }
+
+    /** Player tweaks: no album art in the mini player, which closes the gap it leaves. */
+    public static boolean hideMiniCover() {
+        ensureLoaded();
+        return hideMiniCover;
+    }
+
+    public static void setHideMiniCover(boolean on) {
+        hideMiniCover = on;
+        put(KEY_HIDE_MINI_COVER, on);
+    }
+
+    /** Player tweaks: the album art's size in the full player, an index into PlayerTweaksPatch.COVER_SIZE_NAMES. */
+    public static int coverSize() {
+        ensureLoaded();
+        return coverSize;
+    }
+
+    public static void setCoverSize(int size) {
+        coverSize = size;
+        putInt(KEY_COVER_SIZE, size);
+    }
+
+    /** Player tweaks: the mini player's album art size, an index into PlayerTweaksPatch.MINI_COVER_SIZE_NAMES. */
+    public static int miniCoverSize() {
+        ensureLoaded();
+        return miniCoverSize;
+    }
+
+    public static void setMiniCoverSize(int size) {
+        miniCoverSize = size;
+        putInt(KEY_MINI_COVER_SIZE, size);
+    }
+
+    /**
+     * Player tweaks: how far a long press on the mini player's previous and next buttons skips,
+     * an index into PlayerTweaksPatch.SEEK_NAMES (0 is off).
+     */
+    public static int miniSeek() {
+        ensureLoaded();
+        return miniSeek;
+    }
+
+    public static void setMiniSeek(int choice) {
+        miniSeek = choice;
+        putInt(KEY_MINI_SEEK, choice);
+    }
+
+    /** Player tweaks: dragging along the mini player's progress line seeks. On by default. */
+    public static boolean miniDragSeek() {
+        ensureLoaded();
+        return miniDragSeek;
+    }
+
+    public static void setMiniDragSeek(boolean on) {
+        miniDragSeek = on;
+        put(KEY_MINI_DRAG_SEEK, on);
     }
 
     /** Player tweaks: the size of the times under the seek bar, an index into PlayerTweaksPatch.TIME_SIZES. */
@@ -237,8 +367,64 @@ public final class Settings {
         put(KEY_MENU_BUTTON, on);
     }
 
+    /** Hide Home shelves: the speed dial (the grid of tiles at the top of Home) is hidden. Off by default. */
+    public static boolean hideSpeedDial() {
+        ensureLoaded();
+        return hideSpeedDial;
+    }
+
+    public static void setHideSpeedDial(boolean on) {
+        hideSpeedDial = on;
+        put(KEY_HIDE_SPEED_DIAL, on);
+    }
+
+    /** Hide Home shelves: the titles of the shelves to hide. */
+    public static java.util.Set<String> hiddenShelves() {
+        ensureLoaded();
+        return hiddenShelves;
+    }
+
+    public static synchronized void setShelfHidden(String title, boolean hidden) {
+        java.util.Set<String> set = new java.util.LinkedHashSet<>(hiddenShelves);
+        if (hidden ? !set.add(title) : !set.remove(title)) return;
+        hiddenShelves = java.util.Collections.unmodifiableSet(set);
+        if (preferences != null) preferences.edit().putString(KEY_HIDDEN_SHELVES, String.join("\n", set)).apply();
+    }
+
+    public static synchronized void showAllShelves() {
+        hiddenShelves = java.util.Collections.emptySet();
+        if (preferences != null) preferences.edit().remove(KEY_HIDDEN_SHELVES).apply();
+    }
+
+    /** The shelf titles seen lately, newest first (for the menu to list). */
+    public static java.util.List<String> seenShelves() {
+        ensureLoaded();
+        return seenShelves;
+    }
+
+    /** Notes a shelf title just seen. Called from Litho's threads; stores only when the list changes. */
+    public static void noteShelf(String title) {
+        java.util.List<String> seen = seenShelves();
+        if (!seen.isEmpty() && seen.get(0).equals(title)) return;
+        int index = seen.indexOf(title);
+        // Already listed near the top: not worth a write each time Home loads.
+        if (index >= 0 && index < SEEN_SHELVES_MAX / 2) return;
+        synchronized (Settings.class) {
+            java.util.List<String> list = new java.util.ArrayList<>(seenShelves);
+            list.remove(title);
+            list.add(0, title.replace('\n', ' '));
+            while (list.size() > SEEN_SHELVES_MAX) list.remove(list.size() - 1);
+            seenShelves = java.util.Collections.unmodifiableList(list);
+            if (preferences != null) preferences.edit().putString(KEY_SEEN_SHELVES, String.join("\n", list)).apply();
+        }
+    }
+
     private static void put(String key, boolean value) {
         if (preferences != null) preferences.edit().putBoolean(key, value).apply();
+    }
+
+    private static void putInt(String key, int value) {
+        if (preferences != null) preferences.edit().putInt(key, value).apply();
     }
 
     /**

@@ -38,6 +38,7 @@ import java.util.ArrayDeque;
 import app.southstar21.extension.youtubemusic.YouTubeMusicHooks;
 import app.southstar21.extension.youtubemusic.askmusic.HideAskMusicPatch;
 import app.southstar21.extension.youtubemusic.home.HomeBackgroundPatch;
+import app.southstar21.extension.youtubemusic.home.HomeShelvesPatch;
 import app.southstar21.extension.youtubemusic.liquidglass.LiquidGlassNavBarPatch;
 import app.southstar21.extension.youtubemusic.notification.NotificationTweaksPatch;
 import app.southstar21.extension.youtubemusic.player.PlayerTweaksPatch;
@@ -55,6 +56,7 @@ public final class SettingsMenu {
     private static final int RED = 0xFFFF3B30;
     private static final int PURPLE = 0xFF5E5CE6;
     private static final int ORANGE = 0xFFFF9500;
+    private static final int TEAL = 0xFF30B0C7;
     /** Neutral, so the red line through the Ask Music sparkle stands out. */
     private static final int GRAPHITE = 0xFF48484A;
     private static final long PUSH_MS = 320;
@@ -102,21 +104,37 @@ public final class SettingsMenu {
     private static final String QUEUE_HELP = "On, the Up next sheet (the queue you pull up over the player) keeps "
             + "the same neutral color. Off, it takes on each song's colors, as YouTube Music normally does. It "
             + "works on its own, even with the player's background left as it is.";
+    private static final String LYRICS_HELP = "On, the lyrics show on the same neutral color, without the song's "
+            + "color and its blurred album art behind them. Off, they look as YouTube Music draws them. It works "
+            + "on its own, even with the player's background left as it is.";
 
     private static final String PLAYER_TITLE = "Player tweaks";
-    private static final String PLAYER_DESCRIPTION = "Icon-only buttons, no album art, bigger times, and the "
-            + "player staying open when you start a mix.";
-    private static final String PLAYER_WHAT = "Small changes to the full player. The buttons under the song (like, "
-            + "lyrics, comments, save, share, download, mix) can show only their icons, closer together. The album "
-            + "art can be hidden in the player and the mini player, which then closes the gap it leaves. The "
-            + "elapsed and total time under the seek bar can be made bigger. And starting a mix from its button "
-            + "keeps the player open instead of minimizing it.";
+    private static final String PLAYER_DESCRIPTION = "Icon-only buttons, album art hidden or resized, bigger times, "
+            + "and seeking from the mini player.";
+    private static final String PLAYER_WHAT = "Small changes to the player and the mini player. The buttons under "
+            + "the song (like, lyrics, comments, save, share, download, mix) can show only their icons, closer "
+            + "together. The album art can be hidden or resized, in the player and the mini player on their own. "
+            + "The elapsed and total time under the seek bar can be made bigger. Starting a mix from its button "
+            + "keeps the player open instead of minimizing it. And the mini player can seek: a long press on its "
+            + "previous or next button skips back or forward, and a drag along its progress line moves through "
+            + "the song.";
     private static final String PLAYER_WHY = "A tidier player, set up the way you like it.";
     private static final String ICONS_HELP = "On, the buttons under the song show only their icons, without "
             + "labels or counts, and move closer together. Off, they look as YouTube Music draws them. The "
             + "buttons change the next time they're built, for example on the next song.";
-    private static final String COVER_HELP = "On, the album art is hidden while a song plays, in the full player "
-            + "and in the mini player, which moves its title over to close the gap. Videos still show.";
+    private static final String COVER_HELP = "On, the album art is hidden in the full player while a song plays. "
+            + "Videos still show.";
+    private static final String MINI_COVER_HELP = "On, the mini player has no album art, and its title moves over "
+            + "to close the gap.";
+    private static final String COVER_SIZE_HELP = "The size of the album art in the full player, for songs. Videos "
+            + "keep their size.";
+    private static final String MINI_COVER_SIZE_HELP = "The size of the album art in the mini player. YouTube Music's "
+            + "is Default.";
+    private static final String SEEK_HELP = "How far a long press on the mini player's previous or next button "
+            + "skips back or forward in the song. A tap still changes the song. The buttons come from the Liquid "
+            + "Glass mini player, or from Morphe's Miniplayer previous and next buttons.";
+    private static final String DRAG_SEEK_HELP = "On, dragging sideways along the bottom edge of the mini player, "
+            + "where its progress line is, moves through the song. A drag anywhere else still changes the song.";
     private static final String MIX_HELP = "On, tapping Mix (or any button under the song) never minimizes the "
             + "player: YouTube Music can drop to the mini player right after starting a mix. Swiping down or the "
             + "collapse button still close it as usual.";
@@ -127,14 +145,20 @@ public final class SettingsMenu {
             + "and the album art can go.";
     private static final String NOTIFICATION_WHAT = "Changes the playback notification, which is also the media "
             + "player on the lock screen and in quick settings. The repeat button takes the like button's place, "
-            + "and works like the one in the app: off, repeat all, repeat one. The album art can be left out too.";
+            + "and works like the one in the app: off, repeat all, repeat one. The album art can be left out too, "
+            + "with a plain color in its place: the song's own, black or dark grey.";
     private static final String NOTIFICATION_WHY = "Repeat one tap away without opening the app, and a plainer "
             + "notification if you'd rather not have the cover there.";
     private static final String REPEAT_HELP = "On, the repeat button shows where the like button was. Off, the "
             + "like button is back. The notification changes the next time it updates, for example on the next "
             + "song or when you pause.";
     private static final String NOTIFICATION_ART_HELP = "On, the album art is left out of the notification and "
-            + "the lock screen's player. It changes with the next song.";
+            + "the lock screen's player. It changes with the next song. Both show the same picture (the system "
+            + "takes it from one place), so it goes from both.";
+    private static final String ART_COLOR_HELP = "What the notification shows instead of the album art. Album color "
+            + "is a plain background in the song's own color, picked from its art. Black and Dark grey are always "
+            + "the same. System leaves it to your phone, which picks a color of its own (on some phones a bright "
+            + "green).";
 
     private static final String HOME_TITLE = "Hide Home background";
     private static final String HOME_DESCRIPTION = "Home's top is plain black instead of a colored picture.";
@@ -144,6 +168,19 @@ public final class SettingsMenu {
     private static final String HOME_WHY = "A calmer Home page, without a splash of color at the top.";
     private static final String HOME_HELP = "On, Home's colored picture is hidden. Off, it's back. Changes apply "
             + "right away.";
+
+    private static final String SHELVES_TITLE = "Hide Home shelves";
+    private static final String SHELVES_DESCRIPTION = "Drop the shelves you don't use from Home, and the speed dial.";
+    private static final String SHELVES_WHAT = "Home is a stack of shelves YouTube Music picks for you, like Forgotten "
+            + "favorites, Podcasts for you or Music videos. Each shelf you've seen is listed here by its title: switch "
+            + "one on and it's gone from Home. The speed dial, the grid of tiles at the top, can go too.";
+    private static final String SHELVES_WHY = "A shorter Home with only the shelves you actually play from.";
+    private static final String SPEED_DIAL_HELP = "On, the speed dial (the grid of tiles at the top of Home, with your "
+            + "pinned and recent music) is hidden. YouTube Music lays it out as a fixed grid, so it can only go as a "
+            + "whole.";
+    private static final String SHELVES_FOOTER = "Shelves show up here once Home has shown them, by the title they "
+            + "had. A shelf with a hidden title is hidden wherever YouTube Music shows it. Changes apply the next time "
+            + "Home loads: pull it down to refresh.";
 
     private static final String MENU_BUTTON_HELP = "Long-press the YouTube Music logo in the top left to open this "
             + "menu, any time. Switch this off to drop the button from the top bar and save room.";
@@ -334,8 +371,10 @@ public final class SettingsMenu {
         if (PlayerTweaksPatch.isIncluded()) {
             if (patchCard.getChildCount() > 0) patchCard.addView(dividerView(true));
             patchCard.addView(navigationRow(Icons.Glyph.PLAYER, ACCENT, PLAYER_TITLE, shortDescription(PLAYER_DESCRIPTION),
-                    countOn(Settings.iconOnlyButtons(), Settings.hideCover(), Settings.timeSize() != 0,
-                            Settings.keepPlayerOnMix()), () -> push(this::buildPlayerTweaksPage, true)));
+                    countOn(Settings.iconOnlyButtons(), Settings.hidePlayerCover(), Settings.hideMiniCover(),
+                            Settings.timeSize() != 0, Settings.coverSize() != 0, Settings.miniCoverSize() != 1,
+                            Settings.keepPlayerOnMix(), Settings.miniSeek() != 0, Settings.miniDragSeek()),
+                    () -> push(this::buildPlayerTweaksPage, true)));
         }
         if (NotificationTweaksPatch.isIncluded()) {
             if (patchCard.getChildCount() > 0) patchCard.addView(dividerView(true));
@@ -348,6 +387,12 @@ public final class SettingsMenu {
             if (patchCard.getChildCount() > 0) patchCard.addView(dividerView(true));
             patchCard.addView(navigationRow(Icons.Glyph.HOME, GREEN, HOME_TITLE, shortDescription(HOME_DESCRIPTION),
                     Settings.hideHomeBackground() ? "On" : "Off", () -> push(this::buildHomePage, true)));
+        }
+        if (HomeShelvesPatch.isIncluded()) {
+            if (patchCard.getChildCount() > 0) patchCard.addView(dividerView(true));
+            int hidden = Settings.hiddenShelves().size() + (Settings.hideSpeedDial() ? 1 : 0);
+            patchCard.addView(navigationRow(Icons.Glyph.PATCH, TEAL, SHELVES_TITLE, shortDescription(SHELVES_DESCRIPTION),
+                    hidden == 0 ? "Off" : hidden + " hidden", () -> push(this::buildShelvesPage, true)));
         }
         list.addView(patchCard);
         list.addView(sectionFooter("Patches not selected in Morphe Manager aren't listed."));
@@ -372,6 +417,7 @@ public final class SettingsMenu {
                     resetPlayerTweaks();
                     resetNotification();
                     resetHome();
+                    resetShelves();
                     Settings.setMenuButton(true);
                     SettingsButton.refresh(activity);
                     replaceTop();
@@ -492,6 +538,13 @@ public final class SettingsMenu {
                     PlayerColorPatch.reapplyQueue();
                     replaceTop();
                 }));
+        main.addView(dividerView(false));
+        main.addView(switchRow("Lyrics", "No song color or blurred art behind them.", LYRICS_HELP,
+                Settings.lyricsColor(), on -> {
+                    Settings.setLyricsColor(on);
+                    PlayerColorPatch.reapplyLyrics();
+                    replaceTop();
+                }));
         list.addView(main);
 
         View colorHeader = sectionHeader("Color");
@@ -501,7 +554,7 @@ public final class SettingsMenu {
         list.addView(colors);
         View footer = sectionFooter("YouTube Music is the dark grey it shows between songs.");
         list.addView(footer);
-        if (!Settings.playerColorEnabled() && !Settings.queueColor()) {
+        if (!Settings.playerColorEnabled() && !Settings.queueColor() && !Settings.lyricsColor()) {
             for (View v : new View[]{colorHeader, colors, footer}) {
                 v.setAlpha(0.4f);
                 setEnabledRecursive(v, false);
@@ -515,8 +568,8 @@ public final class SettingsMenu {
         resetText.setMinHeight(dp(50));
         resetText.setBackground(ripple());
         resetText.setOnClickListener(v -> confirm("Reset " + COLOR_TITLE + "?",
-                "It goes back to off for the player and the Up next sheet, with YouTube Music's own dark grey "
-                        + "chosen.", "Reset", () -> {
+                "It goes back to off for the player and the Up next sheet, on for the lyrics, with YouTube "
+                        + "Music's own dark grey chosen.", "Reset", () -> {
                     resetPlayerColor();
                     replaceTop();
                 }));
@@ -564,10 +617,12 @@ public final class SettingsMenu {
     private void resetPlayerColor() {
         Settings.setPlayerColorEnabled(false);
         Settings.setQueueColor(false);
+        Settings.setLyricsColor(true);
         Settings.setPlayerColorChoice(0);
         if (PlayerColorPatch.isIncluded()) {
             PlayerColorPatch.reapply();
             PlayerColorPatch.reapplyQueue();
+            PlayerColorPatch.reapplyLyrics();
         }
     }
 
@@ -586,16 +641,57 @@ public final class SettingsMenu {
                     PlayerTweaksPatch.refresh();
                 }));
         main.addView(dividerView(false));
-        main.addView(switchRow("Hide album art", "In the player and the mini player.", COVER_HELP,
-                Settings.hideCover(), on -> {
-                    Settings.setHideCover(on);
+        main.addView(switchRow("Hide album art", "Songs in the full player.", COVER_HELP,
+                Settings.hidePlayerCover(), on -> {
+                    Settings.setHidePlayerCover(on);
                     PlayerTweaksPatch.refresh();
-                    if (LiquidGlassNavBarPatch.isIncluded()) LiquidGlassNavBarPatch.onGlassModeChanged(activity);
+                    replaceTop();
                 }));
+        main.addView(dividerView(false));
+        View coverSize = choiceRow("Album art size", COVER_SIZE_HELP, PlayerTweaksPatch.COVER_SIZE_NAMES,
+                Settings.coverSize(), index -> {
+                    Settings.setCoverSize(index);
+                    PlayerTweaksPatch.refresh();
+                });
+        if (Settings.hidePlayerCover()) dim(coverSize);
+        main.addView(coverSize);
         main.addView(dividerView(false));
         main.addView(switchRow("Keep the player open on Mix", null, MIX_HELP, Settings.keepPlayerOnMix(),
                 on -> Settings.setKeepPlayerOnMix(on)));
         list.addView(main);
+
+        list.addView(sectionHeader("Mini player"));
+        LinearLayout mini = cardView();
+        mini.addView(switchRow("Hide album art", null, MINI_COVER_HELP, Settings.hideMiniCover(), on -> {
+            Settings.setHideMiniCover(on);
+            PlayerTweaksPatch.refresh();
+            if (LiquidGlassNavBarPatch.isIncluded()) LiquidGlassNavBarPatch.onGlassModeChanged(activity);
+            replaceTop();
+        }));
+        // The Liquid Glass mini player has its own round art.
+        if (!LiquidGlassNavBarPatch.isIncluded()) {
+            mini.addView(dividerView(false));
+            View miniSize = choiceRow("Album art size", MINI_COVER_SIZE_HELP, PlayerTweaksPatch.MINI_COVER_SIZE_NAMES,
+                    Settings.miniCoverSize(), index -> {
+                        Settings.setMiniCoverSize(index);
+                        PlayerTweaksPatch.refresh();
+                    });
+            if (Settings.hideMiniCover()) dim(miniSize);
+            mini.addView(miniSize);
+        }
+        mini.addView(dividerView(false));
+        mini.addView(choiceRow("Long press previous or next", SEEK_HELP, PlayerTweaksPatch.SEEK_NAMES,
+                Settings.miniSeek(), index -> {
+                    Settings.setMiniSeek(index);
+                    PlayerTweaksPatch.refresh();
+                }));
+        if (!LiquidGlassNavBarPatch.isIncluded()) {
+            mini.addView(dividerView(false));
+            mini.addView(switchRow("Drag the progress line to seek", null, DRAG_SEEK_HELP, Settings.miniDragSeek(),
+                    on -> Settings.setMiniDragSeek(on)));
+        }
+        list.addView(mini);
+        list.addView(sectionFooter("Long press skips back or forward in the song. A tap still changes the song."));
 
         list.addView(sectionHeader("Times"));
         LinearLayout times = cardView();
@@ -606,16 +702,28 @@ public final class SettingsMenu {
         list.addView(times);
         list.addView(sectionFooter("The elapsed and total time under the seek bar."));
 
-        list.addView(resetCard(PLAYER_TITLE, "Everything goes back to off, the times to their default size, and "
-                + "the player stays open on Mix.", this::resetPlayerTweaks));
+        list.addView(resetCard(PLAYER_TITLE, "The album art shows again at its own size, the buttons get their labels "
+                + "back, the times go back to their default size, the player stays open on Mix, and the mini "
+                + "player seeks 10 s on a long press and with a drag.", this::resetPlayerTweaks));
         return page("Patches", list);
+    }
+
+    /** Greys out a row that does nothing with the current settings. */
+    private static void dim(View row) {
+        row.setAlpha(0.4f);
+        setEnabledRecursive(row, false);
     }
 
     private void resetPlayerTweaks() {
         Settings.setIconOnlyButtons(false);
-        Settings.setHideCover(false);
+        Settings.setHidePlayerCover(false);
+        Settings.setHideMiniCover(false);
+        Settings.setCoverSize(0);
+        Settings.setMiniCoverSize(1);
         Settings.setTimeSize(0);
         Settings.setKeepPlayerOnMix(true);
+        Settings.setMiniSeek(2);
+        Settings.setMiniDragSeek(true);
         if (PlayerTweaksPatch.isIncluded()) {
             PlayerTweaksPatch.refresh();
             if (LiquidGlassNavBarPatch.isIncluded()) LiquidGlassNavBarPatch.onGlassModeChanged(activity);
@@ -633,7 +741,15 @@ public final class SettingsMenu {
                 on -> Settings.setNotificationRepeat(on)));
         main.addView(dividerView(false));
         main.addView(switchRow("Hide album art", "In the notification and on the lock screen.", NOTIFICATION_ART_HELP,
-                Settings.notificationHideArt(), on -> Settings.setNotificationHideArt(on)));
+                Settings.notificationHideArt(), on -> {
+                    Settings.setNotificationHideArt(on);
+                    replaceTop();
+                }));
+        main.addView(dividerView(false));
+        View artColor = choiceRow("Instead of the album art", ART_COLOR_HELP, NotificationTweaksPatch.ART_COLOR_NAMES,
+                Settings.notificationArtColor(), Settings::setNotificationArtColor);
+        if (!Settings.notificationHideArt()) dim(artColor);
+        main.addView(artColor);
         list.addView(main);
         list.addView(sectionFooter("The notification picks up changes the next time it updates, for example "
                 + "on the next song."));
@@ -645,6 +761,7 @@ public final class SettingsMenu {
     private void resetNotification() {
         Settings.setNotificationRepeat(true);
         Settings.setNotificationHideArt(false);
+        Settings.setNotificationArtColor(1);
     }
 
     private View buildHomePage() {
@@ -665,6 +782,43 @@ public final class SettingsMenu {
     private void resetHome() {
         Settings.setHideHomeBackground(true);
         if (HomeBackgroundPatch.isIncluded()) HomeBackgroundPatch.refresh();
+    }
+
+    private View buildShelvesPage() {
+        LinearLayout list = pageList();
+        list.addView(patchHeader(Icons.Glyph.PATCH, TEAL, SHELVES_TITLE, SHELVES_DESCRIPTION,
+                () -> push(() -> buildAboutPage(Icons.Glyph.PATCH, TEAL, SHELVES_TITLE, SHELVES_WHAT, SHELVES_WHY), true)));
+        list.addView(sectionHeader(null));
+        LinearLayout top = cardView();
+        top.addView(switchRow("Hide speed dial", "The grid of tiles at the top.", SPEED_DIAL_HELP,
+                Settings.hideSpeedDial(), Settings::setHideSpeedDial));
+        list.addView(top);
+
+        list.addView(sectionHeader("Hide shelves"));
+        LinearLayout shelves = cardView();
+        java.util.List<String> titles = HomeShelvesPatch.knownShelves();
+        if (titles.isEmpty()) {
+            TextView none = text("None seen yet. Open Home and scroll through it, then come back.", 15,
+                    TEXT_SECONDARY, false);
+            none.setPadding(dp(16), dp(14), dp(16), dp(14));
+            shelves.addView(none);
+        }
+        java.util.Set<String> hidden = Settings.hiddenShelves();
+        for (int i = 0; i < titles.size(); i++) {
+            String title = titles.get(i);
+            if (i > 0) shelves.addView(dividerView(false));
+            shelves.addView(switchRow(title, null, null, hidden.contains(title),
+                    on -> Settings.setShelfHidden(title, on)));
+        }
+        list.addView(shelves);
+        list.addView(sectionFooter(SHELVES_FOOTER));
+        list.addView(resetCard(SHELVES_TITLE, "Every shelf and the speed dial show again.", this::resetShelves));
+        return page("Patches", list);
+    }
+
+    private void resetShelves() {
+        Settings.setHideSpeedDial(false);
+        Settings.showAllShelves();
     }
 
     /** A "Reset to defaults" card, asking first. */

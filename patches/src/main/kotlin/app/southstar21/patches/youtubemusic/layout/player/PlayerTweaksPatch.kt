@@ -25,8 +25,9 @@ private const val EXTENSION_CLASS =
 val youTubeMusicPlayerTweaksPatch = bytecodePatch(
     name = "Player tweaks",
     description = "Adds player options to the southstar21 Patches menu in the top bar: the buttons under the " +
-        "song with only their icons, no album art in the player and the mini player, bigger times under " +
-        "the seek bar, and the player staying open when you start a mix from it. " +
+        "song with only their icons, hiding or resizing the album art in the player and the mini player, " +
+        "bigger times under the seek bar, the player staying open when you start a mix from it, and " +
+        "seeking from the mini player. " +
         "Requires Morphe Patches with GmsCore support, applied together in Expert mode.",
     default = false,
 ) {
@@ -61,11 +62,22 @@ val youTubeMusicPlayerTweaksPatch = bytecodePatch(
             )
         }
 
-        // Touches on the main layout, to notice taps on the buttons under the song.
-        WatchWhileLayoutTouchFingerprint.method.addInstructions(
-            0,
-            "invoke-static/range { p1 .. p1 }, $EXTENSION_CLASS->onPlayerTouch(Landroid/view/MotionEvent;)V",
-        )
+        // Touches on the main layout, to notice taps on the buttons under the song, and to
+        // seek with a drag along the mini player's progress line (those touches the extension
+        // keeps: the layout reports them handled without passing them on).
+        WatchWhileLayoutTouchFingerprint.method.apply {
+            val first = implementation!!.instructions.first()
+            addInstructionsWithLabels(
+                0,
+                """
+                    invoke-static/range { p1 .. p1 }, $EXTENSION_CLASS->onPlayerTouch(Landroid/view/MotionEvent;)Z
+                    move-result v0
+                    if-eqz v0, :pass
+                    return v0
+                """,
+                ExternalLabel("pass", first),
+            )
+        }
 
         // The labels of the buttons under the song: every text a Litho text component builds
         // goes through the extension, with the component's context set just before.
