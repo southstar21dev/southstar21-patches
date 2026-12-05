@@ -657,17 +657,18 @@ public final class PlayerTweaksPatch {
 
     /**
      * Called by the patch with the layout style YouTube Music is about to give a component, the
-     * component's context set just before. Returns the style to use, or null for none. With
-     * icon-only buttons, under the button bar: no style for the labels (their margin goes), no
-     * minimum width for the buttons, and the like button's animation in a box the size of the
-     * other icons (the animation is drawn larger than its box, centered, as before).
+     * component's context set just before, and the component's layout node. Returns the style
+     * to use, or null for none. With icon-only buttons, under the button bar: no style for the
+     * labels (their margin goes), no minimum width for the buttons, and the like button's
+     * animation in a box the size of the other icons (the animation is drawn larger than its box,
+     * centered, as before).
      */
-    public static Object layoutStyle(Object original) {
+    public static Object layoutStyle(Object original, Object node) {
         Object style = original;
         try {
             if (isIncluded() && style != null) {
                 Object context = textContext.get();
-                style = ButtonOrder.cellStyle(context == null ? null : path(context), style);
+                ButtonOrder.styling(context == null ? null : path(context), node);
             }
             return iconOnlyStyle(style);
         } catch (Throwable t) {

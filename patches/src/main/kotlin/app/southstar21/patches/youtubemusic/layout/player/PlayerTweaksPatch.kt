@@ -1,9 +1,11 @@
 package app.southstar21.patches.youtubemusic.layout.player
 
 import app.morphe.patcher.Fingerprint
+import app.morphe.patcher.extensions.InstructionExtensions.addInstruction
 import app.morphe.patcher.extensions.InstructionExtensions.addInstructions
 import app.morphe.patcher.extensions.InstructionExtensions.addInstructionsWithLabels
 import app.morphe.patcher.extensions.InstructionExtensions.instructions
+import app.morphe.patcher.extensions.InstructionExtensions.replaceInstruction
 import app.morphe.patcher.patch.PatchException
 import app.morphe.patcher.patch.bytecodePatch
 import app.morphe.patcher.util.smali.ExternalLabel
@@ -156,36 +158,51 @@ val youTubeMusicPlayerTweaksPatch = bytecodePatch(
                 """,
             )
 
-            // The edges (margins, padding): read through a check then the getter, each a message
-            // with a check and a size per side. The button order hands a slot the edges of the
-            // button that was in it, so the bar keeps its leading and trailing space.
-            val messageClass = ElementEncodeFingerprint.method.definingClass
-            val edges = getters.zipWithNext().filter { (check, edge) ->
-                check.returnType == "Z" && edge.returnType != sizeType && edge.returnType.startsWith("L") &&
-                    classDefBy(edge.returnType).let { type ->
-                        type.superclass == messageClass &&
-                            type.methods.count { it.returnType == "Z" && it.parameterTypes.isEmpty() } >= 6
-                    }
-            }.joinToString(",") { (check, edge) -> "${check.name}:${edge.name}" }
+            // The button order sets a moved button's start and end margins once its style is
+            // applied: through the node the style is applied to, and its method setting a margin
+            // in dp at an edge (the one of its two (int, float) methods that calls its own
+            // (int, int) one).
+            val nodeHolder = parameterTypes[4].toString()
+            val nodeGetter = classDefBy(nodeHolder).methods.single {
+                it.parameterTypes.isEmpty() && it.returnType.startsWith("L") &&
+                    it.returnType != "Ljava/lang/Object;"
+            }
+            val nodeType = nodeGetter.returnType
+            val marginDp = classDefBy(nodeType).methods.single { method ->
+                method.parameterTypes.map { it.toString() } == listOf("I", "F") && method.returnType == "V" &&
+                    method.implementation?.instructions?.any {
+                        val ref = (it as? ReferenceInstruction)?.reference as? MethodReference
+                        ref != null && ref.definingClass == nodeType &&
+                            ref.parameterTypes.map { type -> type.toString() } == listOf("I", "I")
+                    } == true
+            }
             Fingerprint(
                 definingClass = BUTTONS_CLASS,
-                name = "edgeGetters",
-                returnType = "Ljava/lang/String;",
-                parameters = listOf(),
+                name = "margin",
+                returnType = "V",
+                parameters = listOf("Ljava/lang/Object;", "I", "F"),
             ).method.addInstructions(
                 0,
                 """
-                    const-string v0, "$edges"
-                    return-object v0
+                    check-cast p0, $nodeHolder
+                    invoke-interface { p0 }, $nodeGetter
+                    move-result-object p0
+                    invoke-virtual { p0, p1, p2 }, $marginDp
+                    return-void
                 """,
             )
+            val end = instructions.indexOfLast { it.opcode == Opcode.RETURN_VOID }
+            if (end < 0) throw PatchException("Couldn't find where the layout style is done")
+            // Jumps to the return land on the new first instruction.
+            replaceInstruction(end, "invoke-static { }, $BUTTONS_CLASS->styled()V")
+            addInstruction(end + 1, "return-void")
 
             val first = implementation!!.instructions.first()
             addInstructionsWithLabels(
                 0,
                 """
                     invoke-static/range { p2 .. p2 }, $EXTENSION_CLASS->lithoTextContext(Ljava/lang/Object;)V
-                    invoke-static/range { p4 .. p4 }, $EXTENSION_CLASS->layoutStyle(Ljava/lang/Object;)Ljava/lang/Object;
+                    invoke-static/range { p4 .. p5 }, $EXTENSION_CLASS->layoutStyle(Ljava/lang/Object;Ljava/lang/Object;)Ljava/lang/Object;
                     move-result-object p4
                     if-nez p4, :apply
                     return-void
@@ -213,7 +230,7 @@ val youTubeMusicPlayerTweaksPatch = bytecodePatch(
             val call = instructions[index] as Instruction35c
             if (call.registerC > 15 || call.registerD > 15) throw PatchException("Unexpected registers for children")
             // Once it's read, the index goes back to the slot's, so the child is converted as the
-            // one in that slot (the first gets the bar's leading space).
+            // one in that slot.
             val result = instructions[index + 1]
             if (result.opcode != Opcode.MOVE_RESULT_OBJECT ||
                 (result as OneRegisterInstruction).registerA in listOf(call.registerC, call.registerD)

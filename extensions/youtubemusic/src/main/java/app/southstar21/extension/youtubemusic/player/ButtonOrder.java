@@ -4,6 +4,7 @@ import android.util.Log;
 
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
 import java.util.Map;
@@ -21,6 +22,10 @@ import app.southstar21.extension.youtubemusic.settings.Settings;
  * index through {@link #childIndex}: for the bar, it hands back the index of the child that
  * belongs in that slot. Each button is told apart by its data (its icon's name, or the panel it
  * opens), which is the same in every language.
+ * <p>
+ * The space before and after each button is in its data too, and the first and last buttons
+ * carry the bar's leading and trailing space. Once a moved button's own layout style is applied,
+ * it gets the space of the button that was in its slot.
  */
 @SuppressWarnings("unused")
 public final class ButtonOrder {
@@ -44,19 +49,30 @@ public final class ButtonOrder {
 
     /** The bar elements seen, and the order of their children: slot to child index. */
     private static final Map<Object, int[]> orders = Collections.synchronizedMap(new WeakHashMap<>());
-    /** The reordered bars' buttons: their slot, the number of slots, and their own index. */
-    private static final Map<Object, int[]> buttons = Collections.synchronizedMap(new WeakHashMap<>());
-    /** The button being converted on this thread, from {@link #buttons}. */
-    private static final ThreadLocal<int[]> converting = new ThreadLocal<>();
+    /**
+     * The reordered bars' buttons: the space (leading, trailing) of the slot each one went to, or
+     * an empty array for one that keeps its own.
+     */
+    private static final Map<Object, float[]> buttons = Collections.synchronizedMap(new WeakHashMap<>());
+    private static final float[] OWN_SPACE = new float[0];
+    /** The space of the button being converted on this thread, from {@link #buttons}. */
+    private static final ThreadLocal<float[]> converting = new ThreadLocal<>();
+    /** The layout node and space for {@link #styled}, once the button's own style is applied. */
+    private static final ThreadLocal<Object[]> pending = new ThreadLocal<>();
     /** A button's own style, under its cell: "...|CellType|" then its template and id, then this. */
     private static final String BUTTON_SUFFIX = "|ContainerType|";
     private static final String BUTTON_TEMPLATE = "|CellType|CollectionType|CellType|video_action_button";
     /**
-     * The edges (margins and padding) the bar gives its first, middle and last buttons, by getter
-     * name: the first and last carry the bar's leading and trailing space.
+     * Where a button's data has its view model's input (protobuf field numbers, one message in
+     * the next), which has the space before and after the button, in dp: its fields
+     * {@link #LEADING_FIELD} and {@link #TRAILING_FIELD}, 0 when left out.
      */
-    private static final Map<String, Object[]> edges = new java.util.concurrent.ConcurrentHashMap<>();
-    private static String[][] edgeGetters;
+    private static final int[] SPACE_PATH = {3, 1, 168777401, 5, 33555874};
+    private static final int LEADING_FIELD = 6;
+    private static final int TRAILING_FIELD = 7;
+    /** The start and end edges, as layout styles number them for their margins. */
+    private static final int START_EDGE = 5;
+    private static final int END_EDGE = 6;
 
     private ButtonOrder() {
     }
@@ -76,9 +92,8 @@ public final class ButtonOrder {
         return null;
     }
 
-    /** Replaced by the patch: the layout style's edge getters, "check:getter" separated by commas. */
-    public static String edgeGetters() {
-        return "";
+    /** Replaced by the patch: sets the layout node's margin at the edge, in dp. */
+    public static void margin(Object node, int edge, float dp) {
     }
 
     /**
@@ -103,10 +118,16 @@ public final class ButtonOrder {
             Collections.sort(ranked, (a, b) -> Integer.compare(a[0], b[0]));
             int[] order = new int[count];
             for (int slot = 0; slot < count; slot++) order[slot] = ranked.get(slot)[1];
+            float[][] space = new float[count][];
+            for (int i = 0; i < count; i++) space[i] = space(bytes(child(element, i)));
             orders.put(element, order);
             for (int slot = 0; slot < count; slot++) {
                 Object button = child(element, order[slot]);
-                if (button != null) buttons.put(button, new int[]{slot, count, order[slot]});
+                if (button == null) continue;
+                float[] slotSpace = space[slot];
+                float[] own = space[order[slot]];
+                boolean keep = slotSpace == null || own == null || Arrays.equals(slotSpace, own);
+                buttons.put(button, keep ? OWN_SPACE : slotSpace);
             }
         } catch (Throwable t) {
             Log.e(YouTubeMusicHooks.TAG, "Button order", t);
@@ -130,73 +151,129 @@ public final class ButtonOrder {
     /** Called by the patch as each element is converted: notes a reordered bar's button. */
     public static void converting(Object element) {
         if (buttons.isEmpty() || element == null) return;
-        int[] button = buttons.get(element);
-        if (button != null) converting.set(button);
+        float[] space = buttons.get(element);
+        if (space == null) return;
+        if (space.length == 2) converting.set(space);
+        else converting.remove();
     }
 
     /**
-     * Called with each layout style in Litho (and the path of the component it's for). For a bar
-     * button's own style, while the bar is reordered: the edges of the button that was in its
-     * slot, so the first one keeps the bar's leading space and the last its trailing space.
+     * Called with each layout style in Litho, before it's applied: with the path of the component
+     * it's for and the component's layout node. For a moved button's own style, notes the space
+     * of its slot for {@link #styled}.
      */
-    public static Object cellStyle(CharSequence path, Object style) {
+    public static void styling(CharSequence path, Object node) {
+        pending.remove();
         try {
-            if (path == null || style == null || !startsWith(path, BAR_PATH) || !endsWith(path, BUTTON_SUFFIX)) {
-                return style;
-            }
+            if (path == null || node == null || !startsWith(path, BAR_PATH) || !endsWith(path, BUTTON_SUFFIX)) return;
             String text = path.toString();
             int template = text.indexOf(BUTTON_TEMPLATE);
-            if (template < 0) return style;
+            if (template < 0) return;
             // The template's name and id, then the suffix: three bars.
             int bars = 0;
             for (int i = template + BUTTON_TEMPLATE.length(); i < text.length(); i++) {
                 if (text.charAt(i) == '|') bars++;
             }
-            if (bars != 3) return style;
-            if (edgeGetters == null) {
-                String names = edgeGetters();
-                List<String[]> pairs = new ArrayList<>();
-                for (String pair : names.split(",")) {
-                    String[] parts = pair.split(":");
-                    if (parts.length == 2) pairs.add(parts);
-                }
-                edgeGetters = pairs.toArray(new String[0][]);
-            }
-            if (edgeGetters.length == 0) return style;
-            int[] button = converting.get();
+            if (bars != 3) return;
+            float[] space = converting.get();
             converting.remove();
-            Class<?>[] interfaces = style.getClass().getInterfaces();
-            if (interfaces.length == 0) return style;
-            // Learn the edges by position: the button's own index in YouTube Music's order.
-            int own = button == null ? -1 : button[2];
-            int count = button == null ? 0 : button[1];
-            for (String[] getter : edgeGetters) {
-                java.lang.reflect.Method method = interfaces[0].getMethod(getter[1]);
-                Object value = method.invoke(style);
-                if (value == null || button == null) continue;
-                Object[] known = edges.computeIfAbsent(getter[1], k -> new Object[3]);
-                known[own == 0 ? 0 : own == count - 1 ? 2 : 1] = value;
-            }
-            if (button == null || button[0] == button[2]) return style;
-            int slot = button[0];
-            int position = slot == 0 ? 0 : slot == count - 1 ? 2 : 1;
-            return java.lang.reflect.Proxy.newProxyInstance(style.getClass().getClassLoader(), interfaces,
-                    (proxy, method, args) -> {
-                        if (args == null || args.length == 0) {
-                            for (String[] getter : edgeGetters) {
-                                Object[] known = edges.get(getter[1]);
-                                Object value = known == null ? null : known[position];
-                                if (value == null) continue;
-                                if (method.getName().equals(getter[0])) return true;
-                                if (method.getName().equals(getter[1])) return value;
-                            }
-                        }
-                        return method.invoke(style, args);
-                    });
+            if (space != null) pending.set(new Object[]{node, space});
         } catch (Throwable t) {
-            Log.e(YouTubeMusicHooks.TAG, "Button order edges", t);
-            return style;
+            Log.e(YouTubeMusicHooks.TAG, "Button order space", t);
         }
+    }
+
+    /**
+     * Called by the patch once a layout style is applied: a moved button gets the margins of the
+     * button that was in its slot, so the first keeps the bar's leading space and the last its
+     * trailing space.
+     */
+    public static void styled() {
+        Object[] styled = pending.get();
+        if (styled == null) return;
+        pending.remove();
+        try {
+            float[] space = (float[]) styled[1];
+            margin(styled[0], START_EDGE, space[0]);
+            margin(styled[0], END_EDGE, space[1]);
+        } catch (Throwable t) {
+            Log.e(YouTubeMusicHooks.TAG, "Button order space", t);
+        }
+    }
+
+    /** The space (leading, trailing) a button's data gives it, or null if it isn't there. */
+    private static float[] space(byte[] data) {
+        if (data == null) return null;
+        int[] range = {0, data.length};
+        for (int field : SPACE_PATH) {
+            range = message(data, range[0], range[1], field);
+            if (range == null) return null;
+        }
+        float[] space = new float[2];
+        int i = range[0];
+        while (i < range[1]) {
+            long[] key = varint(data, i, range[1]);
+            if (key == null) return null;
+            i = (int) key[1];
+            int field = (int) (key[0] >>> 3);
+            int type = (int) (key[0] & 7);
+            if (type == 5 && i + 4 <= range[1]) {
+                int bits = (data[i] & 0xff) | (data[i + 1] & 0xff) << 8 | (data[i + 2] & 0xff) << 16 | (data[i + 3] & 0xff) << 24;
+                if (field == LEADING_FIELD) space[0] = Float.intBitsToFloat(bits);
+                else if (field == TRAILING_FIELD) space[1] = Float.intBitsToFloat(bits);
+            }
+            i = skip(data, i, range[1], type);
+            if (i < 0) return null;
+        }
+        return space;
+    }
+
+    /** The bytes of the first message field with the number, between start and end. */
+    private static int[] message(byte[] data, int start, int end, int number) {
+        int i = start;
+        while (i < end) {
+            long[] key = varint(data, i, end);
+            if (key == null) return null;
+            i = (int) key[1];
+            int type = (int) (key[0] & 7);
+            if (type == 2 && key[0] >>> 3 == number) {
+                long[] length = varint(data, i, end);
+                if (length == null || length[1] + length[0] > end) return null;
+                return new int[]{(int) length[1], (int) (length[1] + length[0])};
+            }
+            i = skip(data, i, end, type);
+            if (i < 0) return null;
+        }
+        return null;
+    }
+
+    /** Past a field's value of the wire type, or -1. */
+    private static int skip(byte[] data, int i, int end, int type) {
+        switch (type) {
+            case 0:
+                long[] value = varint(data, i, end);
+                return value == null ? -1 : (int) value[1];
+            case 1:
+                return i + 8 <= end ? i + 8 : -1;
+            case 2:
+                long[] length = varint(data, i, end);
+                return length == null || length[1] + length[0] > end ? -1 : (int) (length[1] + length[0]);
+            case 5:
+                return i + 4 <= end ? i + 4 : -1;
+            default:
+                return -1;
+        }
+    }
+
+    /** A varint at i: its value and where it ends, or null. */
+    private static long[] varint(byte[] data, int i, int end) {
+        long value = 0;
+        for (int shift = 0; shift < 64 && i < end; shift += 7) {
+            byte b = data[i++];
+            value |= (long) (b & 0x7f) << shift;
+            if (b >= 0) return new long[]{value, i};
+        }
+        return null;
     }
 
     /** The button's key from its data, or null for one this doesn't know. */
