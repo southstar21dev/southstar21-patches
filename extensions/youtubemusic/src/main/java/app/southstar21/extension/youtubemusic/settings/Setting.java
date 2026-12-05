@@ -49,6 +49,12 @@ public abstract class Setting {
     public BooleanSetting shownWhen;
     /** Listed at all, e.g. only without the Liquid Glass mini player; null for always. */
     public Condition available;
+    /**
+     * For one listed only with a choice of another setting (a custom color's sliders, say): that
+     * setting, and when it shows in words, e.g. "Custom is chosen". Search lists it either way.
+     */
+    public Setting shownWith;
+    public String shownWithWords;
     /** Usable now, else greyed out, e.g. a size while the art is hidden; null for always. */
     public Condition usable;
     /** Counts toward its patch's "N on" on the home page. */
@@ -95,6 +101,18 @@ public abstract class Setting {
     @SuppressWarnings("unchecked")
     public <T extends Setting> T onlyIf(Condition condition) {
         this.available = condition;
+        return (T) this;
+    }
+
+    /**
+     * Listed only while {@code condition} holds, which {@code parent} decides: search still finds
+     * it, says it shows when {@code words}, and opens {@code parent} while it's hidden.
+     */
+    @SuppressWarnings("unchecked")
+    public <T extends Setting> T onlyWith(Setting parent, Condition condition, String words) {
+        this.available = condition;
+        this.shownWith = parent;
+        this.shownWithWords = words;
         return (T) this;
     }
 

@@ -160,10 +160,12 @@ public final class Patches {
     private static final Setting.Condition CUSTOM_COLOR = () -> Settings.playerColorChoice() == 3;
     static final IntSetting CUSTOM_HUE = new IntSetting("player_color_custom_hue", "Hue", null, 0, 359, "°",
             220, Settings::playerCustomHue, v -> Settings.setPlayerCustomColor(v, Settings.playerCustomShade())).live()
-            .help(CUSTOM_COLOR_HELP).onlyIf(CUSTOM_COLOR).usableIf(ANY_NEUTRAL).then(ALL_COLORS);
+            .help(CUSTOM_COLOR_HELP).onlyWith(PLAYER_BACKGROUND, CUSTOM_COLOR, "Custom is chosen as the background")
+            .usableIf(ANY_NEUTRAL).then(ALL_COLORS);
     static final IntSetting CUSTOM_SHADE = new IntSetting("player_color_custom_shade", "Shade", null, 0, 100, "%",
             40, Settings::playerCustomShade, v -> Settings.setPlayerCustomColor(Settings.playerCustomHue(), v)).live()
-            .help(CUSTOM_COLOR_HELP).onlyIf(CUSTOM_COLOR).usableIf(ANY_NEUTRAL).then(ALL_COLORS);
+            .help(CUSTOM_COLOR_HELP).onlyWith(PLAYER_BACKGROUND, CUSTOM_COLOR, "Custom is chosen as the background")
+            .usableIf(ANY_NEUTRAL).then(ALL_COLORS);
 
     // endregion
 

@@ -1543,7 +1543,9 @@ public final class SettingsMenu {
             if (patch.master != null && seen.add(patch.master.key)) hits.add(new Hit(patch, null, patch.master));
             for (SettingsGroup group : patch.groups()) {
                 for (Setting s : group.settings) {
-                    if (s.isShown() && seen.add(s.key)) hits.add(new Hit(patch, group.title, s));
+                    // One that shows with a choice of another is found either way, so the count
+                    // stays the same whatever is chosen.
+                    if ((s.isShown() || s.shownWith != null) && seen.add(s.key)) hits.add(new Hit(patch, group.title, s));
                 }
             }
         }
@@ -1736,6 +1738,8 @@ public final class SettingsMenu {
         }
         if (s != null && s.shownWhen != null && !s.shownWhen.get()) {
             about += (about.isEmpty() ? "" : " ") + "Shows when " + s.shownWhen.title + " is on.";
+        } else if (s != null && s.shownWith != null && !s.isShown()) {
+            about += (about.isEmpty() ? "" : " ") + "Shows when " + s.shownWithWords + ".";
         }
         if (!about.isEmpty()) {
             TextView sub = Fluid.text(activity, about, 13, p.sub, Typeface.DEFAULT);
@@ -1783,7 +1787,8 @@ public final class SettingsMenu {
                 pop(home -> revealRow(home, hit.key));
                 return;
             }
-            pendingReveal = hit.key;
+            // Hidden until another setting's choice: that setting, where it's chosen.
+            pendingReveal = s != null && s.shownWith != null && !s.isShown() ? s.shownWith.key : hit.key;
             openPatch(hit.patch);
         });
         return row;
