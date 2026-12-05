@@ -9,6 +9,7 @@ import android.view.accessibility.AccessibilityEvent;
 
 import java.lang.ref.WeakReference;
 
+import app.southstar21.extension.youtubemusic.Pages;
 import app.southstar21.extension.youtubemusic.YouTubeMusicHooks;
 import app.southstar21.extension.youtubemusic.settings.Settings;
 
@@ -26,21 +27,20 @@ import app.southstar21.extension.youtubemusic.settings.Settings;
  * are noticed through each chip's accessibility delegate, which a click always reports to. The
  * chips a page shows first may not take a tap yet: until the filter shows, the tap is tried again.
  * After a restart the Library may first show a strip of its own (downloads and device files):
- * without the chip picked, that strip is left alone until the Library's chips come.
+ * without the chip picked, that strip is left alone until the Library's chips come. Only the
+ * chips of the Library's page count, told by the page they're on (see {@link Pages}), however
+ * the Library came back (its tab, or Back from a page opened from it).
  */
 @SuppressWarnings("unused")
 public final class LibraryTweaksPatch {
-    private static final String LIBRARY = "FEmusic_library_landing";
-    /** The Library on its downloads, where YouTube Music opens it while it thinks it's offline. */
-    private static final String OFFLINE = "FEmusic_offline";
+    private static final String LIBRARY = Pages.LIBRARY;
+    private static final String OFFLINE = Pages.OFFLINE;
     private static final String LITHO_HOST = "com.facebook.litho.ComponentHost";
     /** How long after the Library opens its chips may still come. */
     private static final long WAIT_MS = 15_000;
 
     private static WeakReference<Activity> watched = new WeakReference<>(null);
     private static int headerId;
-    /** Whether the page last opened is the Library. */
-    private static volatile boolean onLibrary;
     /** When the Library was opened from its tab, until its chip is tapped again; 0 otherwise. */
     private static volatile long openedAt;
     /** Scrolls made to bring the chip in, for this opening. */
@@ -86,8 +86,6 @@ public final class LibraryTweaksPatch {
         try {
             if (!isIncluded() || command == null) return;
             String id = browseId(command, null, 0);
-            // Its downloads page is the Library too (its X clears the filter), but already filtered.
-            onLibrary = LIBRARY.equals(id) || OFFLINE.equals(id);
             scrolls = 0;
             taps = 0;
             openedAt = LIBRARY.equals(id) && Settings.rememberLibraryFilter() && Settings.libraryChip() >= 0
@@ -105,7 +103,7 @@ public final class LibraryTweaksPatch {
         headerId = identifier(activity, "header_container");
         ViewTreeObserver.OnGlobalLayoutListener listener = () -> {
             try {
-                if (onLibrary && headerId != 0) onLayout((ViewGroup) decor);
+                if (headerId != 0) onLayout(activity);
             } catch (Throwable t) {
                 Log.e(YouTubeMusicHooks.TAG, "Library filter", t);
             }
@@ -120,8 +118,23 @@ public final class LibraryTweaksPatch {
         return id != 0 ? id : activity.getResources().getIdentifier(name, "id", activity.getPackageName());
     }
 
-    private static void onLayout(ViewGroup decor) {
-        ViewGroup strip = findStrip(decor);
+    /**
+     * The Library's page that shows: the Library itself, or its downloads (its X clears the
+     * filter), which is already filtered.
+     */
+    private static ViewGroup libraryPage(Activity activity) {
+        ViewGroup page = Pages.shown(activity, LIBRARY);
+        return page != null ? page : Pages.shown(activity, OFFLINE);
+    }
+
+    private static boolean isLibrary(String page) {
+        return LIBRARY.equals(page) || OFFLINE.equals(page);
+    }
+
+    private static void onLayout(Activity activity) {
+        ViewGroup page = libraryPage(activity);
+        if (page == null) return;
+        ViewGroup strip = findStrip(page);
         if (strip == null) return;
         boolean filtered = isFiltered(strip);
         for (int i = 0; i < strip.getChildCount(); i++) {
@@ -162,13 +175,13 @@ public final class LibraryTweaksPatch {
             for (int i = 0; i < strip.getChildCount(); i++) {
                 View chip = chipOf(strip.getChildAt(i));
                 if (chip != null && sameLabel(chip.getContentDescription(), label)) {
-                    tap(decor, strip, chip);
+                    tap(activity, strip, chip);
                     return;
                 }
             }
             // Further along, maybe: the strip only has the chips on screen.
             if (strip.canScrollHorizontally(1) && scrolls < MAX_SCROLLS) {
-                scroll(decor, strip, strip.getWidth() * 2 / 3);
+                scroll(activity, strip, strip.getWidth() * 2 / 3);
                 return;
             }
             // Not in this strip at all: back to its start, to look again once it changes.
@@ -184,14 +197,14 @@ public final class LibraryTweaksPatch {
             // Off screen: bring it in, and look again once it has scrolled. A strip that doesn't
             // reach it yet may still grow.
             int dx = target - offset - strip.getWidth() / 2;
-            if (scrolls < MAX_SCROLLS && strip.canScrollHorizontally(dx > 0 ? 1 : -1)) scroll(decor, strip, dx);
+            if (scrolls < MAX_SCROLLS && strip.canScrollHorizontally(dx > 0 ? 1 : -1)) scroll(activity, strip, dx);
             return;
         }
         for (int i = 0; i < strip.getChildCount(); i++) {
             View wrapper = strip.getChildAt(i);
             if (target >= wrapper.getLeft() + offset && target < wrapper.getRight() + offset) {
                 View chip = chipOf(wrapper);
-                if (chip != null) tap(decor, strip, chip);
+                if (chip != null) tap(activity, strip, chip);
                 return;
             }
         }
@@ -201,16 +214,16 @@ public final class LibraryTweaksPatch {
      * Scrolls the strip, and looks again once it has. Only a scroll that moved it counts
      * towards the limit (a strip that can't scroll yet hasn't been looked along).
      */
-    private static void scroll(ViewGroup decor, ViewGroup strip, int dx) {
+    private static void scroll(Activity activity, ViewGroup strip, int dx) {
         int before = scrollOffset(strip);
         strip.scrollBy(dx, 0);
         if (scrollOffset(strip) == before) return;
         scrolls++;
-        strip.post(() -> lookAgain(decor));
+        strip.post(() -> lookAgain(activity));
     }
 
     /** Taps the chip (soon, as a tap would), then looks whether it took. */
-    private static void tap(ViewGroup decor, ViewGroup strip, View chip) {
+    private static void tap(Activity activity, ViewGroup strip, View chip) {
         taps++;
         lastTap = android.os.SystemClock.uptimeMillis();
         chip.post(() -> {
@@ -223,12 +236,12 @@ public final class LibraryTweaksPatch {
             }
         });
         // The chips may not lay out again if the tap didn't take.
-        strip.postDelayed(() -> lookAgain(decor), TAP_RETRY_MS + 50);
+        strip.postDelayed(() -> lookAgain(activity), TAP_RETRY_MS + 50);
     }
 
-    private static void lookAgain(ViewGroup decor) {
+    private static void lookAgain(Activity activity) {
         try {
-            if (onLibrary && openedAt != 0) onLayout(decor);
+            if (openedAt != 0) onLayout(activity);
         } catch (Throwable t) {
             Log.e(YouTubeMusicHooks.TAG, "Library filter", t);
         }
@@ -300,6 +313,14 @@ public final class LibraryTweaksPatch {
         }
     }
 
+    /** Whether the view is in a page's header (where the Library has its chips). */
+    private static boolean inHeader(View view) {
+        for (View v = view; v != null; v = v.getParent() instanceof View ? (View) v.getParent() : null) {
+            if (v.getId() == headerId) return true;
+        }
+        return false;
+    }
+
     /** Notes the chip tapped: one from the unfiltered row, or the clear button. */
     private static void onChipClicked(View chip) {
         // This one's own tap, which may land on another chip if the strip changed meanwhile.
@@ -307,8 +328,9 @@ public final class LibraryTweaksPatch {
         if (!(chip.getParent() instanceof View) || !(((View) chip.getParent()).getParent() instanceof ViewGroup)) return;
         View wrapper = (View) chip.getParent();
         ViewGroup strip = (ViewGroup) wrapper.getParent();
-        // A page left in the hierarchy, or one opened without the navigation this hears about.
-        if (!strip.isShown()) return;
+        // Only the chips at the top of the Library's page that shows: not Home's, nor another
+        // page's, nor those of a page on its way out.
+        if (!strip.isShown() || !isLibrary(Pages.of(strip)) || !inHeader(strip)) return;
         // A pick of the user's ends any tap of this one's still to come.
         openedAt = 0;
         if (isFiltered(strip)) {
@@ -333,7 +355,7 @@ public final class LibraryTweaksPatch {
         public void sendAccessibilityEvent(View host, int eventType) {
             if (eventType == AccessibilityEvent.TYPE_VIEW_CLICKED) {
                 try {
-                    if (onLibrary) onChipClicked(host);
+                    onChipClicked(host);
                 } catch (Throwable t) {
                     Log.e(YouTubeMusicHooks.TAG, "Library filter", t);
                 }
