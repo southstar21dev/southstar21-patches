@@ -196,9 +196,9 @@ public final class PlayerTweaksPatch {
     }
 
     /**
-     * The art's size: the mini player's choice while it's small (grown from its left edge, so
-     * it stays in its slot), the full player's choice once open (from its middle), and a blend
-     * of the two while the player slides.
+     * The art's size: the mini player's choice while it's small (grown from its top left corner,
+     * where YouTube Music puts it on its slot, so it fills the slot), the full player's choice
+     * once open (from its middle), and a blend of the two while the player slides.
      */
     private static void scaleCover(float open, boolean song, boolean glass) {
         if (cover == null) return;
@@ -215,7 +215,7 @@ public final class PlayerTweaksPatch {
         } else {
             scaled.put(cover, Boolean.TRUE);
             cover.setPivotX(cover.getWidth() / 2f * open);
-            cover.setPivotY(cover.getHeight() / 2f);
+            cover.setPivotY(cover.getHeight() / 2f * open);
             if (cover.getScaleX() != scale) {
                 cover.setScaleX(scale);
                 cover.setScaleY(scale);
