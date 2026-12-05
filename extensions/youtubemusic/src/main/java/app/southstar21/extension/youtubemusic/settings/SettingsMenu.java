@@ -62,10 +62,14 @@ public final class SettingsMenu {
     private TextView restartTitle, restartSummary;
     /** Shown since a reset, which can't be undone by switching back. */
     private boolean restartForced;
-    /** Each restart setting's value when it was first changed in this menu, by key. */
-    private final Map<String, Object> restartOriginal = new HashMap<>();
+    /**
+     * Each restart setting's value when it was first changed since YouTube Music started, by key.
+     * Kept while the app runs, not just while the menu is open: a change made before the menu was
+     * closed still waits for the restart when it opens again. A restart starts them afresh.
+     */
+    private static final Map<String, Object> restartOriginal = new HashMap<>();
     /** Restart settings now different from that value: key to the name shown in the banner. */
-    private final Map<String, String> restartChanged = new LinkedHashMap<>();
+    private static final Map<String, String> restartChanged = new LinkedHashMap<>();
     /** The "changed" dots on screen, by setting key. */
     private final Map<String, List<View>> dots = new HashMap<>();
     private View undoBar;
@@ -188,6 +192,8 @@ public final class SettingsMenu {
                 ViewGroup.LayoutParams.MATCH_PARENT));
         shell.addView(buildRoot(), new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.MATCH_PARENT));
+        // Changes from an earlier visit that still wait for a restart.
+        if (!restartChanged.isEmpty()) updateRestartBanner();
         dialog.setContentView(shell);
         Window window = dialog.getWindow();
         if (window != null) {
