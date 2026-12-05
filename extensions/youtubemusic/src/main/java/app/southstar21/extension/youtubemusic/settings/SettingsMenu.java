@@ -74,8 +74,8 @@ public final class SettingsMenu {
     private final Runnable hideUndoLater = this::hideUndo;
     /** What's typed in search, kept so the page comes back with it after opening a result. */
     private String searchQuery = "";
-    /** A setting to scroll to and make glow on the next page pushed, after picking it in search. */
-    private Setting pendingReveal;
+    /** The key of a row to scroll to and make glow on the next page pushed, after picking it in search. */
+    private String pendingReveal;
     /** The icon of the row just tapped, flown into the next page's header. */
     private View sharedIcon;
     /** The system's predictive back callback (API 34+). */
@@ -469,9 +469,9 @@ public final class SettingsMenu {
         stack.push(page);
         pages.addView(view);
         updateBackCallback();
-        Setting reveal = pendingReveal;
+        String reveal = pendingReveal;
         pendingReveal = null;
-        if (reveal != null) view.postDelayed(() -> revealSetting(view, reveal), animate ? PUSH_MS : 60);
+        if (reveal != null) view.postDelayed(() -> revealRow(view, reveal), animate ? PUSH_MS : 60);
         if (!animate || previous == null) return;
         if (from != null) flyIconAfterLayout(view, from, view.findViewWithTag("shared_icon"));
 
@@ -485,8 +485,18 @@ public final class SettingsMenu {
                 .withEndAction(() -> previous.setVisibility(View.INVISIBLE)).start();
     }
 
+    /** Something to do with the page under once the page on top has slid away. */
+    private interface AfterPop {
+        void run(View page);
+    }
+
     /** Slides the page on top away; @return false if already on the first page. */
     boolean pop() {
+        return pop(null);
+    }
+
+    /** Slides the page on top away, then runs {@code then} with the page now on top. */
+    private boolean pop(AfterPop then) {
         if (animating) return true;
         if (stack.size() <= 1 || pages.getChildCount() < 2) return false;
         stack.pop();
@@ -531,6 +541,7 @@ public final class SettingsMenu {
                 .withEndAction(() -> {
                     pages.removeView(top);
                     animating = false;
+                    if (then != null) then.run(fresh);
                 }).start();
         return true;
     }
@@ -998,7 +1009,7 @@ public final class SettingsMenu {
         versionLine.setPadding(dp(4), dp(6), dp(4), dp(2));
         list.addView(versionLine, matchWrap());
 
-        int searchable = searchIndex().size();
+        int searchable = settingCount(searchIndex());
         if (searchable > 0) {
             View search = searchPill("Search " + searchable + " settings");
             LinearLayout.LayoutParams searchLp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(48));
@@ -1037,15 +1048,19 @@ public final class SettingsMenu {
         buttonRow.setTag("setting:" + Patches.MENU_BUTTON_SETTING.key);
         app.addView(buttonRow);
         app.addView(homeDivider(false));
-        app.addView(homeRow(PatchIcons.line("restart", p.icon, density, 22), false, "Restart YouTube Music", null, null,
-                p.text, false, () -> RestartSplash.restart(activity)));
+        View restart = homeRow(PatchIcons.line("restart", p.icon, density, 22), false, RESTART_TITLE, null, null,
+                p.text, false, () -> RestartSplash.restart(activity));
+        restart.setTag("setting:" + RESTART_KEY);
+        app.addView(restart);
         if (!patches.isEmpty()) {
             int red = p.danger;
             app.addView(homeDivider(false));
-            app.addView(homeRow(PatchIcons.line("reset", red, density, 22), false, "Reset all settings", null, null,
+            View reset = homeRow(PatchIcons.line("reset", red, density, 22), false, RESET_ALL_TITLE, null, null,
                     red, false, () -> confirm("Reset all settings?",
                             "Every patch goes back to its defaults, and the menu's button comes back to the top bar.",
-                            "Reset", this::resetAll)));
+                            "Reset", this::resetAll));
+            reset.setTag("setting:" + RESET_ALL_KEY);
+            app.addView(reset);
         }
         list.addView(app);
 
@@ -1464,20 +1479,51 @@ public final class SettingsMenu {
 
     // region Search
 
-    /** A setting as search finds it: its patch (null for the menu's own) and its group. */
+    /**
+     * A setting as search finds it: its patch (null for the menu's own) and its group. Or one of
+     * the App card's actions, with no setting: search finds it by its name and shows where it is.
+     */
     private static final class Hit {
         final PatchSettings patch;
         final String group;
         final Setting setting;
+        final String key, title, summary, help, icon;
 
         Hit(PatchSettings patch, String group, Setting setting) {
             this.patch = patch;
             this.group = group;
             this.setting = setting;
+            this.key = setting.key;
+            this.title = setting.title;
+            this.summary = setting.summary;
+            this.help = setting.help;
+            this.icon = PatchIcons.kindFor(setting);
+        }
+
+        /** An action on the App card. */
+        Hit(String key, String title, String summary, String icon) {
+            this.patch = null;
+            this.group = "App";
+            this.setting = null;
+            this.key = key;
+            this.title = title;
+            this.summary = summary;
+            this.help = null;
+            this.icon = icon;
         }
     }
 
-    /** Every setting listed now, in menu order, each once; the menu's own last. */
+    private static final String RESTART_KEY = "app_restart", RESET_ALL_KEY = "app_reset_all";
+    private static final String RESTART_TITLE = "Restart YouTube Music", RESET_ALL_TITLE = "Reset all settings";
+
+    /** How many of {@code hits} are settings, not actions. */
+    private static int settingCount(List<Hit> hits) {
+        int n = 0;
+        for (Hit hit : hits) if (hit.setting != null) n++;
+        return n;
+    }
+
+    /** Every setting listed now, in menu order, each once; the menu's own and the App card's actions last. */
     private static List<Hit> searchIndex() {
         List<Hit> hits = new ArrayList<>();
         java.util.Set<String> seen = new java.util.HashSet<>();
@@ -1490,6 +1536,10 @@ public final class SettingsMenu {
             }
         }
         hits.add(new Hit(null, "App", Patches.MENU_BUTTON_SETTING));
+        hits.add(new Hit(RESTART_KEY, RESTART_TITLE, "Puts changes that wait for a restart into effect.", "restart"));
+        if (!Patches.included().isEmpty()) {
+            hits.add(new Hit(RESET_ALL_KEY, RESET_ALL_TITLE, "Every patch back to its defaults.", "reset"));
+        }
         return hits;
     }
 
@@ -1589,7 +1639,7 @@ public final class SettingsMenu {
         List<Hit> all = searchIndex();
         if (q.isEmpty()) {
             int patches = Patches.included().size();
-            results.addView(homeFootnote("Search the " + all.size() + " settings of your " + patches
+            results.addView(homeFootnote("Search the " + settingCount(all) + " settings of your " + patches
                     + (patches == 1 ? " patch" : " patches") + " by their name, what they do, or words in their help."));
             return;
         }
@@ -1598,13 +1648,13 @@ public final class SettingsMenu {
         for (int pass = 0; pass < 4; pass++) {
             for (Hit hit : all) {
                 if (found.contains(hit)) continue;
-                String text = pass == 0 ? hit.setting.title : pass == 1 ? hit.setting.summary
-                        : pass == 2 ? hit.setting.help : hit.patch != null ? hit.patch.title : null;
+                String text = pass == 0 ? hit.title : pass == 1 ? hit.summary
+                        : pass == 2 ? hit.help : hit.patch != null ? hit.patch.title : null;
                 if (text != null && text.toLowerCase(java.util.Locale.ROOT).contains(q)) found.add(hit);
             }
         }
         if (found.isEmpty()) {
-            results.addView(homeFootnote("No setting matches “" + query.trim() + "”."));
+            results.addView(homeFootnote("Nothing matches “" + query.trim() + "”."));
             return;
         }
         Map<String, List<Hit>> byPatch = new LinkedHashMap<>();
@@ -1626,7 +1676,7 @@ public final class SettingsMenu {
             }
             results.addView(card);
         }
-        results.addView(homeFootnote(found.size() + (found.size() == 1 ? " setting matches" : " settings match")
+        results.addView(homeFootnote((found.size() == 1 ? "1 match" : found.size() + " matches")
                 + (anySwitch ? ". A switch flips right here; tap a row to open where it lives." : ". Tap one to open where it lives.")));
     }
 
@@ -1646,16 +1696,16 @@ public final class SettingsMenu {
         row.setGravity(Gravity.CENTER_VERTICAL);
         row.setMinimumHeight(dp(66));
         row.setPadding(dp(20), dp(10), dp(18), dp(10));
-        row.setTag("result:" + s.key);
+        row.setTag("result:" + hit.key);
 
         ImageView icon = new ImageView(activity);
-        icon.setImageDrawable(PatchIcons.line(PatchIcons.kindFor(s), p.icon, density, 22));
+        icon.setImageDrawable(PatchIcons.line(hit.icon, p.icon, density, 22));
         row.addView(icon, new LinearLayout.LayoutParams(dp(22), dp(22)));
 
         LinearLayout labels = new LinearLayout(activity);
         labels.setOrientation(LinearLayout.VERTICAL);
-        TextView title = Fluid.text(activity, s.title, 16, p.text, Fluid.BOLD);
-        title.setText(highlight(s.title, q));
+        TextView title = Fluid.text(activity, hit.title, 16, p.text, Fluid.BOLD);
+        title.setText(highlight(hit.title, q));
         labels.addView(title);
         String where = hit.group != null ? hit.group : hit.patch != null ? hit.patch.title : "App";
         TextView path = Fluid.text(activity, where, 12, p.accentInk, Fluid.BOLD);
@@ -1663,16 +1713,16 @@ public final class SettingsMenu {
         path.setEllipsize(TextUtils.TruncateAt.END);
         path.setPadding(0, dp(4), 0, 0);
         labels.addView(path);
-        String lowerTitle = s.title.toLowerCase(java.util.Locale.ROOT);
-        String summary = s.summary == null ? "" : s.summary;
+        String lowerTitle = hit.title.toLowerCase(java.util.Locale.ROOT);
+        String summary = hit.summary == null ? "" : hit.summary;
         String about;
-        if (!lowerTitle.contains(q) && !summary.toLowerCase(java.util.Locale.ROOT).contains(q) && s.help != null
-                && s.help.toLowerCase(java.util.Locale.ROOT).contains(q)) {
-            about = "In its help: " + snippet(s.help, q);
+        if (!lowerTitle.contains(q) && !summary.toLowerCase(java.util.Locale.ROOT).contains(q) && hit.help != null
+                && hit.help.toLowerCase(java.util.Locale.ROOT).contains(q)) {
+            about = "In its help: " + snippet(hit.help, q);
         } else {
             about = summary;
         }
-        if (s.shownWhen != null && !s.shownWhen.get()) {
+        if (s != null && s.shownWhen != null && !s.shownWhen.get()) {
             about += (about.isEmpty() ? "" : " ") + "Shows when " + s.shownWhen.title + " is on.";
         }
         if (!about.isEmpty()) {
@@ -1702,7 +1752,7 @@ public final class SettingsMenu {
             row.addView(toggle, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT,
                     ViewGroup.LayoutParams.WRAP_CONTENT));
         } else {
-            String value = s.valueText();
+            String value = s != null ? s.valueText() : null;
             if (value != null) {
                 TextView v = Fluid.text(activity, value, 14, p.sub, Typeface.DEFAULT);
                 v.setSingleLine(true);
@@ -1716,11 +1766,12 @@ public final class SettingsMenu {
             if (animating) return;
             hideKeyboard(v);
             if (hit.patch == null) {
-                // The menu's own: on the first page, under search.
-                if (pop()) root.postDelayed(() -> revealSetting(pages.getChildAt(pages.getChildCount() - 1), s), PUSH_MS);
+                // The menu's own and the App card's actions: on the first page, under search. Shown
+                // once search has slid away, on the page then on top.
+                pop(home -> revealRow(home, hit.key));
                 return;
             }
-            pendingReveal = s;
+            pendingReveal = hit.key;
             openPatch(hit.patch);
         });
         return row;
@@ -1750,10 +1801,10 @@ public final class SettingsMenu {
         return (start > 0 ? "…" : "") + text.substring(start, end) + (end < text.length() ? "…" : "");
     }
 
-    /** Scrolls {@code page} to the setting's row and makes it glow twice, so it's easy to find. */
-    private void revealSetting(View page, Setting setting) {
+    /** Scrolls {@code page} to the row of the setting {@code key} and makes it glow twice, so it's easy to find. */
+    private void revealRow(View page, String key) {
         if (!(page instanceof ViewGroup)) return;
-        View row = page.findViewWithTag("setting:" + setting.key);
+        View row = page.findViewWithTag("setting:" + key);
         if (row == null || !row.isShown()) return;
         ScrollView scroll = findScroll((ViewGroup) page);
         if (scroll == null) return;
