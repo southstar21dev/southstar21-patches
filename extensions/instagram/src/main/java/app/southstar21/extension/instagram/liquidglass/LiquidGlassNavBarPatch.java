@@ -60,6 +60,12 @@ public final class LiquidGlassNavBarPatch {
                     + "over them like on iOS, and the liquid glass has something to show through it. Off, "
                     + "pages stop above the bar as they do on stock Instagram. Takes effect after Instagram "
                     + "restarts.");
+    static final BooleanSetting SOLID_REELS = new BooleanSetting("liquid_glass_solid_reels",
+            "Reels behind solid bar", "With the solid bar, reels run on behind it too.", true, false)
+            .help("With the solid bar, each reel runs on behind the bar like the other pages, darkened a "
+                    + "little there, with its caption and buttons moved up above it. Off, Reels stops above "
+                    + "the bar as it does on stock Instagram. The liquid glass bar has its own switch for "
+                    + "this, Blur under Reels. Takes effect after Instagram restarts.");
     static final BooleanSetting SHRINK_ON_SCROLL = new BooleanSetting("liquid_glass_shrink_on_scroll",
             "Shrink while scrolling", "Scrolling down shrinks the bar, scrolling up restores it.", false, true)
             .help("Scrolling down a feed shrinks the bar out of the way, scrolling back up brings it back.");
@@ -162,8 +168,9 @@ public final class LiquidGlassNavBarPatch {
             "Navigation bar",
             "A floating tab bar: a solid pill, or iOS 26 style liquid glass.",
             LiquidGlassNavBarPatch::isIncluded,
-            new SettingsGroup("Behavior", EXTEND_CONTENT, SHRINK_ON_SCROLL,
-                    NavbarStyle.SHRUNK_SIZE.shownWhen(SHRINK_ON_SCROLL), SWITCH_AFTER_GLIDE, HAPTICS))
+            new SettingsGroup("Behavior", EXTEND_CONTENT, SOLID_REELS.shownWhen(EXTEND_CONTENT), SHRINK_ON_SCROLL,
+                    NavbarStyle.SHRUNK_SIZE.shownWhen(SHRINK_ON_SCROLL), SWITCH_AFTER_GLIDE, HAPTICS,
+                    BLUR_VIDEOS))
             .header(NavbarPreview::styleCards)
             .unlisted(SOLID)
             .customize("Customize solid bar", "Color, shape and selection, with a live preview.",
@@ -173,8 +180,9 @@ public final class LiquidGlassNavBarPatch {
                             NavbarStyle.BOTTOM_GAP, NavbarStyle.ROUNDNESS, NavbarStyle.TAB_INSET),
                     new SettingsGroup("Selection", NavbarStyle.SELECTION_SHADE, NavbarStyle.SELECTION_WIDTH,
                             NavbarStyle.SELECTION_INSET))
-            .customize("Customize liquid glass", "Glass, shape and selection, with a live preview.",
-                    NavbarPreview::customizer,
+            // The liquid glass is tuned in the garage, opened from its card in the header.
+            .studio("Glass garage",
+                    (activity, focus, onClose) -> GlassGarage.open(activity, null, onClose, focus),
                     new SettingsGroup("Style", "The southstar21 style moves differently: the bar shrinks back "
                             + "and leans under your finger and the selection becomes a drop of glass.",
                             SOUTHSTAR21_STYLE),
@@ -187,9 +195,9 @@ public final class LiquidGlassNavBarPatch {
                     new SettingsGroup("Selection", "Edge colors need Android 13+.",
                             NavbarStyle.SELECTION_SHADE, NavbarStyle.SELECTION_WIDTH,
                             NavbarStyle.SELECTION_INSET, GLASSY_PILL, GLASS_WHILE_DRAGGING, EDGE_COLORS,
-                            NavbarStyle.DROP_SIZE.shownWhen(SOUTHSTAR21_STYLE)),
-                    new SettingsGroup("Videos", BLUR_VIDEOS))
-            .chooseCustomize(() -> SOLID.get() ? 0 : 1)
+                            NavbarStyle.DROP_SIZE.shownWhen(SOUTHSTAR21_STYLE)))
+            // The solid bar's page when it's chosen; the glass has the garage.
+            .chooseCustomize(() -> SOLID.get() ? 0 : -1)
             .demos(NavbarPreview::demo)
             .icon(Icons.Glyph.GLASS, 0xFF5E5CE6)
             .about("Turns the bottom tab bar into a pill floating over the page, in one of two styles. Solid "

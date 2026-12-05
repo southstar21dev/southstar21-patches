@@ -43,6 +43,10 @@ public final class Icons {
         CHECK,
         /** A triangle with an exclamation mark, for problems to look at. */
         WARNING,
+        /** A page with lines of text, for the changelog. */
+        NEWS,
+        /** Two people, for the community. */
+        COMMUNITY,
     }
 
     /** A white glyph on a rounded square filled with a soft gradient of {@code color}. */
@@ -51,7 +55,7 @@ public final class Icons {
     }
 
     /** A thin "›" in {@code color}. */
-    static Drawable chevron(int color, float density, boolean pointsLeft) {
+    public static Drawable chevron(int color, float density, boolean pointsLeft) {
         return new Chevron(color, density, pointsLeft);
     }
 
@@ -230,6 +234,26 @@ public final class Icons {
                     canvas.drawPath(path, stroke);
                     canvas.drawLine(s * 0.5f, s * 0.42f, s * 0.5f, s * 0.56f, stroke);
                     canvas.drawCircle(s * 0.5f, s * 0.645f, s * 0.04f, solid);
+                    break;
+                }
+                case COMMUNITY: {
+                    canvas.drawCircle(s * 0.42f, s * 0.38f, s * 0.11f, stroke);
+                    path.reset();
+                    path.moveTo(s * 0.22f, s * 0.75f);
+                    path.cubicTo(s * 0.22f, s * 0.6f, s * 0.31f, s * 0.54f, s * 0.42f, s * 0.54f);
+                    path.cubicTo(s * 0.53f, s * 0.54f, s * 0.62f, s * 0.6f, s * 0.62f, s * 0.75f);
+                    canvas.drawCircle(s * 0.66f, s * 0.41f, s * 0.085f, stroke);
+                    path.moveTo(s * 0.66f, s * 0.56f);
+                    path.cubicTo(s * 0.74f, s * 0.56f, s * 0.8f, s * 0.62f, s * 0.8f, s * 0.75f);
+                    canvas.drawPath(path, stroke);
+                    break;
+                }
+                case NEWS: {
+                    rect.set(s * 0.27f, s * 0.2f, s * 0.73f, s * 0.8f);
+                    canvas.drawRoundRect(rect, s * 0.07f, s * 0.07f, stroke);
+                    canvas.drawLine(s * 0.37f, s * 0.36f, s * 0.63f, s * 0.36f, stroke);
+                    canvas.drawLine(s * 0.37f, s * 0.5f, s * 0.63f, s * 0.5f, stroke);
+                    canvas.drawLine(s * 0.37f, s * 0.64f, s * 0.53f, s * 0.64f, stroke);
                     break;
                 }
                 case PATCH:
