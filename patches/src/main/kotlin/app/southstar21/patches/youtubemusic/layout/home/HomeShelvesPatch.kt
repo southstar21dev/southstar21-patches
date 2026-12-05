@@ -19,7 +19,7 @@ private const val EXTENSION_CLASS =
 val youTubeMusicHomeShelvesPatch = bytecodePatch(
     name = "Hide Home shelves",
     description = "Hides the Home shelves you pick by their title, like Forgotten favorites or Music videos " +
-        "for you, the speed dial if you like, and Premium's smart downloads card. Pick them in the southstar21 " +
+        "for you, the speed dial if you like, and Premium's smart downloads prompts. Pick them in the southstar21 " +
         "Patches menu in the top bar. " +
         "Requires Morphe Patches with GmsCore support, applied together in Expert mode.",
     default = false,

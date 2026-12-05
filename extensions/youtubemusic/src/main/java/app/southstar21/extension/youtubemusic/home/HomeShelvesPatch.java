@@ -35,14 +35,19 @@ import app.southstar21.extension.youtubemusic.settings.Settings;
  * header's title near its start or its end (before or after its items), so that's where the
  * title is looked for: the same words as an item's name in the middle don't count.
  * <p>
- * The smart downloads card (Premium's "Turn on smart downloads", music_auto_offline_education_shelf)
- * is a view of its own, not Litho: YouTube Music puts it in a page's list (Home or Downloads)
- * when its server sends it. It's collapsed in the list before each frame that follows a layout.
+ * Premium's smart downloads prompts come two ways. On Home, a "Turn on Smart downloads" banner
+ * (music_compact_banner.eml, smart_downloads_promo) in the Your downloads shelf, which goes like
+ * a shelf. In the downloads, a card of its own (music_auto_offline_education_shelf), not Litho:
+ * it's collapsed in its page's list before each frame that follows a layout.
  */
 @SuppressWarnings("unused")
 public final class HomeShelvesPatch {
     private static final String HEADER = "music_shelf_header.eml";
     private static final String SPEED_DIAL = "music_speed_dial_shelf.eml";
+    /** "Your downloads", which YouTube Music builds itself; its header and banner sit one level deeper. */
+    private static final String DOWNLOADS = "music_downloads_shelf.eml";
+    private static final String BANNER = "music_compact_banner.eml";
+    private static final byte[] SMART_DOWNLOADS_PROMO = "smart_downloads_promo".getBytes(StandardCharsets.ISO_8859_1);
     /** How far from a shelf's start or end its title may be. */
     private static final int TITLE_WINDOW = 2048;
 
@@ -77,10 +82,13 @@ public final class HomeShelvesPatch {
             int length = builder.length();
             if (length == 0) return Settings.hideSpeedDial() || !Settings.hiddenShelves().isEmpty();
             // A header is one of a shelf's parts ("<shelf>|<hash>|CellType|"), or of a grid
-            // shelf's inner part ("...|<shelf>_internal.eml-fe|<hash>|ContainerType|").
+            // shelf's inner part ("...|<shelf>_internal.eml-fe|<hash>|ContainerType|"). In Your
+            // downloads, the header and the smart downloads banner are one level deeper
+            // ("<shelf>|<hash>|CellType|ContainerType|").
             if (builder.lastIndexOf("Type|") != length - 5 || builder.indexOf(SPEED_DIAL) == 0) return false;
             int bars = 0;
             for (int i = 0; i < length; i++) if (builder.charAt(i) == '|') bars++;
+            if (bars == 4) return builder.indexOf(DOWNLOADS) == 0;
             return bars == 3 || (bars == 6 && builder.indexOf("_internal.eml") >= 0);
         } catch (Throwable t) {
             Log.e(YouTubeMusicHooks.TAG, "Home shelves", t);
@@ -99,6 +107,8 @@ public final class HomeShelvesPatch {
                 return false;
             }
             if (Settings.hideSpeedDial() && start.contains(SPEED_DIAL)) return true;
+            // The "Turn on Smart downloads" banner in Your downloads.
+            if (start.contains(BANNER)) return Settings.hideSmartDownloads() && contains(data, SMART_DOWNLOADS_PROMO);
             for (String title : Settings.hiddenShelves()) {
                 if (hasTitle(data, title)) return true;
             }
@@ -151,6 +161,17 @@ public final class HomeShelvesPatch {
         if (wanted.length == 0 || wanted.length > 127) return false;
         return find(data, wanted, 1, Math.min(data.length, TITLE_WINDOW))
                 || find(data, wanted, Math.max(1, data.length - TITLE_WINDOW), data.length);
+    }
+
+    private static boolean contains(byte[] data, byte[] wanted) {
+        outer:
+        for (int i = 0; i <= data.length - wanted.length; i++) {
+            for (int k = 0; k < wanted.length; k++) {
+                if (data[i + k] != wanted[k]) continue outer;
+            }
+            return true;
+        }
+        return false;
     }
 
     /** Whether {@code wanted}, right after its length, starts between {@code from} and {@code to}. */
