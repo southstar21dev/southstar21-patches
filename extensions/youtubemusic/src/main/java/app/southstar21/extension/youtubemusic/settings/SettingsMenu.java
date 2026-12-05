@@ -22,6 +22,7 @@ import android.os.SystemClock;
 import android.text.TextUtils;
 import android.util.Log;
 import android.util.TypedValue;
+import android.util.AttributeSet;
 import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
@@ -441,20 +442,20 @@ public final class SettingsMenu {
         }
         if (HomeShelvesPatch.isIncluded()) {
             if (patchCard.getChildCount() > 0) patchCard.addView(dividerView(true));
-            int hidden = Settings.hiddenShelves().size() + (Settings.hideSpeedDial() ? 1 : 0)
-                    + (Settings.hideSmartDownloads() ? 1 : 0);
-            patchCard.addView(navigationRow(Icons.Glyph.PATCH, TEAL, SHELVES_TITLE, shortDescription(SHELVES_DESCRIPTION),
+            // Shelves and the speed dial: the smart downloads prompts aren't shelves (and go by default).
+            int hidden = Settings.hiddenShelves().size() + (Settings.hideSpeedDial() ? 1 : 0);
+            patchCard.addView(navigationRow(Icons.Glyph.SHELVES, TEAL, SHELVES_TITLE, shortDescription(SHELVES_DESCRIPTION),
                     hidden == 0 ? "Off" : hidden + " hidden", () -> push(this::buildShelvesPage, true)));
         }
         if (LibraryTweaksPatch.isIncluded()) {
             if (patchCard.getChildCount() > 0) patchCard.addView(dividerView(true));
-            patchCard.addView(navigationRow(Icons.Glyph.PATCH, PINK, LIBRARY_TITLE, shortDescription(LIBRARY_DESCRIPTION),
+            patchCard.addView(navigationRow(Icons.Glyph.LIBRARY, PINK, LIBRARY_TITLE, shortDescription(LIBRARY_DESCRIPTION),
                     countOn(Settings.searchDownloads(), Settings.rememberLibraryFilter()),
                 () -> push(this::buildLibraryPage, true)));
         }
         if (ListCoverSizePatch.isIncluded()) {
             if (patchCard.getChildCount() > 0) patchCard.addView(dividerView(true));
-            patchCard.addView(navigationRow(Icons.Glyph.PATCH, INDIGO, LIST_COVERS_TITLE,
+            patchCard.addView(navigationRow(Icons.Glyph.LIST_COVERS, INDIGO, LIST_COVERS_TITLE,
                     shortDescription(LIST_COVERS_DESCRIPTION), ListCoverSizePatch.SIZE_NAMES[Settings.listCoverSize()],
                     () -> push(this::buildListCoversPage, true)));
         }
@@ -800,8 +801,9 @@ public final class SettingsMenu {
         list.addView(sectionFooter("The volume rises at the start of each song and falls at its end."));
 
         list.addView(resetCard(PLAYER_TITLE, "The album art shows again at its own size, the buttons get their labels "
-                + "back, the times go back to their default size, the player stays open on Mix, and the mini "
-                + "player seeks 10 s on a long press and with a drag.", this::resetPlayerTweaks));
+                + "back and go back to their own order, dislike shows again, the times go back to their default "
+                + "size, songs don't fade, the player stays open on Mix, and the mini player seeks 10 s on a long "
+                + "press" + (LiquidGlassNavBarPatch.isIncluded() ? "." : " and with a drag."), this::resetPlayerTweaks));
         return page("Patches", list);
     }
 
@@ -883,8 +885,16 @@ public final class SettingsMenu {
                     replaceTop();
                 }));
         main.addView(dividerView(false));
-        View artColor = choiceRow("Instead of the album art", ART_COLOR_HELP, NotificationTweaksPatch.ART_COLOR_NAMES,
-                Settings.notificationArtColor(), Settings::setNotificationArtColor);
+        // Shown in their own order; the stored values stay as they were.
+        int[] artColors = NotificationTweaksPatch.ART_COLOR_ORDER;
+        String[] artColorNames = new String[artColors.length];
+        int artColorShown = 0;
+        for (int i = 0; i < artColors.length; i++) {
+            artColorNames[i] = NotificationTweaksPatch.ART_COLOR_NAMES[artColors[i]];
+            if (artColors[i] == Settings.notificationArtColor()) artColorShown = i;
+        }
+        View artColor = choiceRow("Instead of the album art", ART_COLOR_HELP, artColorNames, artColorShown,
+                index -> Settings.setNotificationArtColor(artColors[index]));
         if (!Settings.notificationHideArt()) dim(artColor);
         main.addView(artColor);
         list.addView(main);
@@ -923,8 +933,8 @@ public final class SettingsMenu {
 
     private View buildShelvesPage() {
         LinearLayout list = pageList();
-        list.addView(patchHeader(Icons.Glyph.PATCH, TEAL, SHELVES_TITLE, SHELVES_DESCRIPTION,
-                () -> push(() -> buildAboutPage(Icons.Glyph.PATCH, TEAL, SHELVES_TITLE, SHELVES_WHAT, SHELVES_WHY), true)));
+        list.addView(patchHeader(Icons.Glyph.SHELVES, TEAL, SHELVES_TITLE, SHELVES_DESCRIPTION,
+                () -> push(() -> buildAboutPage(Icons.Glyph.SHELVES, TEAL, SHELVES_TITLE, SHELVES_WHAT, SHELVES_WHY), true)));
         list.addView(sectionHeader(null));
         LinearLayout top = cardView();
         top.addView(switchRow("Hide speed dial", "The grid of tiles at the top.", SPEED_DIAL_HELP,
@@ -968,8 +978,8 @@ public final class SettingsMenu {
 
     private View buildLibraryPage() {
         LinearLayout list = pageList();
-        list.addView(patchHeader(Icons.Glyph.PATCH, PINK, LIBRARY_TITLE, LIBRARY_DESCRIPTION,
-                () -> push(() -> buildAboutPage(Icons.Glyph.PATCH, PINK, LIBRARY_TITLE, LIBRARY_WHAT, LIBRARY_WHY),
+        list.addView(patchHeader(Icons.Glyph.LIBRARY, PINK, LIBRARY_TITLE, LIBRARY_DESCRIPTION,
+                () -> push(() -> buildAboutPage(Icons.Glyph.LIBRARY, PINK, LIBRARY_TITLE, LIBRARY_WHAT, LIBRARY_WHY),
                         true)));
         list.addView(sectionHeader(null));
         LinearLayout main = cardView();
@@ -991,8 +1001,8 @@ public final class SettingsMenu {
 
     private View buildListCoversPage() {
         LinearLayout list = pageList();
-        list.addView(patchHeader(Icons.Glyph.PATCH, INDIGO, LIST_COVERS_TITLE, LIST_COVERS_DESCRIPTION,
-                () -> push(() -> buildAboutPage(Icons.Glyph.PATCH, INDIGO, LIST_COVERS_TITLE, LIST_COVERS_WHAT,
+        list.addView(patchHeader(Icons.Glyph.LIST_COVERS, INDIGO, LIST_COVERS_TITLE, LIST_COVERS_DESCRIPTION,
+                () -> push(() -> buildAboutPage(Icons.Glyph.LIST_COVERS, INDIGO, LIST_COVERS_TITLE, LIST_COVERS_WHAT,
                         LIST_COVERS_WHY), true)));
         list.addView(sectionHeader(null));
         LinearLayout main = cardView();
@@ -1046,8 +1056,7 @@ public final class SettingsMenu {
         row.setGravity(Gravity.NO_GRAVITY);
         row.setPadding(dp(16), dp(12), dp(16), dp(14));
         row.addView(titleWithHelp(title, help));
-        LinearLayout options = new LinearLayout(activity);
-        options.setGravity(Gravity.CENTER_VERTICAL);
+        ViewGroup options = new ChipFlow(activity, dp(8));
         for (int i = 0; i < names.length; i++) {
             final int index = i;
             boolean on = i == chosen;
@@ -1071,14 +1080,10 @@ public final class SettingsMenu {
             lp.rightMargin = dp(8);
             options.addView(chip, lp);
         }
-        android.widget.HorizontalScrollView scroller = new android.widget.HorizontalScrollView(activity);
-        scroller.setHorizontalScrollBarEnabled(false);
-        scroller.addView(options);
-        keepInView(scroller, options, chosen);
-        LinearLayout.LayoutParams scrollerLp = new LinearLayout.LayoutParams(
+        LinearLayout.LayoutParams optionsLp = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        scrollerLp.topMargin = dp(12);
-        row.addView(scroller, scrollerLp);
+        optionsLp.topMargin = dp(12);
+        row.addView(options, optionsLp);
         return row;
     }
 
@@ -1159,8 +1164,7 @@ public final class SettingsMenu {
         row.setPadding(dp(16), dp(12), dp(16), dp(14));
         row.addView(titleWithHelp("Background", BACKGROUND_HELP));
 
-        LinearLayout options = new LinearLayout(activity);
-        options.setGravity(Gravity.CENTER_VERTICAL);
+        ViewGroup options = new ChipFlow(activity, dp(8));
         int chosen = Settings.playerColorChoice();
         int[] colors = {PlayerColorPatch.youTubeMusicDefault(), Color.BLACK, 0xFF1C1C1E,
                 PlayerColorPatch.custom(Settings.playerCustomHue(), Settings.playerCustomShade())};
@@ -1203,32 +1207,99 @@ public final class SettingsMenu {
             lp.rightMargin = dp(8);
             options.addView(chip, lp);
         }
-        android.widget.HorizontalScrollView scroller = new android.widget.HorizontalScrollView(activity);
-        scroller.setHorizontalScrollBarEnabled(false);
-        scroller.addView(options);
-        keepInView(scroller, options, chosen);
-        LinearLayout.LayoutParams scrollerLp = new LinearLayout.LayoutParams(
+        LinearLayout.LayoutParams optionsLp = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        scrollerLp.topMargin = dp(12);
-        row.addView(scroller, scrollerLp);
+        optionsLp.topMargin = dp(12);
+        row.addView(options, optionsLp);
         return row;
     }
 
-    /** Scrolls a row of chips so the chosen one is in view once it's laid out (the last ones start past the edge). */
-    private void keepInView(android.widget.HorizontalScrollView scroller, ViewGroup options, int chosen) {
-        if (chosen <= 0 || chosen >= options.getChildCount()) return;
-        View chip = options.getChildAt(chosen);
-        scroller.addOnLayoutChangeListener(new View.OnLayoutChangeListener() {
-            @Override
-            public void onLayoutChange(View v, int left, int top, int right, int bottom, int oldLeft, int oldTop,
-                                       int oldRight, int oldBottom) {
-                if (scroller.getWidth() == 0 || chip.getRight() == 0) return;
-                scroller.removeOnLayoutChangeListener(this);
-                int x = chip.getRight() + dp(8) - scroller.getWidth();
-                // After the layout pass, which puts the scroll back where it was.
-                if (x > 0) scroller.post(() -> scroller.scrollTo(x, 0));
+    /**
+     * Chips side by side, going on to a new line when the next one doesn't fit, so every choice
+     * stays in view (a row that scrolls hides the first ones once a later one is chosen).
+     */
+    private static final class ChipFlow extends ViewGroup {
+        private final int lineGap;
+
+        ChipFlow(Context context, int lineGap) {
+            super(context);
+            this.lineGap = lineGap;
+        }
+
+        @Override
+        protected void onMeasure(int widthMeasureSpec, int heightMeasureSpec) {
+            int maxWidth = MeasureSpec.getSize(widthMeasureSpec) - getPaddingLeft() - getPaddingRight();
+            boolean bounded = MeasureSpec.getMode(widthMeasureSpec) != MeasureSpec.UNSPECIFIED;
+            int x = 0, lineHeight = 0, height = 0, widest = 0;
+            for (int i = 0; i < getChildCount(); i++) {
+                View child = getChildAt(i);
+                if (child.getVisibility() == GONE) continue;
+                measureChildWithMargins(child, widthMeasureSpec, 0, heightMeasureSpec, 0);
+                MarginLayoutParams lp = (MarginLayoutParams) child.getLayoutParams();
+                int w = child.getMeasuredWidth();
+                if (bounded && x > 0 && x + w > maxWidth) {
+                    height += lineHeight + lineGap;
+                    x = 0;
+                    lineHeight = 0;
+                }
+                widest = Math.max(widest, x + w);
+                x += w + lp.leftMargin + lp.rightMargin;
+                lineHeight = Math.max(lineHeight, child.getMeasuredHeight());
             }
-        });
+            height += lineHeight;
+            setMeasuredDimension(resolveSize(widest + getPaddingLeft() + getPaddingRight(), widthMeasureSpec),
+                    resolveSize(height + getPaddingTop() + getPaddingBottom(), heightMeasureSpec));
+        }
+
+        @Override
+        protected void onLayout(boolean changed, int l, int t, int r, int b) {
+            int maxWidth = r - l - getPaddingLeft() - getPaddingRight();
+            int x = 0, y = 0, lineStart = 0;
+            while (lineStart < getChildCount()) {
+                // One line: as many as fit, each centered on the line's height.
+                int lineHeight = 0, lineEnd = lineStart;
+                for (int width = 0; lineEnd < getChildCount(); lineEnd++) {
+                    View child = getChildAt(lineEnd);
+                    if (child.getVisibility() == GONE) continue;
+                    MarginLayoutParams lp = (MarginLayoutParams) child.getLayoutParams();
+                    if (width > 0 && width + child.getMeasuredWidth() > maxWidth) break;
+                    width += child.getMeasuredWidth() + lp.leftMargin + lp.rightMargin;
+                    lineHeight = Math.max(lineHeight, child.getMeasuredHeight());
+                }
+                x = 0;
+                for (int i = lineStart; i < lineEnd; i++) {
+                    View child = getChildAt(i);
+                    if (child.getVisibility() == GONE) continue;
+                    MarginLayoutParams lp = (MarginLayoutParams) child.getLayoutParams();
+                    int left = getPaddingLeft() + x + lp.leftMargin;
+                    int top = getPaddingTop() + y + (lineHeight - child.getMeasuredHeight()) / 2;
+                    child.layout(left, top, left + child.getMeasuredWidth(), top + child.getMeasuredHeight());
+                    x += child.getMeasuredWidth() + lp.leftMargin + lp.rightMargin;
+                }
+                y += lineHeight + lineGap;
+                lineStart = lineEnd;
+            }
+        }
+
+        @Override
+        protected boolean checkLayoutParams(ViewGroup.LayoutParams p) {
+            return p instanceof MarginLayoutParams;
+        }
+
+        @Override
+        protected ViewGroup.LayoutParams generateDefaultLayoutParams() {
+            return new MarginLayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        }
+
+        @Override
+        protected ViewGroup.LayoutParams generateLayoutParams(ViewGroup.LayoutParams p) {
+            return new MarginLayoutParams(p);
+        }
+
+        @Override
+        public ViewGroup.LayoutParams generateLayoutParams(AttributeSet attrs) {
+            return new MarginLayoutParams(getContext(), attrs);
+        }
     }
 
     private interface BooleanListener {

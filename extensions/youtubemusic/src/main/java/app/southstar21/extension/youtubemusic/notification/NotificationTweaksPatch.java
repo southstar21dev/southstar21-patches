@@ -47,6 +47,8 @@ public final class NotificationTweaksPatch {
 
     /** What shows instead of the art, in the menu's order. */
     public static final String[] ART_COLOR_NAMES = {"System", "Album color", "Black", "Dark grey"};
+    /** The order the menu lists them in, by their stored value. */
+    public static final int[] ART_COLOR_ORDER = {1, 2, 3, 0};
     private static final int ART_SYSTEM = 0, ART_ALBUM = 1, ART_BLACK = 2;
     private static final int DARK_GREY = 0xFF1C1C1E;
     /** The plain picture's size: small, but large enough for the system to sample it. */
