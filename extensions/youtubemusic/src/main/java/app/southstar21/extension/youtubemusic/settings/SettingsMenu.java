@@ -42,6 +42,7 @@ import app.southstar21.extension.youtubemusic.home.HomeShelvesPatch;
 import app.southstar21.extension.youtubemusic.lists.ListCoverSizePatch;
 import app.southstar21.extension.youtubemusic.liquidglass.LiquidGlassNavBarPatch;
 import app.southstar21.extension.youtubemusic.notification.NotificationTweaksPatch;
+import app.southstar21.extension.youtubemusic.player.PlayerFade;
 import app.southstar21.extension.youtubemusic.player.PlayerTweaksPatch;
 import app.southstar21.extension.youtubemusic.playercolor.PlayerColorPatch;
 
@@ -115,11 +116,11 @@ public final class SettingsMenu {
 
     private static final String PLAYER_TITLE = "Player tweaks";
     private static final String PLAYER_DESCRIPTION = "Icon-only buttons, album art hidden or resized, bigger times, "
-            + "and seeking from the mini player.";
+            + "fades, and seeking from the mini player.";
     private static final String PLAYER_WHAT = "Small changes to the player and the mini player. The buttons under "
             + "the song (like, lyrics, comments, save, share, download, mix) can show only their icons, closer "
-            + "together. The album art can be hidden or resized, in the player and the mini player on their own. "
-            + "The elapsed and total time under the seek bar can be made bigger. Starting a mix from its button "
+            + "together, and dislike can go. The album art can be hidden or resized, in the player and the mini player on their own. "
+            + "The elapsed and total time under the seek bar can be made bigger. Songs can fade in and out. Starting a mix from its button "
             + "keeps the player open instead of minimizing it. And the mini player can seek: a long press on its "
             + "previous or next button skips back or forward, and a drag along its progress line moves through "
             + "the song.";
@@ -192,6 +193,12 @@ public final class SettingsMenu {
             + "had. A shelf with a hidden title is hidden wherever YouTube Music shows it. Changes apply the next time "
             + "Home loads: pull it down to refresh.";
 
+    private static final String FADE_IN_HELP = "How long the volume takes to rise at the start of each song. Off, "
+            + "songs start at full volume as usual.";
+    private static final String FADE_OUT_HELP = "How long the volume takes to fall at the end of each song, before "
+            + "the next one starts.";
+    private static final String FADE_DEPTH_HELP = "How low the fades go: Light to half the volume, Medium to a "
+            + "quarter, Full to silence.";
     private static final String DISLIKE_HELP = "On, the dislike button is left out of the like and dislike "
             + "button under the song, with no gap: like stays as a button of its own. It changes the next time "
             + "YouTube Music builds the buttons, usually on the next song.";
@@ -395,7 +402,8 @@ public final class SettingsMenu {
             if (patchCard.getChildCount() > 0) patchCard.addView(dividerView(true));
             patchCard.addView(navigationRow(Icons.Glyph.PLAYER, ACCENT, PLAYER_TITLE, shortDescription(PLAYER_DESCRIPTION),
                     countOn(Settings.iconOnlyButtons(), Settings.hideDislike(), Settings.hidePlayerCover(), Settings.hideMiniCover(),
-                            Settings.timeSize() != 0, Settings.coverSize() != 0, Settings.miniCoverSize() != 1,
+                            Settings.timeSize() != 0, Settings.coverSize() != 0, Settings.fadeIn() != 0,
+                            Settings.fadeOut() != 0, Settings.miniCoverSize() != 1,
                             Settings.keepPlayerOnMix(), Settings.miniSeek() != 0, Settings.miniDragSeek()),
                     () -> push(this::buildPlayerTweaksPage, true)));
         }
@@ -741,6 +749,23 @@ public final class SettingsMenu {
         list.addView(times);
         list.addView(sectionFooter("The elapsed and total time under the seek bar."));
 
+        list.addView(sectionHeader("Fade"));
+        LinearLayout fade = cardView();
+        fade.addView(choiceRow("Fade in", FADE_IN_HELP, PlayerFade.FADE_IN_NAMES, Settings.fadeIn(), index -> {
+            Settings.setFadeIn(index);
+            PlayerFade.refresh();
+        }));
+        fade.addView(dividerView(false));
+        fade.addView(choiceRow("Fade out", FADE_OUT_HELP, PlayerFade.FADE_OUT_NAMES, Settings.fadeOut(), index -> {
+            Settings.setFadeOut(index);
+            PlayerFade.refresh();
+        }));
+        fade.addView(dividerView(false));
+        fade.addView(choiceRow("Intensity", FADE_DEPTH_HELP, PlayerFade.DEPTH_NAMES, Settings.fadeDepth(),
+                Settings::setFadeDepth));
+        list.addView(fade);
+        list.addView(sectionFooter("The volume rises at the start of each song and falls at its end."));
+
         list.addView(resetCard(PLAYER_TITLE, "The album art shows again at its own size, the buttons get their labels "
                 + "back, the times go back to their default size, the player stays open on Mix, and the mini "
                 + "player seeks 10 s on a long press and with a drag.", this::resetPlayerTweaks));
@@ -756,6 +781,10 @@ public final class SettingsMenu {
     private void resetPlayerTweaks() {
         Settings.setIconOnlyButtons(false);
         Settings.setHideDislike(false);
+        Settings.setFadeIn(0);
+        Settings.setFadeOut(0);
+        Settings.setFadeDepth(2);
+        PlayerFade.refresh();
         Settings.setHidePlayerCover(false);
         Settings.setHideMiniCover(false);
         Settings.setCoverSize(0);

@@ -22,6 +22,9 @@ public final class Settings {
     private static final String KEY_NOTIFICATION_HIDE_ART = "notification_hide_art";
     private static final String KEY_ICON_ONLY_BUTTONS = "player_icon_only_buttons";
     private static final String KEY_HIDE_DISLIKE = "player_hide_dislike";
+    private static final String KEY_FADE_IN = "player_fade_in";
+    private static final String KEY_FADE_OUT = "player_fade_out";
+    private static final String KEY_FADE_DEPTH = "player_fade_depth";
     /** The old single switch for both; read once, as both new ones' default. */
     private static final String KEY_HIDE_COVER = "player_hide_cover";
     private static final String KEY_HIDE_PLAYER_COVER = "player_hide_cover_player";
@@ -57,6 +60,9 @@ public final class Settings {
     private static volatile boolean notificationHideArt;
     private static volatile boolean iconOnlyButtons;
     private static volatile boolean hideDislike;
+    private static volatile int fadeIn;
+    private static volatile int fadeOut;
+    private static volatile int fadeDepth = 2;
     private static volatile boolean hidePlayerCover;
     private static volatile boolean hideMiniCover;
     private static volatile int coverSize;
@@ -95,6 +101,9 @@ public final class Settings {
         notificationHideArt = preferences.getBoolean(KEY_NOTIFICATION_HIDE_ART, false);
         iconOnlyButtons = preferences.getBoolean(KEY_ICON_ONLY_BUTTONS, false);
         hideDislike = preferences.getBoolean(KEY_HIDE_DISLIKE, false);
+        fadeIn = preferences.getInt(KEY_FADE_IN, 0);
+        fadeOut = preferences.getInt(KEY_FADE_OUT, 0);
+        fadeDepth = preferences.getInt(KEY_FADE_DEPTH, 2);
         boolean hideCover = preferences.getBoolean(KEY_HIDE_COVER, false);
         hidePlayerCover = preferences.getBoolean(KEY_HIDE_PLAYER_COVER, hideCover);
         hideMiniCover = preferences.getBoolean(KEY_HIDE_MINI_COVER, hideCover);
@@ -316,6 +325,39 @@ public final class Settings {
     public static void setHideDislike(boolean on) {
         hideDislike = on;
         put(KEY_HIDE_DISLIKE, on);
+    }
+
+    /** Player tweaks: the fade in at a song's start, an index into PlayerFade.FADE_IN_NAMES. */
+    public static int fadeIn() {
+        ensureLoaded();
+        return fadeIn;
+    }
+
+    public static void setFadeIn(int index) {
+        fadeIn = index;
+        putInt(KEY_FADE_IN, index);
+    }
+
+    /** Player tweaks: the fade out at a song's end, an index into PlayerFade.FADE_OUT_NAMES. */
+    public static int fadeOut() {
+        ensureLoaded();
+        return fadeOut;
+    }
+
+    public static void setFadeOut(int index) {
+        fadeOut = index;
+        putInt(KEY_FADE_OUT, index);
+    }
+
+    /** Player tweaks: how low the fades go, an index into PlayerFade.DEPTH_NAMES. */
+    public static int fadeDepth() {
+        ensureLoaded();
+        return fadeDepth;
+    }
+
+    public static void setFadeDepth(int index) {
+        fadeDepth = index;
+        putInt(KEY_FADE_DEPTH, index);
     }
 
     /** Player tweaks: the album art's size in the full player, an index into PlayerTweaksPatch.COVER_SIZE_NAMES. */

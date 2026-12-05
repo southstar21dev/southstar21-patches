@@ -2,6 +2,8 @@ package app.southstar21.patches.youtubemusic.layout.player
 
 import app.morphe.patcher.Fingerprint
 import com.android.tools.smali.dexlib2.AccessFlags
+import com.android.tools.smali.dexlib2.iface.instruction.ReferenceInstruction
+import com.android.tools.smali.dexlib2.iface.reference.MethodReference
 
 private const val WATCH_WHILE_LAYOUT = "Lcom/google/android/apps/youtube/music/watchpage/ui/WatchWhileLayout;"
 
@@ -55,5 +57,20 @@ internal object LayoutStyleFingerprint : Fingerprint(
         parameters.size == 6 && parameters[2] == "Ljava/lang/String;" &&
             parameters[3] == "Ljava/lang/Object;" &&
             classDef.methods.any { it.parameterTypes.size == 2 && it.parameterTypes[0] == "F" && it.parameterTypes[1] == "Landroid/util/DisplayMetrics;" }
+    },
+)
+
+/**
+ * Media3's audio sink setting its track's volume (setVolumeInternal): the one method with no
+ * parameters that calls AudioTrack.setVolume.
+ */
+internal object AudioSinkVolumeFingerprint : Fingerprint(
+    returnType = "V",
+    parameters = listOf(),
+    custom = { method, _ ->
+        method.implementation?.instructions?.any { instruction ->
+            val reference = (instruction as? ReferenceInstruction)?.reference as? MethodReference
+            reference?.definingClass == "Landroid/media/AudioTrack;" && reference.name == "setVolume"
+        } == true
     },
 )

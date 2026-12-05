@@ -21,13 +21,16 @@ import com.android.tools.smali.dexlib2.iface.reference.MethodReference
 
 private const val EXTENSION_CLASS =
     "Lapp/southstar21/extension/youtubemusic/player/PlayerTweaksPatch;"
+private const val FADE_CLASS =
+    "Lapp/southstar21/extension/youtubemusic/player/PlayerFade;"
 
 @Suppress("unused")
 val youTubeMusicPlayerTweaksPatch = bytecodePatch(
     name = "Player tweaks",
     description = "Adds player options to the southstar21 Patches menu in the top bar: the buttons under the " +
         "song with only their icons or without dislike, hiding or resizing the album art in the player and the mini player, " +
-        "bigger times under the seek bar, the player staying open when you start a mix from it, and " +
+        "bigger times under the seek bar, fading songs in and out, the player staying open when you start " +
+        "a mix from it, and " +
         "seeking from the mini player. " +
         "Requires Morphe Patches with GmsCore support, applied together in Expert mode.",
     default = false,
@@ -161,6 +164,24 @@ val youTubeMusicPlayerTweaksPatch = bytecodePatch(
                     return-void
                 """,
                 ExternalLabel("apply", first),
+            )
+        }
+
+        // The fades: the volume the audio output gives its track, scaled by the extension.
+        AudioSinkVolumeFingerprint.method.apply {
+            val index = instructions.indexOfFirst {
+                ((it as? ReferenceInstruction)?.reference as? MethodReference)?.let { reference ->
+                    reference.definingClass == "Landroid/media/AudioTrack;" && reference.name == "setVolume"
+                } == true
+            }
+            val call = instructions[index] as Instruction35c
+            if (call.registerC > 15 || call.registerD > 15) throw PatchException("Unexpected registers for the volume")
+            addInstructions(
+                index,
+                """
+                    invoke-static { v${call.registerC}, v${call.registerD} }, $FADE_CLASS->volume(Landroid/media/AudioTrack;F)F
+                    move-result v${call.registerD}
+                """,
             )
         }
 
