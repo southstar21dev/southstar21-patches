@@ -35,6 +35,8 @@ public final class SettingsButton extends View {
     private final float density;
 
     private static WeakReference<ViewGroup> watchedToolbar = new WeakReference<>(null);
+    private static WeakReference<Activity> watchedActivity = new WeakReference<>(null);
+    private static int toolbarId;
     private static WeakReference<SettingsButton> current = new WeakReference<>(null);
 
     /** The button in the top bar, or null if there's none. */
@@ -60,24 +62,36 @@ public final class SettingsButton extends View {
     /** Adds the button to the top bar if it isn't there. Cheap enough to call on every layout. */
     public static void ensureInstalled(Activity activity) {
         try {
-            int id = LiquidGlassNavBarPatch.id(activity, "toolbar");
-            View found = id == 0 ? null : activity.findViewById(id);
-            if (!(found instanceof ViewGroup)) return;
-            ViewGroup toolbar = (ViewGroup) found;
-            if (watchedToolbar.get() != toolbar) {
-                watchedToolbar = new WeakReference<>(toolbar);
-                // The bar is kept for the activity's life; put the button back if it's ever dropped.
-                toolbar.getViewTreeObserver().addOnGlobalLayoutListener(new ViewTreeObserver.OnGlobalLayoutListener() {
+            if (watchedActivity.get() != activity) {
+                watchedActivity = new WeakReference<>(activity);
+                // YouTube Music builds a new top bar when a page comes back (Home after a
+                // playlist, say), so each layout pass checks the bar that's there now.
+                ViewTreeObserver observer = activity.getWindow().getDecorView().getViewTreeObserver();
+                observer.addOnGlobalLayoutListener(new ViewTreeObserver.OnGlobalLayoutListener() {
                     @Override
                     public void onGlobalLayout() {
-                        if (watchedToolbar.get() != toolbar) {
-                            toolbar.getViewTreeObserver().removeOnGlobalLayoutListener(this);
+                        if (watchedActivity.get() != activity) {
+                            activity.getWindow().getDecorView().getViewTreeObserver()
+                                    .removeOnGlobalLayoutListener(this);
                             return;
                         }
-                        sync(activity, toolbar);
+                        install(activity);
                     }
                 });
             }
+            install(activity);
+        } catch (Throwable t) {
+            Log.e(YouTubeMusicHooks.TAG, "Settings button failed", t);
+        }
+    }
+
+    private static void install(Activity activity) {
+        try {
+            if (toolbarId == 0) toolbarId = LiquidGlassNavBarPatch.id(activity, "toolbar");
+            View found = toolbarId == 0 ? null : activity.findViewById(toolbarId);
+            if (!(found instanceof ViewGroup)) return;
+            ViewGroup toolbar = (ViewGroup) found;
+            if (watchedToolbar.get() != toolbar) watchedToolbar = new WeakReference<>(toolbar);
             sync(activity, toolbar);
         } catch (Throwable t) {
             Log.e(YouTubeMusicHooks.TAG, "Settings button failed", t);
