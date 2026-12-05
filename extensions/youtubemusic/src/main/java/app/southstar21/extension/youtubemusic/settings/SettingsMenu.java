@@ -43,6 +43,7 @@ import app.southstar21.extension.youtubemusic.library.LibraryTweaksPatch;
 import app.southstar21.extension.youtubemusic.lists.ListCoverSizePatch;
 import app.southstar21.extension.youtubemusic.liquidglass.LiquidGlassNavBarPatch;
 import app.southstar21.extension.youtubemusic.notification.NotificationTweaksPatch;
+import app.southstar21.extension.youtubemusic.player.ButtonOrder;
 import app.southstar21.extension.youtubemusic.player.PlayerFade;
 import app.southstar21.extension.youtubemusic.player.PlayerTweaksPatch;
 import app.southstar21.extension.youtubemusic.playercolor.PlayerColorPatch;
@@ -121,7 +122,7 @@ public final class SettingsMenu {
             + "fades, and seeking from the mini player.";
     private static final String PLAYER_WHAT = "Small changes to the player and the mini player. The buttons under "
             + "the song (like, lyrics, comments, save, share, download, mix) can show only their icons, closer "
-            + "together, and dislike can go. The album art can be hidden or resized, in the player and the mini player on their own. "
+            + "together, dislike can go, and they can be put in your own order. The album art can be hidden or resized, in the player and the mini player on their own. "
             + "The elapsed and total time under the seek bar can be made bigger. Songs can fade in and out. Starting a mix from its button "
             + "keeps the player open instead of minimizing it. And the mini player can seek: a long press on its "
             + "previous or next button skips back or forward, and a drag along its progress line moves through "
@@ -201,6 +202,8 @@ public final class SettingsMenu {
             + "the next one starts.";
     private static final String FADE_DEPTH_HELP = "How low the fades go: Light to half the volume, Medium to a "
             + "quarter, Full to silence.";
+    private static final String BUTTON_ORDER_FOOTER = "The order of the buttons under the song. Buttons a song doesn't "
+            + "have are skipped. It changes the next time YouTube Music builds the buttons, usually on the next song.";
     private static final String DISLIKE_HELP = "On, the dislike button is left out of the like and dislike "
             + "button under the song, with no gap: like stays as a button of its own. It changes the next time "
             + "YouTube Music builds the buttons, usually on the next song.";
@@ -416,7 +419,7 @@ public final class SettingsMenu {
             patchCard.addView(navigationRow(Icons.Glyph.PLAYER, ACCENT, PLAYER_TITLE, shortDescription(PLAYER_DESCRIPTION),
                     countOn(Settings.iconOnlyButtons(), Settings.hideDislike(), Settings.hidePlayerCover(), Settings.hideMiniCover(),
                             Settings.timeSize() != 0, Settings.coverSize() != 0, Settings.fadeIn() != 0,
-                            Settings.fadeOut() != 0, Settings.miniCoverSize() != 1,
+                            Settings.fadeOut() != 0, !Settings.buttonOrder().isEmpty(), Settings.miniCoverSize() != 1,
                             Settings.keepPlayerOnMix(), Settings.miniSeek() != 0, Settings.miniDragSeek()),
                     () -> push(this::buildPlayerTweaksPage, true)));
         }
@@ -726,6 +729,12 @@ public final class SettingsMenu {
                 on -> Settings.setKeepPlayerOnMix(on)));
         list.addView(main);
 
+        list.addView(sectionHeader("Button order"));
+        LinearLayout order = cardView();
+        fillButtonOrder(order);
+        list.addView(order);
+        list.addView(sectionFooter(BUTTON_ORDER_FOOTER));
+
         list.addView(sectionHeader("Mini player"));
         LinearLayout mini = cardView();
         mini.addView(switchRow("Hide album art", null, MINI_COVER_HELP, Settings.hideMiniCover(), on -> {
@@ -797,9 +806,44 @@ public final class SettingsMenu {
         setEnabledRecursive(row, false);
     }
 
+    /** The buttons under the song, each with arrows to move it up or down the order. */
+    private void fillButtonOrder(LinearLayout card) {
+        card.removeAllViews();
+        java.util.List<String> keys = new java.util.ArrayList<>(Settings.buttonOrder());
+        for (String key : ButtonOrder.KEYS) if (!keys.contains(key)) keys.add(key);
+        for (int i = 0; i < keys.size(); i++) {
+            final int position = i;
+            int known = java.util.Arrays.asList(ButtonOrder.KEYS).indexOf(keys.get(i));
+            if (known < 0) continue;
+            if (i > 0) card.addView(dividerView(false));
+            LinearLayout row = rowContainer(dp(50));
+            row.setPadding(dp(16), 0, dp(6), 0);
+            TextView name = text(ButtonOrder.NAMES[known], 16, TEXT_PRIMARY, false);
+            row.addView(name, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+            for (int direction = -1; direction <= 1; direction += 2) {
+                final int step = direction;
+                boolean enabled = position + step >= 0 && position + step < keys.size();
+                TextView arrow = text(step < 0 ? "\u25B2" : "\u25BC", 14, enabled ? ACCENT : 0xFF48484A, false);
+                arrow.setGravity(Gravity.CENTER);
+                arrow.setContentDescription("Move " + ButtonOrder.NAMES[known] + (step < 0 ? " up" : " down"));
+                if (enabled) {
+                    arrow.setBackground(ripple());
+                    arrow.setOnClickListener(v -> {
+                        java.util.Collections.swap(keys, position, position + step);
+                        Settings.setButtonOrder(keys);
+                        fillButtonOrder(card);
+                    });
+                }
+                row.addView(arrow, new LinearLayout.LayoutParams(dp(44), dp(44)));
+            }
+            card.addView(row);
+        }
+    }
+
     private void resetPlayerTweaks() {
         Settings.setIconOnlyButtons(false);
         Settings.setHideDislike(false);
+        Settings.setButtonOrder(java.util.Collections.emptyList());
         Settings.setFadeIn(0);
         Settings.setFadeOut(0);
         Settings.setFadeDepth(2);

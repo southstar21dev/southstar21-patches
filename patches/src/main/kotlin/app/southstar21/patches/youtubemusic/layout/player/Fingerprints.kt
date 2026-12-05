@@ -74,3 +74,23 @@ internal object AudioSinkVolumeFingerprint : Fingerprint(
         } == true
     },
 )
+
+/**
+ * The Elements step that converts an element's children (for every kind of component, lists
+ * included), one child by index: private, returning the list, with the children list and a
+ * flag last. It shuffles the order it converts them in, so it calls Collections.shuffle, and
+ * starts its result with Collections.nCopies.
+ */
+internal object ChildrenConverterFingerprint : Fingerprint(
+    accessFlags = listOf(AccessFlags.PRIVATE, AccessFlags.FINAL),
+    returnType = "Ljava/util/List;",
+    custom = { method, _ ->
+        val parameters = method.parameterTypes.map { it.toString() }
+        val calls = method.implementation?.instructions?.mapNotNull {
+            ((it as? ReferenceInstruction)?.reference as? MethodReference)
+        }.orEmpty()
+        parameters.size == 6 && parameters[4] == "Ljava/util/List;" && parameters[5] == "Z" &&
+            calls.any { it.definingClass == "Ljava/util/Collections;" && it.name == "shuffle" } &&
+            calls.any { it.definingClass == "Ljava/util/Collections;" && it.name == "nCopies" }
+    },
+)

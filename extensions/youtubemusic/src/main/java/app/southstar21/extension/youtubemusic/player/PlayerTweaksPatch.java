@@ -643,7 +643,21 @@ public final class PlayerTweaksPatch {
      * minimum width for the buttons, and the like button's animation in a box the size of the
      * other icons (the animation is drawn larger than its box, centered, as before).
      */
-    public static Object layoutStyle(Object style) {
+    public static Object layoutStyle(Object original) {
+        Object style = original;
+        try {
+            if (isIncluded() && style != null) {
+                Object context = textContext.get();
+                style = ButtonOrder.cellStyle(context == null ? null : path(context), style);
+            }
+            return iconOnlyStyle(style);
+        } catch (Throwable t) {
+            Log.e(YouTubeMusicHooks.TAG, "Layout style", t);
+            return style;
+        }
+    }
+
+    private static Object iconOnlyStyle(Object style) {
         try {
             if (!isIncluded() || style == null || !Settings.iconOnlyButtons()) return style;
             Object context = textContext.get();
@@ -768,7 +782,7 @@ public final class PlayerTweaksPatch {
         return true;
     }
 
-    private static CharSequence path(Object context) throws IllegalAccessException {
+    static CharSequence path(Object context) throws IllegalAccessException {
         java.lang.reflect.Field field = pathField;
         if (field == null) {
             if (pathFieldSearched) return null;

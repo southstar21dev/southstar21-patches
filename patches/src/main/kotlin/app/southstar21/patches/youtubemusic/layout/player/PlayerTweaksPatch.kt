@@ -10,6 +10,7 @@ import app.morphe.patcher.util.smali.ExternalLabel
 import app.southstar21.patches.youtubemusic.misc.extension.markYouTubeMusicPatchIncluded
 import app.southstar21.patches.youtubemusic.misc.extension.requireGmsCoreSupport
 import app.southstar21.patches.youtubemusic.misc.extension.youTubeMusicSharedExtensionPatch
+import app.southstar21.patches.youtubemusic.misc.litho.ElementEncodeFingerprint
 import app.southstar21.patches.youtubemusic.misc.litho.youTubeMusicComponentFilterPatch
 import app.southstar21.patches.youtubemusic.shared.Constants.COMPATIBILITY_YOUTUBE_MUSIC
 import com.android.tools.smali.dexlib2.Opcode
@@ -21,6 +22,8 @@ import com.android.tools.smali.dexlib2.iface.reference.MethodReference
 
 private const val EXTENSION_CLASS =
     "Lapp/southstar21/extension/youtubemusic/player/PlayerTweaksPatch;"
+private const val BUTTONS_CLASS =
+    "Lapp/southstar21/extension/youtubemusic/player/ButtonOrder;"
 private const val FADE_CLASS =
     "Lapp/southstar21/extension/youtubemusic/player/PlayerFade;"
 
@@ -28,7 +31,7 @@ private const val FADE_CLASS =
 val youTubeMusicPlayerTweaksPatch = bytecodePatch(
     name = "Player tweaks",
     description = "Adds player options to the southstar21 Patches menu in the top bar: the buttons under the " +
-        "song with only their icons or without dislike, hiding or resizing the album art in the player and the mini player, " +
+        "song with only their icons, without dislike or in your own order, hiding or resizing the album art in the player and the mini player, " +
         "bigger times under the seek bar, fading songs in and out, the player staying open when you start " +
         "a mix from it, and " +
         "seeking from the mini player. " +
@@ -153,6 +156,30 @@ val youTubeMusicPlayerTweaksPatch = bytecodePatch(
                 """,
             )
 
+            // The edges (margins, padding): read through a check then the getter, each a message
+            // with a check and a size per side. The button order hands a slot the edges of the
+            // button that was in it, so the bar keeps its leading and trailing space.
+            val messageClass = ElementEncodeFingerprint.method.definingClass
+            val edges = getters.zipWithNext().filter { (check, edge) ->
+                check.returnType == "Z" && edge.returnType != sizeType && edge.returnType.startsWith("L") &&
+                    classDefBy(edge.returnType).let { type ->
+                        type.superclass == messageClass &&
+                            type.methods.count { it.returnType == "Z" && it.parameterTypes.isEmpty() } >= 6
+                    }
+            }.joinToString(",") { (check, edge) -> "${check.name}:${edge.name}" }
+            Fingerprint(
+                definingClass = BUTTONS_CLASS,
+                name = "edgeGetters",
+                returnType = "Ljava/lang/String;",
+                parameters = listOf(),
+            ).method.addInstructions(
+                0,
+                """
+                    const-string v0, "$edges"
+                    return-object v0
+                """,
+            )
+
             val first = implementation!!.instructions.first()
             addInstructionsWithLabels(
                 0,
@@ -164,6 +191,104 @@ val youTubeMusicPlayerTweaksPatch = bytecodePatch(
                     return-void
                 """,
                 ExternalLabel("apply", first),
+            )
+        }
+
+        // The buttons' order: as Elements converts the bar's children, each one it reads by index
+        // goes through the extension, which may hand it another child's index. The slot the
+        // result goes in doesn't change, so the bar shows them in the extension's order.
+        ChildrenConverterFingerprint.method.apply {
+            val elementType = parameterTypes[2].toString()
+            val element = classDefBy(elementType)
+            val count = element.methods.single { it.parameterTypes.isEmpty() && it.returnType == "I" }
+            val childAt = element.methods.single {
+                it.parameterTypes.map { type -> type.toString() } == listOf("I") && it.returnType == elementType
+            }
+            val index = instructions.indexOfFirst {
+                it.opcode == Opcode.INVOKE_INTERFACE &&
+                    ((it as ReferenceInstruction).reference as MethodReference).name == childAt.name &&
+                    (it.reference as MethodReference).definingClass == elementType
+            }
+            if (index < 0) throw PatchException("Couldn't find where children are read")
+            val call = instructions[index] as Instruction35c
+            if (call.registerC > 15 || call.registerD > 15) throw PatchException("Unexpected registers for children")
+            // Once it's read, the index goes back to the slot's, so the child is converted as the
+            // one in that slot (the first gets the bar's leading space).
+            val result = instructions[index + 1]
+            if (result.opcode != Opcode.MOVE_RESULT_OBJECT ||
+                (result as OneRegisterInstruction).registerA in listOf(call.registerC, call.registerD)
+            ) {
+                throw PatchException("Unexpected read of children")
+            }
+            addInstructions(
+                index + 2,
+                """
+                    invoke-static { v${call.registerC}, v${call.registerD} }, $BUTTONS_CLASS->slotIndex(Ljava/lang/Object;I)I
+                    move-result v${call.registerD}
+                """,
+            )
+            addInstructions(
+                index,
+                """
+                    invoke-static { v${call.registerC}, v${call.registerD} }, $BUTTONS_CLASS->childIndex(Ljava/lang/Object;I)I
+                    move-result v${call.registerD}
+                """,
+            )
+            addInstructions(
+                0,
+                "invoke-static/range { p2 .. p3 }, $BUTTONS_CLASS->prepare(Ljava/lang/Object;Ljava/lang/Object;)V",
+            )
+
+            // The step converting each child: notes which slot a bar button is converted for.
+            val convert = instructions.mapNotNull { (it as? ReferenceInstruction)?.reference as? MethodReference }
+                .firstOrNull {
+                    it.definingClass == definingClass && it.parameterTypes.size == 8 &&
+                        it.parameterTypes[2].toString() == elementType
+                } ?: throw PatchException("Couldn't find the child conversion")
+            mutableClassDefBy(definingClass).methods.single {
+                it.name == convert.name && it.parameterTypes == convert.parameterTypes
+            }.addInstructions(0, "invoke-static/range { p3 .. p3 }, $BUTTONS_CLASS->converting(Ljava/lang/Object;)V")
+
+            // Bridges for the extension to read an element's children and their data.
+            val encode = ElementEncodeFingerprint.method
+            fun bridge(name: String, parameters: List<String>, returnType: String, body: String) = Fingerprint(
+                definingClass = BUTTONS_CLASS,
+                name = name,
+                returnType = returnType,
+                parameters = parameters,
+            ).method.addInstructions(0, body)
+            bridge(
+                "childCount",
+                listOf("Ljava/lang/Object;"),
+                "I",
+                """
+                    check-cast p0, $elementType
+                    invoke-interface { p0 }, $count
+                    move-result p0
+                    return p0
+                """,
+            )
+            bridge(
+                "child",
+                listOf("Ljava/lang/Object;", "I"),
+                "Ljava/lang/Object;",
+                """
+                    check-cast p0, $elementType
+                    invoke-interface { p0, p1 }, $childAt
+                    move-result-object p0
+                    return-object p0
+                """,
+            )
+            bridge(
+                "bytes",
+                listOf("Ljava/lang/Object;"),
+                "[B",
+                """
+                    check-cast p0, ${encode.definingClass}
+                    invoke-virtual { p0 }, $encode
+                    move-result-object p0
+                    return-object p0
+                """,
             )
         }
 

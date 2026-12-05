@@ -22,6 +22,7 @@ public final class Settings {
     private static final String KEY_NOTIFICATION_HIDE_ART = "notification_hide_art";
     private static final String KEY_ICON_ONLY_BUTTONS = "player_icon_only_buttons";
     private static final String KEY_HIDE_DISLIKE = "player_hide_dislike";
+    private static final String KEY_BUTTON_ORDER = "player_button_order";
     private static final String KEY_FADE_IN = "player_fade_in";
     private static final String KEY_FADE_OUT = "player_fade_out";
     private static final String KEY_FADE_DEPTH = "player_fade_depth";
@@ -61,6 +62,7 @@ public final class Settings {
     private static volatile boolean notificationHideArt;
     private static volatile boolean iconOnlyButtons;
     private static volatile boolean hideDislike;
+    private static volatile java.util.List<String> buttonOrder = java.util.Collections.emptyList();
     private static volatile int fadeIn;
     private static volatile int fadeOut;
     private static volatile int fadeDepth = 2;
@@ -103,6 +105,7 @@ public final class Settings {
         notificationHideArt = preferences.getBoolean(KEY_NOTIFICATION_HIDE_ART, false);
         iconOnlyButtons = preferences.getBoolean(KEY_ICON_ONLY_BUTTONS, false);
         hideDislike = preferences.getBoolean(KEY_HIDE_DISLIKE, false);
+        buttonOrder = lines(preferences.getString(KEY_BUTTON_ORDER, ""));
         fadeIn = preferences.getInt(KEY_FADE_IN, 0);
         fadeOut = preferences.getInt(KEY_FADE_OUT, 0);
         fadeDepth = preferences.getInt(KEY_FADE_DEPTH, 2);
@@ -328,6 +331,20 @@ public final class Settings {
     public static void setHideDislike(boolean on) {
         hideDislike = on;
         put(KEY_HIDE_DISLIKE, on);
+    }
+
+    /**
+     * Player tweaks: the buttons under the song, by key (ButtonOrder.KEYS), in the order picked.
+     * Empty for YouTube Music's own order.
+     */
+    public static java.util.List<String> buttonOrder() {
+        ensureLoaded();
+        return buttonOrder;
+    }
+
+    public static void setButtonOrder(java.util.List<String> keys) {
+        buttonOrder = java.util.Collections.unmodifiableList(new java.util.ArrayList<>(keys));
+        if (preferences != null) preferences.edit().putString(KEY_BUTTON_ORDER, String.join("\n", keys)).apply();
     }
 
     /** Player tweaks: the fade in at a song's start, an index into PlayerFade.FADE_IN_NAMES. */
