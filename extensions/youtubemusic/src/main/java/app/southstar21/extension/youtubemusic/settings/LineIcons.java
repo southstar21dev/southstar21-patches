@@ -27,7 +27,7 @@ public final class LineIcons {
                 // Hide Ask Music
                 {"hide_ask_music", "sparkle"},
                 // Neutral player color
-                {"player_color_enabled", "palette"}, {"player_color_queue", "queue"},
+                {"player_color_enabled", "playerbg"}, {"player_color_queue", "queue"},
                 {"player_color_lyrics", "lyrics"}, {"player_color_choice", "palette"},
                 {"player_color_custom_hue", "hue"}, {"player_color_custom_shade", "contrast"},
                 // Player tweaks

@@ -164,6 +164,8 @@ public final class PatchIcons {
         LINES.put("play", "<circle cx=\"12\" cy=\"12\" r=\"8.4\"/><path d=\"M10.4 9.1l4.6 2.9-4.6 2.9z\"/>");
         LINES.put("snow", "<path d=\"M12 3.2v17.6M4.4 7.6l15.2 8.8M4.4 16.4l15.2-8.8\"/>");
         // YouTube Music's settings.
+        // The full player: a screen with its album art and seek bar.
+        LINES.put("playerbg", "<rect x=\"5.6\" y=\"2.8\" width=\"12.8\" height=\"18.4\" rx=\"3\"/><rect x=\"8.6\" y=\"6\" width=\"6.8\" height=\"6.8\" rx=\"1.4\"/><path d=\"M8.6 16.2h6.8\"/>");
         LINES.put("queue", "<path d=\"M4 6.4h12M4 10.8h12M4 15.2h7\"/><path d=\"M15.4 13.6l4.8 3-4.8 3z\"/>");
         LINES.put("lyrics", "<path d=\"M4.4 6h15.2M4.4 10.4h15.2M4.4 14.8h8\"/><path d=\"M17.6 13v5.4\"/><circle cx=\"15.9\" cy=\"18.6\" r=\"1.7\"/>");
         LINES.put("dislike", "<path d=\"M9.8 14.6l-.9 4.1a1.7 1.7 0 0 0 1.7 2.1h.3l4.2-6.2V4.4H7.7a2 2 0 0 0-2 1.6l-1.3 6.4a1.8 1.8 0 0 0 1.8 2.2z\"/><path d=\"M15.1 4.4h4.1v10.2h-4.1\"/>");
