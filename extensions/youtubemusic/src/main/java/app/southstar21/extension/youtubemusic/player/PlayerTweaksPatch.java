@@ -314,7 +314,9 @@ public final class PlayerTweaksPatch {
     private static boolean sizeMiniSlots(View root) {
         boolean hide = Settings.hideMiniCover();
         int size = Math.round(MINI_COVER_DP[clamp(Settings.miniCoverSize(), MINI_COVER_DP.length)] * density);
-        boolean changed = sizeSlot(find(root, spacerId), hide, size);
+        View spacer = find(root, spacerId);
+        boolean changed = sizeSlot(spacer, hide, size);
+        if (changed) measureAgainOnceMoved(spacer);
         View pages = find(root, miniPagerId);
         if (pages instanceof ViewGroup && swipeArtId != 0) changed |= sizeSwipeArt((ViewGroup) pages, hide, size);
         return changed;
@@ -328,6 +330,23 @@ public final class PlayerTweaksPatch {
             else if (child instanceof ViewGroup) changed |= sizeSwipeArt((ViewGroup) child, hide, size);
         }
         return changed;
+    }
+
+    /**
+     * YouTube Music places the art where the spacer is as it measures the player, before the
+     * spacer is laid out again: resized while the app runs, the art kept the old spacer's place
+     * (too high, or running past the bottom) until the player opened. So once the spacer has
+     * moved, the player is measured once more.
+     */
+    private static void measureAgainOnceMoved(View spacer) {
+        spacer.addOnLayoutChangeListener(new View.OnLayoutChangeListener() {
+            @Override
+            public void onLayoutChange(View v, int left, int top, int right, int bottom,
+                                       int oldLeft, int oldTop, int oldRight, int oldBottom) {
+                v.removeOnLayoutChangeListener(this);
+                v.post(v::requestLayout);
+            }
+        });
     }
 
     /**
