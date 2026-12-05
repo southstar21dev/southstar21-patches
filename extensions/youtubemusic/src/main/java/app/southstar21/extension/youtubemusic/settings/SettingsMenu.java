@@ -2648,7 +2648,12 @@ public final class SettingsMenu {
         Fluid.Palette p = pal();
         LinearLayout labels = new LinearLayout(activity);
         labels.setOrientation(LinearLayout.VERTICAL);
-        TextView name = Fluid.text(activity, title, 16, p.text, Fluid.BOLD);
+        TextView name = setting != null ? new Hug(activity) : new TextView(activity);
+        name.setText(title);
+        name.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16);
+        name.setTextColor(p.text);
+        name.setTypeface(Fluid.BOLD);
+        name.setIncludeFontPadding(false);
         if (setting != null) {
             LinearLayout titleRow = new LinearLayout(activity);
             titleRow.setGravity(Gravity.CENTER_VERTICAL);
@@ -2677,6 +2682,27 @@ public final class SettingsMenu {
             labels.addView(s);
         }
         return labels;
+    }
+
+    /**
+     * A name that wraps only as wide as its longest line, so what follows it (the dot and the
+     * "?") sits right after its words rather than at the far end of the row.
+     */
+    private static final class Hug extends TextView {
+        Hug(Context context) {
+            super(context);
+        }
+
+        @Override
+        protected void onMeasure(int widthMeasureSpec, int heightMeasureSpec) {
+            super.onMeasure(widthMeasureSpec, heightMeasureSpec);
+            android.text.Layout layout = getLayout();
+            if (layout == null || layout.getLineCount() < 2) return;
+            float widest = 0f;
+            for (int i = 0; i < layout.getLineCount(); i++) widest = Math.max(widest, layout.getLineWidth(i));
+            int width = (int) Math.ceil(widest) + getCompoundPaddingLeft() + getCompoundPaddingRight();
+            if (width < getMeasuredWidth()) setMeasuredDimension(width, getMeasuredHeight());
+        }
     }
 
     /** A small accent dot after a setting's name while it differs from its default. */
