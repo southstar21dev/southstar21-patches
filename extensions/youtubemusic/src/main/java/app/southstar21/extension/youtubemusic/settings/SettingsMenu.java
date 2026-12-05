@@ -39,6 +39,7 @@ import app.southstar21.extension.youtubemusic.YouTubeMusicHooks;
 import app.southstar21.extension.youtubemusic.askmusic.HideAskMusicPatch;
 import app.southstar21.extension.youtubemusic.home.HomeBackgroundPatch;
 import app.southstar21.extension.youtubemusic.home.HomeShelvesPatch;
+import app.southstar21.extension.youtubemusic.library.LibraryTweaksPatch;
 import app.southstar21.extension.youtubemusic.lists.ListCoverSizePatch;
 import app.southstar21.extension.youtubemusic.liquidglass.LiquidGlassNavBarPatch;
 import app.southstar21.extension.youtubemusic.notification.NotificationTweaksPatch;
@@ -60,6 +61,7 @@ public final class SettingsMenu {
     private static final int ORANGE = 0xFFFF9500;
     private static final int TEAL = 0xFF30B0C7;
     private static final int INDIGO = 0xFF5856D6;
+    private static final int PINK = 0xFFFF2D55;
     /** Neutral, so the red line through the Ask Music sparkle stands out. */
     private static final int GRAPHITE = 0xFF48484A;
     private static final long PUSH_MS = 320;
@@ -202,6 +204,17 @@ public final class SettingsMenu {
     private static final String DISLIKE_HELP = "On, the dislike button is left out of the like and dislike "
             + "button under the song, with no gap: like stays as a button of its own. It changes the next time "
             + "YouTube Music builds the buttons, usually on the next song.";
+
+    private static final String LIBRARY_TITLE = "Library tweaks";
+    private static final String LIBRARY_DESCRIPTION = "Search your downloads, offline too.";
+    private static final String LIBRARY_WHAT = "YouTube Music can search your downloads itself, from a list of them it "
+            + "keeps on your phone, but its servers leave that off for most people. This turns it on: search gets a "
+            + "Downloads tab with the songs, albums and playlists you've downloaded that match.";
+    private static final String LIBRARY_WHY = "Find a downloaded song without scrolling through all of them, even "
+            + "with no connection.";
+    private static final String SEARCH_DOWNLOADS_HELP = "On, search has a Downloads tab. Offline, search opens on it. "
+            + "Right after it's switched on, YouTube Music may need a moment, or a restart, to list your downloads "
+            + "for it. Off, it's back to what YouTube Music's servers decide.";
 
     private static final String LIST_COVERS_TITLE = "List cover size";
     private static final String LIST_COVERS_DESCRIPTION = "Bigger covers next to the songs in your playlists.";
@@ -426,6 +439,11 @@ public final class SettingsMenu {
             patchCard.addView(navigationRow(Icons.Glyph.PATCH, TEAL, SHELVES_TITLE, shortDescription(SHELVES_DESCRIPTION),
                     hidden == 0 ? "Off" : hidden + " hidden", () -> push(this::buildShelvesPage, true)));
         }
+        if (LibraryTweaksPatch.isIncluded()) {
+            if (patchCard.getChildCount() > 0) patchCard.addView(dividerView(true));
+            patchCard.addView(navigationRow(Icons.Glyph.PATCH, PINK, LIBRARY_TITLE, shortDescription(LIBRARY_DESCRIPTION),
+                    countOn(Settings.searchDownloads()), () -> push(this::buildLibraryPage, true)));
+        }
         if (ListCoverSizePatch.isIncluded()) {
             if (patchCard.getChildCount() > 0) patchCard.addView(dividerView(true));
             patchCard.addView(navigationRow(Icons.Glyph.PATCH, INDIGO, LIST_COVERS_TITLE,
@@ -457,6 +475,7 @@ public final class SettingsMenu {
                     resetHome();
                     resetShelves();
                     resetListCovers();
+                    resetLibrary();
                     Settings.setMenuButton(true);
                     SettingsButton.refresh(activity);
                     replaceTop();
@@ -896,6 +915,25 @@ public final class SettingsMenu {
         Settings.setHideSmartDownloads(true);
         Settings.showAllShelves();
         if (HomeShelvesPatch.isIncluded()) HomeShelvesPatch.refresh();
+    }
+
+    private View buildLibraryPage() {
+        LinearLayout list = pageList();
+        list.addView(patchHeader(Icons.Glyph.PATCH, PINK, LIBRARY_TITLE, LIBRARY_DESCRIPTION,
+                () -> push(() -> buildAboutPage(Icons.Glyph.PATCH, PINK, LIBRARY_TITLE, LIBRARY_WHAT, LIBRARY_WHY),
+                        true)));
+        list.addView(sectionHeader(null));
+        LinearLayout main = cardView();
+        main.addView(switchRow("Search in downloads", "A Downloads tab in search.", SEARCH_DOWNLOADS_HELP,
+                Settings.searchDownloads(), Settings::setSearchDownloads));
+        list.addView(main);
+        list.addView(sectionFooter("Changes apply the next time YouTube Music starts."));
+        list.addView(resetCard(LIBRARY_TITLE, "Search in downloads goes back to on.", this::resetLibrary));
+        return page("Patches", list);
+    }
+
+    private void resetLibrary() {
+        Settings.setSearchDownloads(true);
     }
 
     private View buildListCoversPage() {

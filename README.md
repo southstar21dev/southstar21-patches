@@ -392,6 +392,17 @@ Home is built from Litho components, each from YouTube Music's server data. The 
 
 </details>
 
+### Library tweaks
+
+YouTube Music can search your downloads itself, from a list of them it keeps on the phone, but its servers leave that off for most accounts. With *Search in downloads* (on by default, in the southstar21 Patches menu under *Library tweaks*) search gets a **Downloads** tab with the downloaded songs, albums and playlists that match. Offline, search opens on it. Online, the tab shows when YouTube Music's servers send it. It applies the next time YouTube Music starts.
+
+<details>
+<summary>How it works</summary>
+
+LocalSearchUtils (found by its name, which R8 keeps as a string) asks a getter of the server's client settings whether to search downloads. The patch passes that getter's answer through the extension, which turns it on. YouTube Music checks the same getter to keep its AppSearch index of the downloads, so the index and the tab come on together.
+
+</details>
+
 ### List cover size
 
 Songs in a playlist have a small cover on their left. This patch makes it bigger: pick *Default*, *Large*, *Larger* or *Largest* in the southstar21 Patches menu (*List cover size*), a sixth, a third or half again YouTube Music's own size. Each row grows to fit, and the play button and the playing bars follow the cover. Other lists built from the same rows, like the library's, get the same size; rows in carousels and in search results keep theirs. It's off by default in Morphe Manager; once included, the covers are *Large*. A new size shows as the rows are filled in again (scroll, or open the list again).
@@ -410,7 +421,7 @@ Every patched Instagram gets a **southstar21 Patches** button in the top bar of 
 
 Patches you didn't select in Morphe Manager aren't listed. **Restart Instagram** applies settings that only take effect at launch, and **Reset all settings** puts everything back to its defaults.
 
-YouTube Music gets the same menu, in its dark colors, behind a sliders button next to the notifications bell in the top bar. It lists the included patches with settings (Liquid Glass's lightweight or full glass, Hide Ask Music, Neutral player color, Player tweaks, Notification tweaks, Hide Home background, Hide Home shelves and List cover size), with **Restart YouTube Music** and **Reset all settings**. A long press on the YouTube Music logo in the top left opens the menu too, so the sliders button can be switched off (*Button in the top bar*) to save room. The first time YouTube Music opens with the patches, a welcome card points at that button, thanks you for installing, and explains how to switch to the full Liquid Glass.
+YouTube Music gets the same menu, in its dark colors, behind a sliders button next to the notifications bell in the top bar. It lists the included patches with settings (Liquid Glass's lightweight or full glass, Hide Ask Music, Neutral player color, Player tweaks, Notification tweaks, Hide Home background, Hide Home shelves, List cover size and Library tweaks), with **Restart YouTube Music** and **Reset all settings**. A long press on the YouTube Music logo in the top left opens the menu too, so the sliders button can be switched off (*Button in the top bar*) to save room. The first time YouTube Music opens with the patches, a welcome card points at that button, thanks you for installing, and explains how to switch to the full Liquid Glass.
 
 ## Contributing
 
