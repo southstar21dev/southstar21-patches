@@ -209,15 +209,19 @@ public final class SettingsMenu {
             + "YouTube Music builds the buttons, usually on the next song.";
 
     private static final String LIBRARY_TITLE = "Library tweaks";
-    private static final String LIBRARY_DESCRIPTION = "Search your downloads, offline too.";
+    private static final String LIBRARY_DESCRIPTION = "Search your downloads, and keep your filter.";
     private static final String LIBRARY_WHAT = "YouTube Music can search your downloads itself, from a list of them it "
             + "keeps on your phone, but its servers leave that off for most people. This turns it on: search gets a "
-            + "Downloads tab with the songs, albums and playlists you've downloaded that match.";
+            + "Downloads tab with the songs, albums and playlists you've downloaded that match. And the Library "
+            + "keeps the filter you picked at its top (Playlists, Songs, Albums...) when you come back to it.";
     private static final String LIBRARY_WHY = "Find a downloaded song without scrolling through all of them, even "
-            + "with no connection.";
+            + "with no connection, and get back to your songs or albums in one tap.";
     private static final String SEARCH_DOWNLOADS_HELP = "On, search has a Downloads tab. Offline, search opens on it. "
             + "Right after it's switched on, YouTube Music may need a moment, or a restart, to list your downloads "
             + "for it. Off, it's back to what YouTube Music's servers decide.";
+    private static final String REMEMBER_FILTER_HELP = "On, opening the Library from its tab after YouTube Music "
+            + "restarts brings back the filter you last picked at its top, a moment after the Library loads. Clear "
+            + "the filter to open it on everything again.";
 
     private static final String LIST_COVERS_TITLE = "List cover size";
     private static final String LIST_COVERS_DESCRIPTION = "Bigger covers next to the songs in your playlists.";
@@ -445,7 +449,8 @@ public final class SettingsMenu {
         if (LibraryTweaksPatch.isIncluded()) {
             if (patchCard.getChildCount() > 0) patchCard.addView(dividerView(true));
             patchCard.addView(navigationRow(Icons.Glyph.PATCH, PINK, LIBRARY_TITLE, shortDescription(LIBRARY_DESCRIPTION),
-                    countOn(Settings.searchDownloads()), () -> push(this::buildLibraryPage, true)));
+                    countOn(Settings.searchDownloads(), Settings.rememberLibraryFilter()),
+                () -> push(this::buildLibraryPage, true)));
         }
         if (ListCoverSizePatch.isIncluded()) {
             if (patchCard.getChildCount() > 0) patchCard.addView(dividerView(true));
@@ -970,14 +975,18 @@ public final class SettingsMenu {
         LinearLayout main = cardView();
         main.addView(switchRow("Search in downloads", "A Downloads tab in search.", SEARCH_DOWNLOADS_HELP,
                 Settings.searchDownloads(), Settings::setSearchDownloads));
+        main.addView(dividerView(true));
+        main.addView(switchRow("Remember the filter", "The Library opens with your last chip.", REMEMBER_FILTER_HELP,
+                Settings.rememberLibraryFilter(), Settings::setRememberLibraryFilter));
         list.addView(main);
-        list.addView(sectionFooter("Changes apply the next time YouTube Music starts."));
-        list.addView(resetCard(LIBRARY_TITLE, "Search in downloads goes back to on.", this::resetLibrary));
+        list.addView(sectionFooter("Search in downloads applies the next time YouTube Music starts."));
+        list.addView(resetCard(LIBRARY_TITLE, "Both go back to on.", this::resetLibrary));
         return page("Patches", list);
     }
 
     private void resetLibrary() {
         Settings.setSearchDownloads(true);
+        Settings.setRememberLibraryFilter(true);
     }
 
     private View buildListCoversPage() {

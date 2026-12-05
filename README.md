@@ -395,12 +395,17 @@ Home is built from Litho components, each from YouTube Music's server data. The 
 
 ### Library tweaks
 
-YouTube Music can search your downloads itself, from a list of them it keeps on the phone, but its servers leave that off for most accounts. With *Search in downloads* (on by default, in the southstar21 Patches menu under *Library tweaks*) search gets a **Downloads** tab with the downloaded songs, albums and playlists that match. Offline, search opens on it. Online, the tab shows when YouTube Music's servers send it. It applies the next time YouTube Music starts.
+Two Library options in the southstar21 Patches menu (*Library tweaks*), both on by default:
+
+- **Search in downloads.** YouTube Music can search your downloads itself, from a list of them it keeps on the phone, but its servers leave that off for most accounts. With this on, search gets a **Downloads** tab with the downloaded songs, albums and playlists that match. Offline, search opens on it. Online, the tab shows when YouTube Music's servers send it. It applies the next time YouTube Music starts.
+- **Remember the filter.** The Library opens with the filter you last picked at its top (Playlists, Songs, Albums...), also after YouTube Music restarts. Clearing the filter opens it on everything again.
 
 <details>
 <summary>How it works</summary>
 
 LocalSearchUtils (found by its name, which R8 keeps as a string) asks a getter of the server's client settings whether to search downloads. The patch passes that getter's answer through the extension, which turns it on. YouTube Music checks the same getter to keep its AppSearch index of the downloads, so the index and the tab come on together.
+
+The Library's chips are Litho views in a horizontal strip under the page's header. Each chip's accessibility delegate is wrapped, as a click always reports to it, so the extension notes where along the strip the chip tapped sits (or that the filter was cleared). The patch hooks the navigation the bottom bar's tabs go through, and once the Library opened from its tab has its chips, the extension scrolls to that spot and taps the chip there. YouTube Music keeps the Library's page while it runs, so this matters after a restart.
 
 </details>
 

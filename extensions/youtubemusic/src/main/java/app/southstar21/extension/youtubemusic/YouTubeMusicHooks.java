@@ -40,6 +40,7 @@ public final class YouTubeMusicHooks {
             if (color) PlayerColorPatch.onMainActivityReady(activity);
             boolean home = HomeBackgroundPatch.isIncluded();
             if (home) HomeBackgroundPatch.onMainActivityReady(activity);
+            if (LibraryTweaksPatch.isIncluded()) LibraryTweaksPatch.onMainActivityReady(activity);
             boolean shelves = HomeShelvesPatch.isIncluded();
             if (shelves) HomeShelvesPatch.onMainActivityReady(activity);
             // The menu, for every patch with settings.
