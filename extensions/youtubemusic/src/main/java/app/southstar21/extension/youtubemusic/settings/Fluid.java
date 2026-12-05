@@ -464,8 +464,8 @@ public final class Fluid {
             info.setContentDescription(label + ", " + valueText());
             info.setRangeInfo(AccessibilityNodeInfo.RangeInfo.obtain(
                     AccessibilityNodeInfo.RangeInfo.RANGE_TYPE_INT, min, max, value));
-            if (value < max) info.addAction(AccessibilityNodeInfo.AccessibilityAction.ACTION_SCROLL_FORWARD);
-            if (value > min) info.addAction(AccessibilityNodeInfo.AccessibilityAction.ACTION_SCROLL_BACKWARD);
+            if (isEnabled() && value < max) info.addAction(AccessibilityNodeInfo.AccessibilityAction.ACTION_SCROLL_FORWARD);
+            if (isEnabled() && value > min) info.addAction(AccessibilityNodeInfo.AccessibilityAction.ACTION_SCROLL_BACKWARD);
         }
 
         @Override
@@ -473,6 +473,8 @@ public final class Fluid {
             int step = action == AccessibilityNodeInfo.ACTION_SCROLL_FORWARD ? 1
                     : action == AccessibilityNodeInfo.ACTION_SCROLL_BACKWARD ? -1 : 0;
             if (step == 0) return super.performAccessibilityAction(action, arguments);
+            // Greyed out, it doesn't move for TalkBack either.
+            if (!isEnabled()) return false;
             int v = clamp(value + step);
             if (v == value) return false;
             value = v;

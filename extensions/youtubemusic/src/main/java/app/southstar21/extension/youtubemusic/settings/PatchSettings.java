@@ -175,6 +175,11 @@ public final class PatchSettings {
         applyAll(all, activity);
     }
 
+    /** Only what the patch resets besides its settings, for a reset with every setting already at its default. */
+    public void resetExtras() {
+        if (alsoReset != null) alsoReset.run();
+    }
+
     /** The value of each setting now, to put back with {@link #restore}. */
     public Map<Setting, Object> snapshot() {
         Map<Setting, Object> values = new LinkedHashMap<>();

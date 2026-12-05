@@ -120,12 +120,13 @@ public final class ValueSlider extends LinearLayout {
             @Override
             public void onInitializeAccessibilityNodeInfo(View host, AccessibilityNodeInfo info) {
                 super.onInitializeAccessibilityNodeInfo(host, info);
-                info.addAction(new AccessibilityNodeInfo.AccessibilityAction(TYPE_ACTION, "Type a value"));
+                if (host.isEnabled()) info.addAction(new AccessibilityNodeInfo.AccessibilityAction(TYPE_ACTION, "Type a value"));
             }
 
             @Override
             public boolean performAccessibilityAction(View host, int action, Bundle args) {
                 if (action == TYPE_ACTION) {
+                    if (!host.isEnabled()) return false;
                     openEditor();
                     return true;
                 }
@@ -286,7 +287,16 @@ public final class ValueSlider extends LinearLayout {
     /** A tap on the value opens the field to type one; anything else goes to the slider. */
     private boolean route(MotionEvent e) {
         // Greyed out: the slider itself turns the touch away too.
-        if (!isEnabled() || editor.getVisibility() == View.VISIBLE) return false;
+        if (!isEnabled()) return false;
+        if (editor.getVisibility() == View.VISIBLE) {
+            // Typing: a touch on the value goes to the field. One on the slider takes what's typed
+            // first, then works as usual, so a drag isn't undone by the typed value afterwards.
+            if (e.getActionMasked() != MotionEvent.ACTION_DOWN || (e.getX() >= editor.getLeft()
+                    && e.getX() <= editor.getRight() && e.getY() >= editor.getTop() && e.getY() <= editor.getBottom())) {
+                return false;
+            }
+            field.clearFocus();
+        }
         if (longPressed) {
             if (e.getActionMasked() == MotionEvent.ACTION_UP || e.getActionMasked() == MotionEvent.ACTION_CANCEL) {
                 longPressed = false;

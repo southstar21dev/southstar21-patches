@@ -60,8 +60,6 @@ public final class SettingsMenu {
     private FrameLayout pages;
     private View restartBanner;
     private TextView restartTitle, restartSummary;
-    /** Shown since a reset, which can't be undone by switching back. */
-    private boolean restartForced;
     /**
      * Each restart setting's value when it was first changed since YouTube Music started, by key.
      * Kept while the app runs, not just while the menu is open: a change made before the menu was
@@ -93,6 +91,8 @@ public final class SettingsMenu {
     private boolean animating;
     /** A back press that came while a page slid: it goes back once the page is in place. */
     private boolean backQueued;
+    /** The page sliding away while going back; the page under it is already the one on top. */
+    private View leaving;
     /** YouTube Music's own views, zoomed a little behind the menu as it opens. */
     private final List<View> behind = new ArrayList<>();
     /** Shades YouTube Music while the menu covers it. */
@@ -114,8 +114,12 @@ public final class SettingsMenu {
      */
     public static void show(Activity activity, View source) {
         try {
+            // A second tap while the menu is on its way (or open) doesn't stack another one on it.
+            SettingsMenu open = current != null ? current.get() : null;
+            if (open != null && open.activity == activity && !open.gone) return;
             Settings.init(activity);
             SettingsMenu menu = new SettingsMenu(activity);
+            current = new java.lang.ref.WeakReference<>(menu);
             if (source != null && source.isAttachedToWindow()) {
                 int[] at = new int[2];
                 source.getLocationOnScreen(at);
@@ -126,9 +130,15 @@ public final class SettingsMenu {
             }
             menu.open();
         } catch (Throwable t) {
+            current = null;
             Log.e(YouTubeMusicHooks.TAG, "Settings menu failed", t);
         }
     }
+
+    /** The menu last opened, while it's on its way or open; weak, so it never keeps an Activity. */
+    private static java.lang.ref.WeakReference<SettingsMenu> current;
+    /** Closed, or never shown: a tap on the button may open a new menu. */
+    private boolean gone;
 
     private SettingsMenu(Activity activity) {
         this.activity = activity;
@@ -163,7 +173,10 @@ public final class SettingsMenu {
     private ImageView backdrop;
 
     private void open(android.graphics.Bitmap shot) {
-        if (activity.isFinishing() || activity.isDestroyed()) return;
+        if (activity.isFinishing() || activity.isDestroyed()) {
+            gone = true;
+            return;
+        }
         dialog = new Dialog(activity, android.R.style.Theme_DeviceDefault_NoActionBar) {
             @Override
             public void onBackPressed() {
@@ -213,6 +226,7 @@ public final class SettingsMenu {
             for (int i = 0; i < decor.getChildCount(); i++) behind.add(decor.getChildAt(i));
         }
         dialog.setOnDismissListener(d -> {
+            gone = true;
             // However the menu went away, YouTube Music goes back where it was.
             for (View view : behind) {
                 view.setScaleX(1f);
@@ -518,6 +532,7 @@ public final class SettingsMenu {
         animating = true;
         View top = pages.getChildAt(pages.getChildCount() - 1);
         View below = pages.getChildAt(pages.getChildCount() - 2);
+        leaving = top;
         // Kept as a picture while it slides.
         top.setLayerType(View.LAYER_TYPE_HARDWARE, null);
         hideKeyboard(top);
@@ -555,6 +570,7 @@ public final class SettingsMenu {
         top.animate().translationX(width).scaleX(Math.min(1f, top.getScaleX())).setDuration(PUSH_MS).setInterpolator(ease())
                 .withEndAction(() -> {
                     pages.removeView(top);
+                    leaving = null;
                     animating = false;
                     if (then != null) then.run(fresh);
                     runQueuedBack();
@@ -574,6 +590,8 @@ public final class SettingsMenu {
         Page page = stack.peek();
         if (page == null || pages.getChildCount() == 0) return;
         View old = pages.getChildAt(pages.getChildCount() - 1);
+        // Going back (Undo tapped as a page slides away): the page on top is the one under it.
+        if (old == leaving && pages.getChildCount() >= 2) old = pages.getChildAt(pages.getChildCount() - 2);
         View fresh = page.build();
         int index = pages.indexOfChild(old);
         pages.removeView(old);
@@ -2301,7 +2319,9 @@ public final class SettingsMenu {
                 ? sheetButton("What it does", false, () -> {
                     close[0].run();
                     // Once this sheet is down, not over it while it slides away.
-                    root.postDelayed(() -> showHelp(setting), 280);
+                    root.postDelayed(() -> {
+                        if (!closing && dialog != null && dialog.isShowing()) showHelp(setting);
+                    }, 280);
                 })
                 : sheetButton("Cancel", false, () -> close[0].run());
         sheet.addView(sheetButtons(other, reset));
@@ -2398,7 +2418,7 @@ public final class SettingsMenu {
 
     private void updateRestartBanner() {
         int count = restartChanged.size();
-        boolean show = restartForced || count > 0;
+        boolean show = count > 0;
         if (count > 0) {
             restartTitle.setText(count == 1 ? "1 change waits for a restart" : count + " changes wait for a restart");
             restartSummary.setText(TextUtils.join(", ", restartChanged.values()));
@@ -2528,6 +2548,8 @@ public final class SettingsMenu {
         boolean anyChanged = false;
         for (Setting s : patch.settings()) if (s.isChanged()) anyChanged = true;
         if (!anyChanged) {
+            // What isn't a setting (the Library's noted filter) still goes, as the reset note says.
+            patch.resetExtras();
             Toast.makeText(activity, "Everything here is already at its default.", Toast.LENGTH_SHORT).show();
             return;
         }
