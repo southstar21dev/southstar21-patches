@@ -1,0 +1,77 @@
+package app.southstar21.extension.youtubemusic.settings;
+
+import android.app.Activity;
+
+/** A number from {@link #min} to {@link #max}, picked with a pill slider. Not counted in "N on". */
+public final class IntSetting extends Setting {
+    public interface Getter {
+        int get();
+    }
+
+    public interface Setter {
+        void set(int value);
+    }
+
+    public final int min, max;
+    /** Shown after the value, e.g. "%" or "s"; null for none. */
+    public final String unit;
+    private final int defaultValue;
+    private final Getter getter;
+    private final Setter setter;
+
+    public IntSetting(String key, String title, String summary, int min, int max, String unit, int defaultValue,
+                      Getter getter, Setter setter) {
+        super(key, title, summary);
+        this.min = min;
+        this.max = max;
+        this.unit = unit;
+        this.defaultValue = defaultValue;
+        this.getter = getter;
+        this.setter = setter;
+        counts = false;
+    }
+
+    public int get() {
+        return Math.max(min, Math.min(max, getter.get()));
+    }
+
+    public int getDefault() {
+        return defaultValue;
+    }
+
+    public void set(int value, Activity activity) {
+        put(Math.max(min, Math.min(max, value)), activity);
+    }
+
+    @Override
+    public Object value() {
+        return get();
+    }
+
+    @Override
+    public Object defaultValue() {
+        return defaultValue;
+    }
+
+    @Override
+    void store(Object value) {
+        setter.set((Integer) value);
+    }
+
+    @Override
+    boolean on() {
+        return get() != defaultValue;
+    }
+
+    /** {@code value} with its unit; a percent or degree sign goes straight after the number. */
+    public String format(int value) {
+        if (unit == null) return String.valueOf(value);
+        boolean attached = "%".equals(unit) || unit.startsWith("°");
+        return attached ? value + unit : value + " " + unit;
+    }
+
+    @Override
+    public String valueText() {
+        return format(get());
+    }
+}
