@@ -38,9 +38,11 @@ public final class YouTubeMusicHooks {
             if (color) PlayerColorPatch.onMainActivityReady(activity);
             boolean home = HomeBackgroundPatch.isIncluded();
             if (home) HomeBackgroundPatch.onMainActivityReady(activity);
+            boolean shelves = HomeShelvesPatch.isIncluded();
+            if (shelves) HomeShelvesPatch.onMainActivityReady(activity);
             // The menu, for every patch with settings.
             if (glass || askMusic || player || home || color
-                    || NotificationTweaksPatch.isIncluded() || HomeShelvesPatch.isIncluded()) {
+                    || NotificationTweaksPatch.isIncluded() || shelves) {
                 SettingsButton.ensureInstalled(activity);
             }
             // Once ever: thanks, where the settings are, and how to get the full glass.

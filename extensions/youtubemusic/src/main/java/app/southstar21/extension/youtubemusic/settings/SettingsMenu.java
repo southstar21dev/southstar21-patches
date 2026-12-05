@@ -170,7 +170,8 @@ public final class SettingsMenu {
             + "right away.";
 
     private static final String SHELVES_TITLE = "Hide Home shelves";
-    private static final String SHELVES_DESCRIPTION = "Drop the shelves you don't use from Home, and the speed dial.";
+    private static final String SHELVES_DESCRIPTION = "Drop the shelves you don't use from Home, the speed dial "
+            + "and the smart downloads card.";
     private static final String SHELVES_WHAT = "Home is a stack of shelves YouTube Music picks for you, like Forgotten "
             + "favorites, Podcasts for you or Music videos. Each shelf you've seen is listed here by its title: switch "
             + "one on and it's gone from Home. The speed dial, the grid of tiles at the top, can go too.";
@@ -178,6 +179,9 @@ public final class SettingsMenu {
     private static final String SPEED_DIAL_HELP = "On, the speed dial (the grid of tiles at the top of Home, with your "
             + "pinned and recent music) is hidden. YouTube Music lays it out as a fixed grid, so it can only go as a "
             + "whole.";
+    private static final String SMART_DOWNLOADS_HELP = "On, the card asking you to turn on smart downloads "
+            + "(with its song count slider, Dismiss and Turn on) is hidden on Home and in your downloads. Smart "
+            + "downloads can still be turned on in YouTube Music's settings. Changes apply right away.";
     private static final String SHELVES_FOOTER = "Shelves show up here once Home has shown them, by the title they "
             + "had. A shelf with a hidden title is hidden wherever YouTube Music shows it. Changes apply the next time "
             + "Home loads: pull it down to refresh.";
@@ -390,7 +394,8 @@ public final class SettingsMenu {
         }
         if (HomeShelvesPatch.isIncluded()) {
             if (patchCard.getChildCount() > 0) patchCard.addView(dividerView(true));
-            int hidden = Settings.hiddenShelves().size() + (Settings.hideSpeedDial() ? 1 : 0);
+            int hidden = Settings.hiddenShelves().size() + (Settings.hideSpeedDial() ? 1 : 0)
+                    + (Settings.hideSmartDownloads() ? 1 : 0);
             patchCard.addView(navigationRow(Icons.Glyph.PATCH, TEAL, SHELVES_TITLE, shortDescription(SHELVES_DESCRIPTION),
                     hidden == 0 ? "Off" : hidden + " hidden", () -> push(this::buildShelvesPage, true)));
         }
@@ -792,6 +797,12 @@ public final class SettingsMenu {
         LinearLayout top = cardView();
         top.addView(switchRow("Hide speed dial", "The grid of tiles at the top.", SPEED_DIAL_HELP,
                 Settings.hideSpeedDial(), Settings::setHideSpeedDial));
+        top.addView(dividerView(false));
+        top.addView(switchRow("Hide smart downloads card", "Premium's \"Turn on smart downloads\".",
+                SMART_DOWNLOADS_HELP, Settings.hideSmartDownloads(), on -> {
+                    Settings.setHideSmartDownloads(on);
+                    HomeShelvesPatch.refresh();
+                }));
         list.addView(top);
 
         list.addView(sectionHeader("Hide shelves"));
@@ -812,13 +823,15 @@ public final class SettingsMenu {
         }
         list.addView(shelves);
         list.addView(sectionFooter(SHELVES_FOOTER));
-        list.addView(resetCard(SHELVES_TITLE, "Every shelf and the speed dial show again.", this::resetShelves));
+        list.addView(resetCard(SHELVES_TITLE, "Every shelf and the speed dial show again, and the smart downloads card stays hidden.", this::resetShelves));
         return page("Patches", list);
     }
 
     private void resetShelves() {
         Settings.setHideSpeedDial(false);
+        Settings.setHideSmartDownloads(true);
         Settings.showAllShelves();
+        if (HomeShelvesPatch.isIncluded()) HomeShelvesPatch.refresh();
     }
 
     /** A "Reset to defaults" card, asking first. */

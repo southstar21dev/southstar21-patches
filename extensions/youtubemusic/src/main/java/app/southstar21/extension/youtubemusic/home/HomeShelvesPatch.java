@@ -1,7 +1,12 @@
 package app.southstar21.extension.youtubemusic.home;
 
+import android.app.Activity;
 import android.util.Log;
+import android.view.View;
+import android.view.ViewGroup;
+import android.view.ViewTreeObserver;
 
+import java.lang.ref.WeakReference;
 import java.lang.reflect.Field;
 import java.nio.ByteBuffer;
 import java.nio.charset.CharacterCodingException;
@@ -10,8 +15,11 @@ import java.nio.charset.CodingErrorAction;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
+import java.util.WeakHashMap;
 
 import app.southstar21.extension.youtubemusic.YouTubeMusicHooks;
+import app.southstar21.extension.youtubemusic.liquidglass.LiquidGlassNavBarPatch;
 import app.southstar21.extension.youtubemusic.settings.Settings;
 
 /**
@@ -26,6 +34,10 @@ import app.southstar21.extension.youtubemusic.settings.Settings;
  * title right after their name. A shelf is a top component (its path is empty), and its own data holds its
  * header's title near its start or its end (before or after its items), so that's where the
  * title is looked for: the same words as an item's name in the middle don't count.
+ * <p>
+ * The smart downloads card (Premium's "Turn on smart downloads", music_auto_offline_education_shelf)
+ * is a view of its own, not Litho: YouTube Music puts it in a page's list (Home or Downloads)
+ * when its server sends it. It's collapsed in the list before each frame that follows a layout.
  */
 @SuppressWarnings("unused")
 public final class HomeShelvesPatch {
@@ -36,6 +48,12 @@ public final class HomeShelvesPatch {
 
     private static Field pathField;
     private static boolean pathFieldSearched;
+
+    private static WeakReference<Activity> installedOn = new WeakReference<>(null);
+    private static boolean layoutPending = true;
+    private static int smartDownloadsId;
+    /** The cards this collapsed, with their height, margins and visibility to give back. */
+    private static final Map<View, int[]> collapsed = new WeakHashMap<>();
 
     private HomeShelvesPatch() {
     }
@@ -166,6 +184,105 @@ public final class HomeShelvesPatch {
             if (field == null) return null;
         }
         return (CharSequence) field.get(context);
+    }
+
+    /** Called by YouTubeMusicHooks whenever the main activity gains or loses focus. */
+    public static void onMainActivityReady(Activity activity) {
+        try {
+            if (installedOn.get() == activity) return;
+            installedOn = new WeakReference<>(activity);
+            smartDownloadsId = LiquidGlassNavBarPatch.id(activity, "music_auto_offline_education_shelf");
+            if (smartDownloadsId == 0) return;
+            ViewTreeObserver observer = activity.getWindow().getDecorView().getViewTreeObserver();
+            observer.addOnGlobalLayoutListener(() -> layoutPending = true);
+            // Before the frame is drawn; a frame with the card still in it is skipped.
+            observer.addOnPreDrawListener(() -> {
+                if (!layoutPending) return true;
+                layoutPending = false;
+                return !apply(activity);
+            });
+            apply(activity);
+        } catch (Throwable t) {
+            Log.e(YouTubeMusicHooks.TAG, "Hide Home shelves", t);
+        }
+    }
+
+    /** The setting changed: collapses the card, or gives it back. */
+    public static void refresh() {
+        Activity activity = installedOn.get();
+        if (activity == null) return;
+        if (Settings.hideSmartDownloads()) {
+            apply(activity);
+            return;
+        }
+        for (Map.Entry<View, int[]> entry : collapsed.entrySet()) {
+            View view = entry.getKey();
+            if (view == null) continue;
+            int[] saved = entry.getValue();
+            ViewGroup.LayoutParams params = view.getLayoutParams();
+            if (params != null) {
+                params.height = saved[0];
+                if (params instanceof ViewGroup.MarginLayoutParams) {
+                    ((ViewGroup.MarginLayoutParams) params).topMargin = saved[1];
+                    ((ViewGroup.MarginLayoutParams) params).bottomMargin = saved[2];
+                }
+                view.setLayoutParams(params);
+            }
+            view.setVisibility(saved[3]);
+        }
+        collapsed.clear();
+    }
+
+    /** @return whether a card was collapsed just now. */
+    private static boolean apply(Activity activity) {
+        try {
+            if (!isIncluded() || smartDownloadsId == 0 || !Settings.hideSmartDownloads()) return false;
+            return collapseAll(activity.getWindow().getDecorView());
+        } catch (Throwable t) {
+            Log.e(YouTubeMusicHooks.TAG, "Hide Home shelves", t);
+            return false;
+        }
+    }
+
+    /** The card is an item of a page's list: lists are looked into one level only. */
+    private static boolean collapseAll(View view) {
+        if (!(view instanceof ViewGroup)) return false;
+        ViewGroup group = (ViewGroup) view;
+        boolean list = group.getClass().getName().endsWith("RecyclerView");
+        boolean changed = false;
+        for (int i = 0; i < group.getChildCount(); i++) {
+            View child = group.getChildAt(i);
+            if (list) {
+                if (child.getId() == smartDownloadsId) changed |= collapse(child);
+            } else {
+                changed |= collapseAll(child);
+            }
+        }
+        return changed;
+    }
+
+    private static boolean collapse(View card) {
+        ViewGroup.LayoutParams params = card.getLayoutParams();
+        if (params == null) return false;
+        boolean margins = params instanceof ViewGroup.MarginLayoutParams;
+        ViewGroup.MarginLayoutParams marginParams = margins ? (ViewGroup.MarginLayoutParams) params : null;
+        if (card.getVisibility() == View.GONE && params.height == 0
+                && (!margins || (marginParams.topMargin == 0 && marginParams.bottomMargin == 0))) {
+            return false;
+        }
+        if (!collapsed.containsKey(card)) {
+            collapsed.put(card, new int[]{params.height, margins ? marginParams.topMargin : 0,
+                    margins ? marginParams.bottomMargin : 0, card.getVisibility()});
+        }
+        // Gone alone still takes its room in the list: no height and no margins either.
+        params.height = 0;
+        if (margins) {
+            marginParams.topMargin = 0;
+            marginParams.bottomMargin = 0;
+        }
+        card.setLayoutParams(params);
+        card.setVisibility(View.GONE);
+        return true;
     }
 
     /** The shelves to list in the menu: those seen lately (newest first), then any other hidden ones. */

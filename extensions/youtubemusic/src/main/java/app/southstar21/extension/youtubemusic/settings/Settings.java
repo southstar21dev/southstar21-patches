@@ -34,6 +34,7 @@ public final class Settings {
     private static final String KEY_HIDE_HOME_BACKGROUND = "hide_home_background";
     private static final String KEY_MENU_BUTTON = "menu_button_shown";
     private static final String KEY_HIDE_SPEED_DIAL = "home_hide_speed_dial";
+    private static final String KEY_HIDE_SMART_DOWNLOADS = "home_hide_smart_downloads";
     private static final String KEY_HIDDEN_SHELVES = "home_hidden_shelves";
     private static final String KEY_SEEN_SHELVES = "home_seen_shelves";
     /** How many shelf titles the menu remembers having seen. */
@@ -62,6 +63,7 @@ public final class Settings {
     private static volatile boolean hideHomeBackground = true;
     private static volatile boolean menuButton = true;
     private static volatile boolean hideSpeedDial;
+    private static volatile boolean hideSmartDownloads = true;
     /** Replaced whole on each change, so Litho's threads can read them without a lock. */
     private static volatile java.util.Set<String> hiddenShelves = java.util.Collections.emptySet();
     private static volatile java.util.List<String> seenShelves = java.util.Collections.emptyList();
@@ -96,6 +98,7 @@ public final class Settings {
         hideHomeBackground = preferences.getBoolean(KEY_HIDE_HOME_BACKGROUND, true);
         menuButton = preferences.getBoolean(KEY_MENU_BUTTON, true);
         hideSpeedDial = preferences.getBoolean(KEY_HIDE_SPEED_DIAL, false);
+        hideSmartDownloads = preferences.getBoolean(KEY_HIDE_SMART_DOWNLOADS, true);
         hiddenShelves = java.util.Collections.unmodifiableSet(new java.util.LinkedHashSet<>(
                 lines(preferences.getString(KEY_HIDDEN_SHELVES, ""))));
         seenShelves = java.util.Collections.unmodifiableList(lines(preferences.getString(KEY_SEEN_SHELVES, "")));
@@ -376,6 +379,17 @@ public final class Settings {
     public static void setHideSpeedDial(boolean on) {
         hideSpeedDial = on;
         put(KEY_HIDE_SPEED_DIAL, on);
+    }
+
+    /** Hide Home shelves: Premium's "Turn on smart downloads" card is hidden. On by default. */
+    public static boolean hideSmartDownloads() {
+        ensureLoaded();
+        return hideSmartDownloads;
+    }
+
+    public static void setHideSmartDownloads(boolean on) {
+        hideSmartDownloads = on;
+        put(KEY_HIDE_SMART_DOWNLOADS, on);
     }
 
     /** Hide Home shelves: the titles of the shelves to hide. */
