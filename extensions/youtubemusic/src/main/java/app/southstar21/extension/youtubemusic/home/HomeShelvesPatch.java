@@ -35,6 +35,11 @@ import app.southstar21.extension.youtubemusic.settings.Settings;
  * header's title near its start or its end (before or after its items), so that's where the
  * title is looked for: the same words as an item's name in the middle don't count.
  * <p>
+ * The speed dial keeps its shelf, with only its spacing: its content (the grid and its controls,
+ * the shelf's parts) goes instead. An empty first item would leave the next shelf right under
+ * the chips, and YouTube Music, whose list then guesses it's scrolled, shows the line under the
+ * top bar it keeps for a scrolled Home.
+ * <p>
  * Premium's smart downloads prompts come two ways. On Home, a "Turn on Smart downloads" banner
  * (music_compact_banner.eml, smart_downloads_promo) in the Your downloads shelf, which goes like
  * a shelf. In the downloads, a card of its own (music_auto_offline_education_shelf), not Litho:
@@ -44,6 +49,8 @@ import app.southstar21.extension.youtubemusic.settings.Settings;
 public final class HomeShelvesPatch {
     private static final String HEADER = "music_shelf_header.eml";
     private static final String SPEED_DIAL = "music_speed_dial_shelf.eml";
+    /** What the names of the speed dial's parts start with. */
+    private static final String SPEED_DIAL_PART = "music_speed_dial_shelf_";
     /** "Your downloads", which YouTube Music builds itself; its header and banner sit one level deeper. */
     private static final String DOWNLOADS = "music_downloads_shelf.eml";
     private static final String BANNER = "music_compact_banner.eml";
@@ -85,9 +92,10 @@ public final class HomeShelvesPatch {
             // shelf's inner part ("...|<shelf>_internal.eml-fe|<hash>|ContainerType|"). In Your
             // downloads, the header and the smart downloads banner are one level deeper
             // ("<shelf>|<hash>|CellType|ContainerType|").
-            if (builder.lastIndexOf("Type|") != length - 5 || builder.indexOf(SPEED_DIAL) == 0) return false;
+            if (builder.lastIndexOf("Type|") != length - 5) return false;
             int bars = 0;
             for (int i = 0; i < length; i++) if (builder.charAt(i) == '|') bars++;
+            if (builder.indexOf(SPEED_DIAL) == 0) return bars == 3 && Settings.hideSpeedDial();
             if (bars == 4) return builder.indexOf(DOWNLOADS) == 0;
             return bars == 3 || (bars == 6 && builder.indexOf("_internal.eml") >= 0);
         } catch (Throwable t) {
@@ -106,7 +114,9 @@ public final class HomeShelvesPatch {
                 if (title != null && !title.isEmpty()) Settings.noteShelf(title);
                 return false;
             }
-            if (Settings.hideSpeedDial() && start.contains(SPEED_DIAL)) return true;
+            // The speed dial's parts (music_speed_dial_shelf_with_controller.eml, its content);
+            // the shelf itself stays.
+            if (start.contains(SPEED_DIAL_PART) && !start.contains(SPEED_DIAL)) return Settings.hideSpeedDial();
             // The "Turn on Smart downloads" banner in Your downloads.
             if (start.contains(BANNER)) return Settings.hideSmartDownloads() && contains(data, SMART_DOWNLOADS_PROMO);
             for (String title : Settings.hiddenShelves()) {
