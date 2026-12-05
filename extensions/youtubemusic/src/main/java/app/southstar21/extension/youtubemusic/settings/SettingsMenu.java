@@ -1229,15 +1229,26 @@ public final class SettingsMenu {
         ImageView tile = new ImageView(activity);
         tile.setImageDrawable(PatchIcons.tile(patch.glyph, patch.color, density, 34));
         LinearLayout main = cardView();
+        TextView offHint = null;
         if (patch.master != null) {
-            // The patch's own switch, with its colored icon; the rest greys out while it's off.
+            // While it's off: what that means, under its card.
+            boolean more = patch.settings().size() > 1;
+            TextView hint = footnote("While it's off, YouTube Music works as without the patch."
+                    + (more ? " Your settings here are kept." : ""));
+            hint.setVisibility(patch.master.get() ? View.GONE : View.VISIBLE);
+            offHint = hint;
+            // The patch's own switch, with its colored icon and its "?"; the rest greys out while
+            // it's off. A long press opens its menu, like any other row's, and doesn't flip it.
             View[] master = new View[1];
             master[0] = switchRow(patch.master, patch.title, patch.master.get() ? "On" : "Off", enabled -> {
                 View sub = master[0].findViewWithTag("row_sub");
                 if (sub instanceof TextView) ((TextView) sub).setText(enabled ? "On" : "Off");
                 pageOn = enabled;
                 setEnabled(dependent, enabled);
-            }, tile, 34, 0, false);
+                if (enabled) Motion.collapse(hint);
+                else Motion.expand(hint);
+            }, tile, 34, 0, false, true);
+            attachLongPress(master[0], patch.master);
             master[0].setTag("setting:" + patch.master.key);
             main.addView(master[0]);
         } else {
@@ -1256,6 +1267,7 @@ public final class SettingsMenu {
         LinearLayout.LayoutParams mainLp = matchWrap();
         mainLp.topMargin = dp(12);
         list.addView(main, mainLp);
+        if (offHint != null) list.addView(offHint, matchWrap());
 
         List<Runnable> statusRefresh = new ArrayList<>(pageRefresh);
         addGroups(list, patch.groups(), dependent);
@@ -1872,8 +1884,15 @@ public final class SettingsMenu {
      */
     View switchRow(BooleanSetting setting, String title, String summary, BooleanListener listener, View lead,
                    int leadDp, int indent, boolean menu) {
+        return switchRow(setting, title, summary, listener, lead, leadDp, indent, menu, false);
+    }
+
+    /** @param help a "?" after the name even without its menu and dot, as on a patch's own switch */
+    View switchRow(BooleanSetting setting, String title, String summary, BooleanListener listener, View lead,
+                   int leadDp, int indent, boolean menu, boolean help) {
         LinearLayout row = settingRow(lead, leadDp, indent);
-        row.addView(labels(title, summary, false, menu ? setting : null),
+        row.addView(menu ? labels(title, summary, false, setting)
+                        : help ? labels(title, summary, false, setting, false) : labels(title, summary, false),
                 new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
 
         SpringSwitch toggle = new SpringSwitch(activity, dark, pal().accent);
@@ -2591,6 +2610,11 @@ public final class SettingsMenu {
      * the name while it's changed, and a "?" when it has help.
      */
     LinearLayout labels(String title, String summary, boolean singleLineSummary, Setting setting) {
+        return labels(title, summary, singleLineSummary, setting, true);
+    }
+
+    /** @param dot whether the name gets the "changed" dot; its "?" shows either way */
+    private LinearLayout labels(String title, String summary, boolean singleLineSummary, Setting setting, boolean dot) {
         Fluid.Palette p = pal();
         LinearLayout labels = new LinearLayout(activity);
         labels.setOrientation(LinearLayout.VERTICAL);
@@ -2602,7 +2626,7 @@ public final class SettingsMenu {
             // wide as its content, and only the name gives way when that's too wide.
             titleRow.addView(name, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT,
                     ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
-            titleRow.addView(changedDot(setting));
+            if (dot) titleRow.addView(changedDot(setting));
             if (!TextUtils.isEmpty(setting.help) && !(setting instanceof IntSetting)) {
                 titleRow.addView(helpButton(title, setting));
             }
