@@ -11,6 +11,8 @@ public final class SettingsGroup {
     /** Small print under the card, or null. */
     public final String footer;
     public final List<Setting> settings;
+    /** What its card says while it has no settings, or null to leave it out then. */
+    public String empty;
 
     public SettingsGroup(String title, String footer, Setting... settings) {
         this(title, footer, Arrays.asList(settings));
@@ -20,5 +22,11 @@ public final class SettingsGroup {
         this.title = title;
         this.footer = footer;
         this.settings = Collections.unmodifiableList(settings);
+    }
+
+    /** Shows the card with {@code text} in it while there are no settings, e.g. no shelves seen yet. */
+    public SettingsGroup whenEmpty(String text) {
+        this.empty = text;
+        return this;
     }
 }

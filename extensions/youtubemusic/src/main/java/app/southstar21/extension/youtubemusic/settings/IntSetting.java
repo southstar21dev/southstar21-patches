@@ -15,6 +15,8 @@ public final class IntSetting extends Setting {
     public final int min, max;
     /** Shown after the value, e.g. "%" or "s"; null for none. */
     public final String unit;
+    /** Stored while its slider moves (put into effect only once it's let go), for what shows it live. */
+    public boolean live;
     private final int defaultValue;
     private final Getter getter;
     private final Setter setter;
@@ -29,6 +31,12 @@ public final class IntSetting extends Setting {
         this.getter = getter;
         this.setter = setter;
         counts = false;
+    }
+
+    /** Stores each value while its slider moves, so what's drawn from it follows the finger. */
+    public IntSetting live() {
+        this.live = true;
+        return this;
     }
 
     public int get() {

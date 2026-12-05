@@ -2,7 +2,6 @@ package app.southstar21.extension.youtubemusic.settings;
 
 import android.app.Activity;
 import android.util.Log;
-import android.view.View;
 
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -33,11 +32,6 @@ public final class PatchSettings {
         String text();
     }
 
-    /** Builds the patch's page in place of the one made from its groups. */
-    public interface Page {
-        View build(SettingsMenu menu);
-    }
-
     public final String title;
     public final String description;
     public final Icons.Glyph glyph;
@@ -51,8 +45,6 @@ public final class PatchSettings {
     public BooleanSetting master;
     /** What Reset to defaults puts back, in a sentence, for its confirmation. */
     public String resetNote;
-    /** The page from before the redesign, while the patch's page is still built by hand; null for none. */
-    public Page legacy;
 
     private final Setting.Condition included;
     private Groups groups = Collections::emptyList;
@@ -116,11 +108,6 @@ public final class PatchSettings {
         return this;
     }
 
-    public PatchSettings legacy(Page page) {
-        this.legacy = page;
-        return this;
-    }
-
     // endregion
 
     // region Reading
@@ -133,11 +120,13 @@ public final class PatchSettings {
         }
     }
 
-    /** The groups of its page, empty ones left out. */
+    /** The groups of its page, empty ones left out unless they say something while empty. */
     public List<SettingsGroup> groups() {
         List<SettingsGroup> list = new ArrayList<>();
         try {
-            for (SettingsGroup group : groups.get()) if (!group.settings.isEmpty()) list.add(group);
+            for (SettingsGroup group : groups.get()) {
+                if (!group.settings.isEmpty() || group.empty != null) list.add(group);
+            }
         } catch (Throwable t) {
             Log.e(YouTubeMusicHooks.TAG, "Settings of " + title + " failed", t);
         }
