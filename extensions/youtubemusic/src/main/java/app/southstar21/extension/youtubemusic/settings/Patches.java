@@ -128,9 +128,12 @@ public final class Patches {
             + "shows between songs, which comes from the app's theme: black with Morphe's dark theme. Black is "
             + "pure black, which looks best on OLED screens. Dark grey is a little lighter. Custom is a color of "
             + "your own, picked with its hue and shade.";
-    static final String CUSTOM_COLOR_HELP = "Pick any hue, and a shade from dark to a little lighter. The "
-            + "colors stay muted and dark, so the player's white text and buttons stay readable. The player changes "
-            + "as you let go of a slider.";
+    static final String HUE_HELP = "Where the color sits around the color wheel: 0 is red, 120 green, 240 "
+            + "blue, and back to red at 359. Every hue stays muted, so the player's white text and buttons stay "
+            + "readable. The player changes as you let go of the slider.";
+    static final String SHADE_HELP = "How light the color is, from almost black at 0 to a deep, still dark "
+            + "tone at 100. It never gets bright, so the player's white text and buttons stay readable. The player "
+            + "changes as you let go of the slider.";
     static final String QUEUE_HELP = "On, the Up next sheet (the queue you pull up over the player) keeps "
             + "the same neutral color. Off, it takes on each song's colors, as YouTube Music normally does. It "
             + "works on its own, even with the player's background left as it is.";
@@ -160,11 +163,11 @@ public final class Patches {
     private static final Setting.Condition CUSTOM_COLOR = () -> Settings.playerColorChoice() == 3;
     static final IntSetting CUSTOM_HUE = new IntSetting("player_color_custom_hue", "Hue", null, 0, 359, "°",
             220, Settings::playerCustomHue, v -> Settings.setPlayerCustomColor(v, Settings.playerCustomShade())).live()
-            .help(CUSTOM_COLOR_HELP).onlyWith(PLAYER_BACKGROUND, CUSTOM_COLOR, "Custom is chosen as the background")
+            .help(HUE_HELP).onlyWith(PLAYER_BACKGROUND, CUSTOM_COLOR, "Custom is chosen as the background")
             .usableIf(ANY_NEUTRAL).then(ALL_COLORS);
     static final IntSetting CUSTOM_SHADE = new IntSetting("player_color_custom_shade", "Shade", null, 0, 100, "%",
             40, Settings::playerCustomShade, v -> Settings.setPlayerCustomColor(Settings.playerCustomHue(), v)).live()
-            .help(CUSTOM_COLOR_HELP).onlyWith(PLAYER_BACKGROUND, CUSTOM_COLOR, "Custom is chosen as the background")
+            .help(SHADE_HELP).onlyWith(PLAYER_BACKGROUND, CUSTOM_COLOR, "Custom is chosen as the background")
             .usableIf(ANY_NEUTRAL).then(ALL_COLORS);
 
     // endregion
