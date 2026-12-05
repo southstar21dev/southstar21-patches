@@ -160,14 +160,18 @@ public final class ValueSlider extends LinearLayout {
         }
         field.setInputType(InputType.TYPE_CLASS_NUMBER | (s.min < 0 ? InputType.TYPE_NUMBER_FLAG_SIGNED : 0));
         field.setImeOptions(EditorInfo.IME_ACTION_DONE);
-        // Only numbers that can still end up in range: a key that would go over the top does nothing.
+        // Numbers only, as many digits as the ends have. One past an end is taken and brought back
+        // to it (400 for a 0 to 359 slider is 359), rather than losing the key that went over.
+        int digits = Math.max(String.valueOf(Math.abs((long) s.max)).length(),
+                String.valueOf(Math.abs((long) s.min)).length());
         field.setFilters(new InputFilter[]{(source, start, end, dest, dstart, dend) -> {
             String next = dest.subSequence(0, dstart) + source.subSequence(start, end).toString()
                     + dest.subSequence(dend, dest.length());
             if (next.isEmpty() || (s.min < 0 && next.equals("-"))) return null;
             try {
-                long v = Long.parseLong(next);
-                if (v > s.max || v < Math.min(0, s.min) || next.length() > String.valueOf(s.max).length() + 1) return "";
+                Long.parseLong(next);
+                boolean negative = next.startsWith("-");
+                if ((negative && s.min >= 0) || next.length() - (negative ? 1 : 0) > digits) return "";
                 return null;
             } catch (NumberFormatException e) {
                 return "";
@@ -203,8 +207,9 @@ public final class ValueSlider extends LinearLayout {
                 }
                 if (!field.hasFocus()) return;
                 try {
-                    int v = Integer.parseInt(e.toString().trim());
-                    if (v >= s.min && v <= s.max && v != slider.value()) {
+                    // Past an end, the slider waits at that end.
+                    int v = Math.max(s.min, Math.min(s.max, Integer.parseInt(e.toString().trim())));
+                    if (v != slider.value()) {
                         slider.setValue(v);
                         refreshStock(v);
                         listener.moved(v);
