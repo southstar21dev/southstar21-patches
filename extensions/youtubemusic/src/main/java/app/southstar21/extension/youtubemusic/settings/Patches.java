@@ -117,16 +117,17 @@ public final class Patches {
     static final String COLOR_DESCRIPTION = "The full player's background stays one neutral color "
             + "instead of changing with each song's album art.";
     static final String COLOR_WHAT = "YouTube Music colors the full player's background from each song's "
-            + "album art, so it changes with every song. With this on, it stays one neutral color instead: "
-            + "YouTube Music's own dark grey, black or dark grey.";
+            + "album art, so it changes with every song. With this on, it stays one neutral color instead: the "
+            + "one YouTube Music shows between songs, black, dark grey, or a color of your own.";
     static final String COLOR_WHY = "A calmer player that looks the same for every song, without bright "
             + "or clashing colors behind the cover.";
     static final String COLOR_ENABLED_HELP = "On, the full player keeps one neutral color for every song. Off, "
             + "it takes on each song's album colors, as YouTube Music normally does. Changes apply right away, "
             + "even with the player open.";
-    static final String BACKGROUND_HELP = "The color the full player keeps. YouTube Music is the dark grey "
-            + "it shows between songs. Black is pure black, which looks best on OLED screens. Dark grey is a "
-            + "little lighter. Custom is a color of your own, picked with its hue and shade.";
+    static final String BACKGROUND_HELP = "The color the full player keeps. YouTube Music is the color it "
+            + "shows between songs, which comes from the app's theme: black with Morphe's dark theme. Black is "
+            + "pure black, which looks best on OLED screens. Dark grey is a little lighter. Custom is a color of "
+            + "your own, picked with its hue and shade.";
     static final String CUSTOM_COLOR_HELP = "Pick any hue, and a shade from dark to a little lighter. The "
             + "colors stay muted and dark, so the player's white text and buttons stay readable. The player changes "
             + "as you let go of a slider.";
@@ -443,10 +444,11 @@ public final class Patches {
                 .about(COLOR_WHAT, COLOR_WHY)
                 // Each of the three works on its own, so there's no switch for the whole patch.
                 .groups(new SettingsGroup(null, null, PLAYER_COLOR_ENABLED, QUEUE_COLOR_SETTING, LYRICS_COLOR_SETTING),
-                        new SettingsGroup("Color", "YouTube Music is the dark grey it shows between songs.",
+                        new SettingsGroup("Color", "YouTube Music is the color it shows between songs, from "
+                                + "the app's theme.",
                                 PLAYER_BACKGROUND, CUSTOM_HUE, CUSTOM_SHADE))
                 .resetNote("It goes back to off for the player and the Up next sheet, on for the lyrics, with "
-                        + "YouTube Music's own dark grey chosen."));
+                        + "YouTube Music's own color chosen."));
 
         list.add(new PatchSettings(PLAYER_TITLE, PLAYER_DESCRIPTION, Icons.Glyph.PLAYER, BLUE,
                 PlayerTweaksPatch::isIncluded)

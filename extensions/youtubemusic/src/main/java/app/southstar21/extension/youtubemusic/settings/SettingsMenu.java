@@ -2163,11 +2163,12 @@ public final class SettingsMenu {
             paint.setStyle(android.graphics.Paint.Style.FILL);
             paint.setColor(color);
             canvas.drawCircle(cx, cy, dot, paint);
-            // A hairline keeps a near black swatch visible on the dark card.
+            // A light ring keeps each swatch visible on the dark card, even one as dark as the card.
+            float ring = Math.max(1f, 1.5f * density);
             paint.setStyle(android.graphics.Paint.Style.STROKE);
-            paint.setStrokeWidth(Math.max(1f, density));
-            paint.setColor(0x33FFFFFF);
-            canvas.drawCircle(cx, cy, dot - density / 2f, paint);
+            paint.setStrokeWidth(ring);
+            paint.setColor(0x59FFFFFF);
+            canvas.drawCircle(cx, cy, dot - ring / 2f, paint);
         }
     }
 
