@@ -21,10 +21,12 @@ import app.southstar21.extension.youtubemusic.settings.Settings;
  * <p>
  * Remember the filter: YouTube Music keeps the Library's page while it runs, but after a restart
  * the Library opens unfiltered. The chips at its top are Litho views in a horizontal strip, so
- * this notes which one is tapped (by its label, and where it sits along the strip in case no chip
- * has that label) and taps it again once the Library opened from its tab has its chips. Taps are
- * noticed through each chip's accessibility delegate, which a click always reports to. The chips
- * a page shows first may not take a tap yet: until the filter shows, the tap is tried again.
+ * this notes which one is tapped (by its label, and where it sits along the strip for a pick noted
+ * before labels were) and taps it again once the Library opened from its tab has its chips. Taps
+ * are noticed through each chip's accessibility delegate, which a click always reports to. The
+ * chips a page shows first may not take a tap yet: until the filter shows, the tap is tried again.
+ * After a restart the Library may first show a strip of its own (downloads and device files):
+ * without the chip picked, that strip is left alone until the Library's chips come.
  */
 @SuppressWarnings("unused")
 public final class LibraryTweaksPatch {
@@ -151,7 +153,10 @@ public final class LibraryTweaksPatch {
                 return;
             }
         }
-        // The chip with the label picked, if it's in the strip; otherwise the one at its place.
+        // The chip with the label picked. Not in the strip (after a look further along): the
+        // strip may be one YouTube Music shows before the Library's own chips come (just
+        // downloads and device files), so this waits for it to change. Its place along the strip
+        // is only for a pick noted without its label: here it would pick another chip.
         String label = Settings.libraryChipLabel();
         if (label != null) {
             for (int i = 0; i < strip.getChildCount(); i++) {
@@ -163,21 +168,23 @@ public final class LibraryTweaksPatch {
             }
             // Further along, maybe: the strip only has the chips on screen.
             if (strip.canScrollHorizontally(1) && scrolls < MAX_SCROLLS) {
-                scrolls++;
-                strip.scrollBy(strip.getWidth() * 2 / 3, 0);
-                strip.post(() -> lookAgain(decor));
+                scroll(decor, strip, strip.getWidth() * 2 / 3);
                 return;
             }
+            // Not in this strip at all: back to its start, to look again once it changes.
+            int offset = scrollOffset(strip);
+            if (scrolls > 0 && offset > 0) {
+                scrolls = MAX_SCROLLS;
+                strip.scrollBy(-offset, 0);
+            }
+            return;
         }
         int offset = scrollOffset(strip);
         if (target < offset || target >= offset + strip.getWidth()) {
-            // Off screen: bring it in, and look again once it has scrolled.
-            if (++scrolls > MAX_SCROLLS) {
-                openedAt = 0;
-                return;
-            }
-            strip.scrollBy(target - offset - strip.getWidth() / 2, 0);
-            strip.post(() -> lookAgain(decor));
+            // Off screen: bring it in, and look again once it has scrolled. A strip that doesn't
+            // reach it yet may still grow.
+            int dx = target - offset - strip.getWidth() / 2;
+            if (scrolls < MAX_SCROLLS && strip.canScrollHorizontally(dx > 0 ? 1 : -1)) scroll(decor, strip, dx);
             return;
         }
         for (int i = 0; i < strip.getChildCount(); i++) {
@@ -188,6 +195,18 @@ public final class LibraryTweaksPatch {
                 return;
             }
         }
+    }
+
+    /**
+     * Scrolls the strip, and looks again once it has. Only a scroll that moved it counts
+     * towards the limit (a strip that can't scroll yet hasn't been looked along).
+     */
+    private static void scroll(ViewGroup decor, ViewGroup strip, int dx) {
+        int before = scrollOffset(strip);
+        strip.scrollBy(dx, 0);
+        if (scrollOffset(strip) == before) return;
+        scrolls++;
+        strip.post(() -> lookAgain(decor));
     }
 
     /** Taps the chip (soon, as a tap would), then looks whether it took. */
