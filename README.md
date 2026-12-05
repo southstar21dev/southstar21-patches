@@ -398,7 +398,7 @@ Home is built from Litho components, each from YouTube Music's server data. The 
 Two Library options in the southstar21 Patches menu (*Library tweaks*), both on by default:
 
 - **Search in downloads.** YouTube Music can search your downloads itself, from a list of them it keeps on the phone, but its servers leave that off for most accounts. With this on, search gets a **Downloads** tab with the downloaded songs, albums and playlists that match. Offline, search opens on it. Online, the tab shows when YouTube Music's servers send it. It applies the next time YouTube Music starts.
-- **Remember the filter.** The Library opens with the filter you last picked at its top (Playlists, Songs, Albums...), also after YouTube Music restarts. Clearing the filter opens it on everything again.
+- **Remember the filter.** The Library opens with the filter you last picked at its top (Playlists, Songs, Albums...), also after YouTube Music restarts. Clearing the filter opens it on everything again, and so does resetting Library tweaks or all settings.
 
 <details>
 <summary>How it works</summary>

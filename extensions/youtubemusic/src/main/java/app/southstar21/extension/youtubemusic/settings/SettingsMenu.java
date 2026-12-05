@@ -994,13 +994,15 @@ public final class SettingsMenu {
                 Settings.rememberLibraryFilter(), Settings::setRememberLibraryFilter));
         list.addView(main);
         list.addView(sectionFooter("Search in downloads applies the next time YouTube Music starts."));
-        list.addView(resetCard(LIBRARY_TITLE, "Both go back to on.", this::resetLibrary));
+        list.addView(resetCard(LIBRARY_TITLE, "Both go back to on, and the filter noted is forgotten.", this::resetLibrary));
         return page("Patches", list);
     }
 
     private void resetLibrary() {
         Settings.setSearchDownloads(true);
         Settings.setRememberLibraryFilter(true);
+        // The filter noted goes too: the Library opens on everything again.
+        Settings.setLibraryChip(-1, null);
     }
 
     private View buildListCoversPage() {
