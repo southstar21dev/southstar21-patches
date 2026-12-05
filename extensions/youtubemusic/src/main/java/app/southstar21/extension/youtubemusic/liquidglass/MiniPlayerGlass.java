@@ -1626,7 +1626,11 @@ final class MiniPlayerGlass implements ViewTreeObserver.OnPreDrawListener {
                 if (!(p instanceof View)) return;
                 v = (View) p;
             }
-            float cx = left + a.getWidth() / 2f, cy = top + a.getHeight() / 2f;
+            // The art's middle as drawn: scaled around its pivot, which needn't be its middle
+            // (Player tweaks moves it to resize the art).
+            float px = a.getPivotX(), py = a.getPivotY();
+            float cx = left + px + (a.getWidth() / 2f - px) * a.getScaleX();
+            float cy = top + py + (a.getHeight() / 2f - py) * a.getScaleY();
             float r = Math.min(a.getWidth() * a.getScaleX(), a.getHeight() * a.getScaleY()) / 2f
                     + RING_GAP_DP * density;
             ring.set(cx - r, cy - r, cx + r, cy + r);
