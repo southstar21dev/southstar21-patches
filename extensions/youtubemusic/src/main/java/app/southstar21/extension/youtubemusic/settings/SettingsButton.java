@@ -17,6 +17,7 @@ import android.widget.ImageView;
 
 import java.lang.ref.WeakReference;
 
+import app.southstar21.extension.youtubemusic.Pages;
 import app.southstar21.extension.youtubemusic.YouTubeMusicHooks;
 import app.southstar21.extension.youtubemusic.liquidglass.LiquidGlassNavBarPatch;
 
@@ -24,7 +25,8 @@ import app.southstar21.extension.youtubemusic.liquidglass.LiquidGlassNavBarPatch
  * A button in YouTube Music's top bar, left of the notifications bell, that opens the
  * southstar21 Patches menu. It's a custom view of the bar (a Toolbar) placed at its end, so the
  * Toolbar lays it out next to its menu and never removes it; the menu items themselves are
- * rebuilt by YouTube Music now and then.
+ * rebuilt by YouTube Music now and then. It only goes in Home's top bar: every page has a bar
+ * of its own (New releases, Charts, a playlist...), so the bar is looked for in Home's page.
  * <p>
  * Long-pressing the YouTube Music logo at the bar's start opens the menu too, so the button can
  * be switched off to save room (see {@link Settings#menuButton()}).
@@ -38,6 +40,8 @@ public final class SettingsButton extends View {
     private static WeakReference<Activity> watchedActivity = new WeakReference<>(null);
     private static int toolbarId;
     private static WeakReference<SettingsButton> current = new WeakReference<>(null);
+    /** Every button added, to take one out of a bar that isn't Home's. */
+    private static final java.util.Map<SettingsButton, Boolean> buttons = new java.util.WeakHashMap<>();
 
     /** The button in the top bar, or null if there's none. */
     static SettingsButton current() {
@@ -88,10 +92,19 @@ public final class SettingsButton extends View {
     private static void install(Activity activity) {
         try {
             if (toolbarId == 0) toolbarId = LiquidGlassNavBarPatch.id(activity, "toolbar");
-            View found = toolbarId == 0 ? null : activity.findViewById(toolbarId);
+            if (toolbarId == 0) return;
+            View found;
+            if (Pages.available(activity)) {
+                // Home's bar, not the first bar in the window: that may be another page's.
+                ViewGroup home = Pages.shown(activity, Pages.HOME);
+                found = home == null ? null : home.findViewById(toolbarId);
+            } else {
+                found = activity.findViewById(toolbarId);
+            }
             if (!(found instanceof ViewGroup)) return;
             ViewGroup toolbar = (ViewGroup) found;
             if (watchedToolbar.get() != toolbar) watchedToolbar = new WeakReference<>(toolbar);
+            removeElsewhere(toolbar);
             sync(activity, toolbar);
         } catch (Throwable t) {
             Log.e(YouTubeMusicHooks.TAG, "Settings button failed", t);
@@ -111,6 +124,16 @@ public final class SettingsButton extends View {
         if (shown && !has) add(activity, toolbar);
         else if (!shown && has) remove(toolbar);
         hookLogo(activity, toolbar);
+    }
+
+    /** Takes the button out of any bar but Home's it may be in. */
+    private static void removeElsewhere(ViewGroup toolbar) {
+        for (SettingsButton button : new java.util.ArrayList<>(buttons.keySet())) {
+            if (button.getParent() instanceof ViewGroup && button.getParent() != toolbar
+                    && !Pages.HOME.equals(Pages.of(button))) {
+                ((ViewGroup) button.getParent()).removeView(button);
+            }
+        }
     }
 
     private static void remove(ViewGroup toolbar) {
@@ -151,6 +174,7 @@ public final class SettingsButton extends View {
     private static void add(Activity activity, ViewGroup toolbar) {
         SettingsButton button = new SettingsButton(activity);
         current = new WeakReference<>(button);
+        buttons.put(button, Boolean.TRUE);
         // As wide as YouTube Music's own top bar buttons (48dp).
         int size = Math.round(48 * button.density);
         toolbar.addView(button);
