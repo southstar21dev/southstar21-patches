@@ -40,6 +40,7 @@ body:
         - Notification tweaks
         - Hide Home background
         - Hide Home shelves
+        - List cover size
         - Settings menu
         - Not sure
     validations:

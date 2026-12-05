@@ -34,6 +34,7 @@ public final class Settings {
     private static final String KEY_HIDE_HOME_BACKGROUND = "hide_home_background";
     private static final String KEY_MENU_BUTTON = "menu_button_shown";
     private static final String KEY_HIDE_SPEED_DIAL = "home_hide_speed_dial";
+    private static final String KEY_LIST_COVER_SIZE = "list_cover_size";
     private static final String KEY_HIDE_SMART_DOWNLOADS = "home_hide_smart_downloads";
     private static final String KEY_HIDDEN_SHELVES = "home_hidden_shelves";
     private static final String KEY_SEEN_SHELVES = "home_seen_shelves";
@@ -54,6 +55,7 @@ public final class Settings {
     private static volatile boolean hideMiniCover;
     private static volatile int coverSize;
     private static volatile int miniCoverSize = 1;
+    private static volatile int listCoverSize = 1;
     private static volatile int miniSeek = 2;
     private static volatile boolean miniDragSeek = true;
     private static volatile boolean lyricsColor = true;
@@ -89,6 +91,7 @@ public final class Settings {
         hideMiniCover = preferences.getBoolean(KEY_HIDE_MINI_COVER, hideCover);
         coverSize = preferences.getInt(KEY_COVER_SIZE, 0);
         miniCoverSize = preferences.getInt(KEY_MINI_COVER_SIZE, 1);
+        listCoverSize = preferences.getInt(KEY_LIST_COVER_SIZE, 1);
         miniSeek = preferences.getInt(KEY_MINI_SEEK, 2);
         miniDragSeek = preferences.getBoolean(KEY_MINI_DRAG_SEEK, true);
         lyricsColor = preferences.getBoolean(KEY_LYRICS_COLOR, true);
@@ -285,6 +288,17 @@ public final class Settings {
     public static void setCoverSize(int size) {
         coverSize = size;
         putInt(KEY_COVER_SIZE, size);
+    }
+
+    /** List cover size: an index into ListCoverSizePatch.SIZE_NAMES. */
+    public static int listCoverSize() {
+        ensureLoaded();
+        return listCoverSize;
+    }
+
+    public static void setListCoverSize(int size) {
+        listCoverSize = size;
+        putInt(KEY_LIST_COVER_SIZE, size);
     }
 
     /** Player tweaks: the mini player's album art size, an index into PlayerTweaksPatch.MINI_COVER_SIZE_NAMES. */

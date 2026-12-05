@@ -39,6 +39,7 @@ import app.southstar21.extension.youtubemusic.YouTubeMusicHooks;
 import app.southstar21.extension.youtubemusic.askmusic.HideAskMusicPatch;
 import app.southstar21.extension.youtubemusic.home.HomeBackgroundPatch;
 import app.southstar21.extension.youtubemusic.home.HomeShelvesPatch;
+import app.southstar21.extension.youtubemusic.lists.ListCoverSizePatch;
 import app.southstar21.extension.youtubemusic.liquidglass.LiquidGlassNavBarPatch;
 import app.southstar21.extension.youtubemusic.notification.NotificationTweaksPatch;
 import app.southstar21.extension.youtubemusic.player.PlayerTweaksPatch;
@@ -57,6 +58,7 @@ public final class SettingsMenu {
     private static final int PURPLE = 0xFF5E5CE6;
     private static final int ORANGE = 0xFFFF9500;
     private static final int TEAL = 0xFF30B0C7;
+    private static final int INDIGO = 0xFF5856D6;
     /** Neutral, so the red line through the Ask Music sparkle stands out. */
     private static final int GRAPHITE = 0xFF48484A;
     private static final long PUSH_MS = 320;
@@ -186,6 +188,15 @@ public final class SettingsMenu {
     private static final String SHELVES_FOOTER = "Shelves show up here once Home has shown them, by the title they "
             + "had. A shelf with a hidden title is hidden wherever YouTube Music shows it. Changes apply the next time "
             + "Home loads: pull it down to refresh.";
+
+    private static final String LIST_COVERS_TITLE = "List cover size";
+    private static final String LIST_COVERS_DESCRIPTION = "Bigger covers next to the songs in your playlists.";
+    private static final String LIST_COVERS_WHAT = "Songs in a playlist, and the rows of other lists built the same "
+            + "way like the library's, have a small cover on their left. This makes it bigger, and each row grows to "
+            + "fit it. Rows in carousels and in search results keep their size.";
+    private static final String LIST_COVERS_WHY = "Covers you can actually make out while scrolling.";
+    private static final String LIST_COVERS_HELP = "How big the covers on the left of songs in lists are. Default "
+            + "is YouTube Music's own size; Large, Larger and Largest are a sixth, a third and a half bigger.";
 
     private static final String MENU_BUTTON_HELP = "Long-press the YouTube Music logo in the top left to open this "
             + "menu, any time. Switch this off to drop the button from the top bar and save room.";
@@ -400,6 +411,12 @@ public final class SettingsMenu {
             patchCard.addView(navigationRow(Icons.Glyph.PATCH, TEAL, SHELVES_TITLE, shortDescription(SHELVES_DESCRIPTION),
                     hidden == 0 ? "Off" : hidden + " hidden", () -> push(this::buildShelvesPage, true)));
         }
+        if (ListCoverSizePatch.isIncluded()) {
+            if (patchCard.getChildCount() > 0) patchCard.addView(dividerView(true));
+            patchCard.addView(navigationRow(Icons.Glyph.PATCH, INDIGO, LIST_COVERS_TITLE,
+                    shortDescription(LIST_COVERS_DESCRIPTION), ListCoverSizePatch.SIZE_NAMES[Settings.listCoverSize()],
+                    () -> push(this::buildListCoversPage, true)));
+        }
         list.addView(patchCard);
         list.addView(sectionFooter("Patches not selected in Morphe Manager aren't listed."));
 
@@ -424,6 +441,7 @@ public final class SettingsMenu {
                     resetNotification();
                     resetHome();
                     resetShelves();
+                    resetListCovers();
                     Settings.setMenuButton(true);
                     SettingsButton.refresh(activity);
                     replaceTop();
@@ -833,6 +851,25 @@ public final class SettingsMenu {
         Settings.setHideSmartDownloads(true);
         Settings.showAllShelves();
         if (HomeShelvesPatch.isIncluded()) HomeShelvesPatch.refresh();
+    }
+
+    private View buildListCoversPage() {
+        LinearLayout list = pageList();
+        list.addView(patchHeader(Icons.Glyph.PATCH, INDIGO, LIST_COVERS_TITLE, LIST_COVERS_DESCRIPTION,
+                () -> push(() -> buildAboutPage(Icons.Glyph.PATCH, INDIGO, LIST_COVERS_TITLE, LIST_COVERS_WHAT,
+                        LIST_COVERS_WHY), true)));
+        list.addView(sectionHeader(null));
+        LinearLayout main = cardView();
+        main.addView(choiceRow("Cover size", LIST_COVERS_HELP, ListCoverSizePatch.SIZE_NAMES, Settings.listCoverSize(),
+                Settings::setListCoverSize));
+        list.addView(main);
+        list.addView(sectionFooter("Lists pick up a new size as they're filled in again: scroll, or open them again."));
+        list.addView(resetCard(LIST_COVERS_TITLE, "The covers go back to Large.", this::resetListCovers));
+        return page("Patches", list);
+    }
+
+    private void resetListCovers() {
+        Settings.setListCoverSize(1);
     }
 
     /** A "Reset to defaults" card, asking first. */
