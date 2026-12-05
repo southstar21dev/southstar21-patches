@@ -420,7 +420,9 @@ final class MiniPlayerGlass implements ViewTreeObserver.OnPreDrawListener {
             // Without the album art (Player tweaks) the docked mini player has no width: the
             // glass bar above still shows.
             boolean noArt = Dock.widthDp() == 0;
-            float shown = mini == null || mini.getWidth() == 0 && !noArt ? 0f : visibleAlpha(mini);
+            // Docked without the art, the mini player was given no width: with the art back it
+            // still has none until dock() makes room again, so that doesn't mean it's gone.
+            float shown = mini == null || mini.getWidth() == 0 && !noArt && !docked ? 0f : visibleAlpha(mini);
             // With the queue sheet pulled up, or a panel such as the lyrics or the comments over
             // the open player, YouTube Music shows its mini player again as the bar at the top
             // (the small cover top right): still the open player, not one closing.
@@ -428,8 +430,9 @@ final class MiniPlayerGlass implements ViewTreeObserver.OnPreDrawListener {
             // every open and close.)
             boolean pulled = sheetPulled() || shown > 0f && pageOpen();
             if (shown > 0f && pulled) shown = 0f;
-            // No capsule without the art to put in it.
-            background.setGlassAlpha(noArt && docked ? 0f : shown);
+            // Docked, the background draws only the ring around the art (none without the art):
+            // a lower alpha would show YouTube Music's own background across the row instead.
+            background.setGlassAlpha(shown);
             roundArt(shown);
             trackSheet();
             // Not with the queue sheet up: YouTube Music makes the mini player the bar above it
