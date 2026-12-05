@@ -264,7 +264,7 @@ public final class Patches {
             PlayerFade.FADE_OUT_NAMES, 0, Settings::fadeOut, Settings::setFadeOut).help(FADE_OUT_HELP).then(FADE);
     static final ChoiceSetting FADE_DEPTH = new ChoiceSetting("player_fade_depth", "Intensity", null,
             PlayerFade.DEPTH_NAMES, 2, Settings::fadeDepth, Settings::setFadeDepth).help(FADE_DEPTH_HELP)
-            .notCounted();
+            .usableIf(() -> Settings.fadeIn() != 0 || Settings.fadeOut() != 0).notCounted();
 
     // endregion
 
