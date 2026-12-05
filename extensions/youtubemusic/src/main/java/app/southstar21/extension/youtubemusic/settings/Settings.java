@@ -13,6 +13,8 @@ public final class Settings {
     private static final String KEY_LIGHTWEIGHT_GLASS = "liquid_glass_lightweight";
     private static final String KEY_PLAYER_COLOR_ENABLED = "player_color_enabled";
     private static final String KEY_PLAYER_COLOR_CHOICE = "player_color_choice";
+    private static final String KEY_PLAYER_CUSTOM_HUE = "player_color_custom_hue";
+    private static final String KEY_PLAYER_CUSTOM_SHADE = "player_color_custom_shade";
     private static final String KEY_HIDE_ASK_MUSIC = "hide_ask_music";
     private static final String KEY_WELCOME_SHOWN = "welcome_shown";
     private static final String KEY_QUEUE_COLOR = "player_color_queue";
@@ -47,6 +49,8 @@ public final class Settings {
     private static volatile boolean lightweightGlass = true;
     private static volatile boolean playerColorEnabled;
     private static volatile int playerColorChoice;
+    private static volatile int playerCustomHue = 220;
+    private static volatile int playerCustomShade = 40;
     private static volatile boolean hideAskMusic = true;
     private static volatile boolean queueColor;
     private static volatile boolean notificationRepeat = true;
@@ -83,6 +87,8 @@ public final class Settings {
         lightweightGlass = preferences.getBoolean(KEY_LIGHTWEIGHT_GLASS, true);
         playerColorEnabled = preferences.getBoolean(KEY_PLAYER_COLOR_ENABLED, false);
         playerColorChoice = preferences.getInt(KEY_PLAYER_COLOR_CHOICE, 0);
+        playerCustomHue = preferences.getInt(KEY_PLAYER_CUSTOM_HUE, 220);
+        playerCustomShade = preferences.getInt(KEY_PLAYER_CUSTOM_SHADE, 40);
         hideAskMusic = preferences.getBoolean(KEY_HIDE_ASK_MUSIC, true);
         queueColor = preferences.getBoolean(KEY_QUEUE_COLOR, false);
         notificationRepeat = preferences.getBoolean(KEY_NOTIFICATION_REPEAT, true);
@@ -164,6 +170,25 @@ public final class Settings {
     }
 
     /** The player's neutral color, an index into PlayerColorPatch.COLOR_NAMES. */
+    /** Neutral player color: the custom color's hue, 0 to 359. */
+    public static int playerCustomHue() {
+        ensureLoaded();
+        return playerCustomHue;
+    }
+
+    /** Neutral player color: the custom color's shade, 0 (darkest) to 100. */
+    public static int playerCustomShade() {
+        ensureLoaded();
+        return playerCustomShade;
+    }
+
+    public static void setPlayerCustomColor(int hue, int shade) {
+        playerCustomHue = hue;
+        playerCustomShade = shade;
+        putInt(KEY_PLAYER_CUSTOM_HUE, hue);
+        putInt(KEY_PLAYER_CUSTOM_SHADE, shade);
+    }
+
     public static int playerColorChoice() {
         ensureLoaded();
         return playerColorChoice;

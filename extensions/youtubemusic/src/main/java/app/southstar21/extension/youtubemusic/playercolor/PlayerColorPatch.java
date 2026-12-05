@@ -45,8 +45,8 @@ import app.southstar21.extension.youtubemusic.settings.Settings;
  */
 @SuppressWarnings("unused")
 public final class PlayerColorPatch {
-    /** The color choices, in the menu's order: YouTube Music's own default, black, dark grey. */
-    public static final String[] COLOR_NAMES = {"YouTube Music", "Black", "Dark grey"};
+    /** The color choices, in the menu's order: YouTube Music's own default, black, dark grey, your own. */
+    public static final String[] COLOR_NAMES = {"YouTube Music", "Black", "Dark grey", "Custom"};
     private static final int BLACK = Color.BLACK;
     private static final int DARK_GREY = 0xFF1C1C1E;
 
@@ -119,9 +119,20 @@ public final class PlayerColorPatch {
                 return BLACK;
             case 2:
                 return DARK_GREY;
+            case 3:
+                return custom(Settings.playerCustomHue(), Settings.playerCustomShade());
             default:
                 return youTubeMusicDefault();
         }
+    }
+
+    /**
+     * The custom color from its hue (0 to 359) and shade (0 to 100, dark to light): a muted,
+     * dark color, so white text stays readable on it at any setting.
+     */
+    public static int custom(int hue, int shade) {
+        float value = 0.10f + 0.30f * Math.max(0, Math.min(100, shade)) / 100f;
+        return Color.HSVToColor(new float[]{Math.max(0, Math.min(359, hue)), 0.55f, value});
     }
 
     /**

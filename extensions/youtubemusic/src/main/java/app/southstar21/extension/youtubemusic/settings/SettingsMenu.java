@@ -102,7 +102,10 @@ public final class SettingsMenu {
             + "even with the player open.";
     private static final String BACKGROUND_HELP = "The color the full player keeps. YouTube Music is the dark grey "
             + "it shows between songs. Black is pure black, which looks best on OLED screens. Dark grey is a "
-            + "little lighter.";
+            + "little lighter. Custom is a color of your own, picked with its hue and shade.";
+    private static final String CUSTOM_COLOR_HELP = "Pick any hue, and a shade from dark to a little lighter. The "
+            + "colors stay muted and dark, so the player's white text and buttons stay readable. The player changes "
+            + "as you let go of a slider.";
     private static final String QUEUE_HELP = "On, the Up next sheet (the queue you pull up over the player) keeps "
             + "the same neutral color. Off, it takes on each song's colors, as YouTube Music normally does. It "
             + "works on its own, even with the player's background left as it is.";
@@ -579,6 +582,10 @@ public final class SettingsMenu {
         list.addView(colorHeader);
         LinearLayout colors = cardView();
         colors.addView(swatchRow());
+        if (Settings.playerColorChoice() == 3) {
+            colors.addView(dividerView(false));
+            colors.addView(customColorRow());
+        }
         list.addView(colors);
         View footer = sectionFooter("YouTube Music is the dark grey it shows between songs.");
         list.addView(footer);
@@ -647,6 +654,7 @@ public final class SettingsMenu {
         Settings.setQueueColor(false);
         Settings.setLyricsColor(true);
         Settings.setPlayerColorChoice(0);
+        Settings.setPlayerCustomColor(220, 40);
         if (PlayerColorPatch.isIncluded()) {
             PlayerColorPatch.reapply();
             PlayerColorPatch.reapplyQueue();
@@ -946,10 +954,75 @@ public final class SettingsMenu {
         android.widget.HorizontalScrollView scroller = new android.widget.HorizontalScrollView(activity);
         scroller.setHorizontalScrollBarEnabled(false);
         scroller.addView(options);
+        keepInView(scroller, options, chosen);
         LinearLayout.LayoutParams scrollerLp = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         scrollerLp.topMargin = dp(12);
         row.addView(scroller, scrollerLp);
+        return row;
+    }
+
+    /** The custom color's hue and shade, with a preview of the color; shown while Custom is chosen. */
+    private View customColorRow() {
+        LinearLayout row = rowContainer(dp(52));
+        row.setOrientation(LinearLayout.VERTICAL);
+        row.setGravity(Gravity.NO_GRAVITY);
+        row.setPadding(dp(16), dp(12), dp(16), dp(14));
+        LinearLayout titleRow = new LinearLayout(activity);
+        titleRow.setGravity(Gravity.CENTER_VERTICAL);
+        titleRow.addView(titleWithHelp("Custom color", CUSTOM_COLOR_HELP), new LinearLayout.LayoutParams(0,
+                ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        View preview = new View(activity);
+        GradientDrawable swatch = new GradientDrawable();
+        swatch.setCornerRadius(dp(8));
+        swatch.setStroke(Math.max(1, dp(1)), 0x66FFFFFF);
+        swatch.setColor(PlayerColorPatch.custom(Settings.playerCustomHue(), Settings.playerCustomShade()));
+        preview.setBackground(swatch);
+        titleRow.addView(preview, new LinearLayout.LayoutParams(dp(44), dp(28)));
+        row.addView(titleRow);
+
+        int[] values = {Settings.playerCustomHue(), Settings.playerCustomShade()};
+        String[] names = {"Hue", "Shade"};
+        int[] max = {359, 100};
+        for (int i = 0; i < 2; i++) {
+            final int which = i;
+            LinearLayout line = new LinearLayout(activity);
+            line.setGravity(Gravity.CENTER_VERTICAL);
+            TextView label = text(names[i], 14, TEXT_SECONDARY, false);
+            line.addView(label, new LinearLayout.LayoutParams(dp(52), ViewGroup.LayoutParams.WRAP_CONTENT));
+            android.widget.SeekBar bar = new android.widget.SeekBar(activity);
+            bar.setMax(max[i]);
+            bar.setProgress(values[i]);
+            bar.setContentDescription(names[i]);
+            bar.setProgressTintList(ColorStateList.valueOf(ACCENT));
+            bar.setThumbTintList(ColorStateList.valueOf(Color.WHITE));
+            bar.setProgressBackgroundTintList(ColorStateList.valueOf(0xFF48484A));
+            bar.setOnSeekBarChangeListener(new android.widget.SeekBar.OnSeekBarChangeListener() {
+                @Override
+                public void onProgressChanged(android.widget.SeekBar seekBar, int progress, boolean fromUser) {
+                    if (!fromUser) return;
+                    values[which] = progress;
+                    swatch.setColor(PlayerColorPatch.custom(values[0], values[1]));
+                }
+
+                @Override
+                public void onStartTrackingTouch(android.widget.SeekBar seekBar) {
+                }
+
+                @Override
+                public void onStopTrackingTouch(android.widget.SeekBar seekBar) {
+                    Settings.setPlayerCustomColor(values[0], values[1]);
+                    PlayerColorPatch.reapply();
+                    PlayerColorPatch.reapplyQueue();
+                    PlayerColorPatch.reapplyLyrics();
+                }
+            });
+            line.addView(bar, new LinearLayout.LayoutParams(0, dp(40), 1f));
+            LinearLayout.LayoutParams lineLp = new LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            lineLp.topMargin = dp(i == 0 ? 8 : 0);
+            row.addView(line, lineLp);
+        }
         return row;
     }
 
@@ -969,7 +1042,8 @@ public final class SettingsMenu {
         LinearLayout options = new LinearLayout(activity);
         options.setGravity(Gravity.CENTER_VERTICAL);
         int chosen = Settings.playerColorChoice();
-        int[] colors = {PlayerColorPatch.youTubeMusicDefault(), Color.BLACK, 0xFF1C1C1E};
+        int[] colors = {PlayerColorPatch.youTubeMusicDefault(), Color.BLACK, 0xFF1C1C1E,
+                PlayerColorPatch.custom(Settings.playerCustomHue(), Settings.playerCustomShade())};
         for (int i = 0; i < colors.length; i++) {
             final int index = i;
             boolean on = i == chosen;
@@ -1012,11 +1086,29 @@ public final class SettingsMenu {
         android.widget.HorizontalScrollView scroller = new android.widget.HorizontalScrollView(activity);
         scroller.setHorizontalScrollBarEnabled(false);
         scroller.addView(options);
+        keepInView(scroller, options, chosen);
         LinearLayout.LayoutParams scrollerLp = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         scrollerLp.topMargin = dp(12);
         row.addView(scroller, scrollerLp);
         return row;
+    }
+
+    /** Scrolls a row of chips so the chosen one is in view once it's laid out (the last ones start past the edge). */
+    private void keepInView(android.widget.HorizontalScrollView scroller, ViewGroup options, int chosen) {
+        if (chosen <= 0 || chosen >= options.getChildCount()) return;
+        View chip = options.getChildAt(chosen);
+        scroller.addOnLayoutChangeListener(new View.OnLayoutChangeListener() {
+            @Override
+            public void onLayoutChange(View v, int left, int top, int right, int bottom, int oldLeft, int oldTop,
+                                       int oldRight, int oldBottom) {
+                if (scroller.getWidth() == 0 || chip.getRight() == 0) return;
+                scroller.removeOnLayoutChangeListener(this);
+                int x = chip.getRight() + dp(8) - scroller.getWidth();
+                // After the layout pass, which puts the scroll back where it was.
+                if (x > 0) scroller.post(() -> scroller.scrollTo(x, 0));
+            }
+        });
     }
 
     private interface BooleanListener {
