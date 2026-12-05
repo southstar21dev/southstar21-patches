@@ -26,6 +26,10 @@ import app.southstar21.extension.youtubemusic.settings.Settings;
  * that volume through {@link #volume}, which keeps the track and the volume it asked for. While a
  * fade is set, a ticker on a thread of its own scales the track's volume by where the song is,
  * read from YouTube Music's own media session (the one its playback notification carries).
+ * The session's position is only sent now and then, so the one worked out between can run a
+ * little ahead (after a seek, while the song buffers) until a pause puts it right. So a pause
+ * keeps the level reached while playing, and playback going on glides from it to the level for
+ * where the song is, rather than jumping. The ticker looks again as soon as playback goes on.
  */
 @SuppressWarnings("unused")
 public final class PlayerFade {
@@ -46,8 +50,20 @@ public final class PlayerFade {
     private static volatile float base = 1f;
     private static volatile float applied = -1f;
 
+    /** The fade's scale last worked out while playing, kept while paused. */
+    private static volatile float held = -1f;
+    /** Where the song was paused (ms), or -1 when it isn't; and when playing went on, from what. */
+    private static volatile long pausedAt = -1;
+    private static volatile long resumedAt;
+    private static volatile float resumedFrom = -1f;
+    /** How long playing again takes to get from the level kept to the one for its spot. */
+    private static final long RESUME_GLIDE_MS = 500;
+    /** A move this far while paused is a seek: no glide then. */
+    private static final long SEEK_MS = 1500;
+
     private static Handler handler;
     private static boolean ticking;
+    private static final Runnable TICK = PlayerFade::tick;
     private static MediaController controller;
     private static long sessionCheckedAt;
 
@@ -91,7 +107,14 @@ public final class PlayerFade {
         }
         if (ticking) return;
         ticking = true;
-        handler.post(PlayerFade::tick);
+        handler.post(TICK);
+    }
+
+    /** Playback started, paused or moved: a tick now, rather than at the next idle one. */
+    private static synchronized void kick() {
+        if (!ticking || handler == null) return;
+        handler.removeCallbacks(TICK);
+        handler.post(TICK);
     }
 
     private static void tick() {
@@ -120,7 +143,7 @@ public final class PlayerFade {
             Log.e(YouTubeMusicHooks.TAG, "Fade", t);
             next = IDLE_TICK_MS;
         }
-        handler.postDelayed(PlayerFade::tick, next);
+        handler.postDelayed(TICK, next);
     }
 
     /** The volume's scale for where the song is now: 1 outside the fades. */
@@ -129,6 +152,34 @@ public final class PlayerFade {
         if (session == null) return 1f;
         PlaybackState state = session.getPlaybackState();
         if (state == null) return 1f;
+        int playback = state.getState();
+        // Paused: the level it had, not one from a position that may lag behind.
+        if (playback == PlaybackState.STATE_PAUSED && held >= 0f) {
+            if (pausedAt < 0) pausedAt = Math.max(0, state.getPosition());
+            return held;
+        }
+        float gain = gain(session, state);
+        if (playback != PlaybackState.STATE_PLAYING) {
+            // Buffering, skipping to another song...: not going on from the pause.
+            pausedAt = -1;
+            return gain;
+        }
+        long now = SystemClock.elapsedRealtime();
+        if (pausedAt >= 0) {
+            boolean seeked = Math.abs(state.getPosition() - pausedAt) > SEEK_MS;
+            resumedFrom = seeked ? -1f : held;
+            resumedAt = now;
+            pausedAt = -1;
+        }
+        long since = now - resumedAt;
+        if (resumedFrom >= 0f && since < RESUME_GLIDE_MS) {
+            gain = resumedFrom + (gain - resumedFrom) * since / (float) RESUME_GLIDE_MS;
+        }
+        held = gain;
+        return gain;
+    }
+
+    private static float gain(MediaController session, PlaybackState state) {
         long position = state.getPosition();
         if (state.getState() == PlaybackState.STATE_PLAYING && state.getLastPositionUpdateTime() > 0) {
             position += (long) ((SystemClock.elapsedRealtime() - state.getLastPositionUpdateTime())
@@ -173,6 +224,11 @@ public final class PlayerFade {
                     @Override
                     public void onSessionDestroyed() {
                         controller = null;
+                    }
+
+                    @Override
+                    public void onPlaybackStateChanged(PlaybackState state) {
+                        kick();
                     }
                 }, handler);
                 return controller;
