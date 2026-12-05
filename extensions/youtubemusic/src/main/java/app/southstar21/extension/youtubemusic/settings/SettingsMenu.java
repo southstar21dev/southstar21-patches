@@ -1615,7 +1615,14 @@ public final class SettingsMenu {
         x.setImageDrawable(PatchIcons.line("close", p.sub, density, 18, 2.2f));
         clear.addView(x, new FrameLayout.LayoutParams(dp(18), dp(18), Gravity.CENTER));
         clear.setContentDescription("Clear");
-        clear.setOnClickListener(v -> field.setText(""));
+        // Cleared, the field is ready for the next words: focused, the keyboard up.
+        clear.setOnClickListener(v -> {
+            field.setText("");
+            field.requestFocus();
+            android.view.inputmethod.InputMethodManager imm = (android.view.inputmethod.InputMethodManager)
+                    activity.getSystemService(Context.INPUT_METHOD_SERVICE);
+            if (imm != null) imm.showSoftInput(field, 0);
+        });
         dipOnPress(clear, x, 0.85f);
         box.addView(clear, new LinearLayout.LayoutParams(dp(36), dp(36)));
 
