@@ -458,8 +458,8 @@ public final class Patches {
                 .groups(new SettingsGroup("Player", null, ICON_ONLY, HIDE_DISLIKE, HIDE_PLAYER_COVER, COVER_SIZE,
                                 KEEP_ON_MIX),
                         new SettingsGroup(null, BUTTON_ORDER_FOOTER, BUTTON_ORDER),
-                        new SettingsGroup("Mini player", "Long press skips back or forward in the song. A tap still "
-                                + "changes the song.", HIDE_MINI_COVER, MINI_COVER_SIZE, MINI_SEEK, MINI_DRAG_SEEK),
+                        new SettingsGroup("Mini player", null, HIDE_MINI_COVER, MINI_COVER_SIZE, MINI_SEEK,
+                                MINI_DRAG_SEEK),
                         new SettingsGroup("Times", "The elapsed and total time under the seek bar.", TIME_SIZE),
                         new SettingsGroup("Fade", "The volume rises at the start of each song and falls at its end.",
                                 FADE_IN, FADE_OUT, FADE_DEPTH))
