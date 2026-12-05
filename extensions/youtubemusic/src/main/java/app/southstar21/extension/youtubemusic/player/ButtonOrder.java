@@ -41,6 +41,8 @@ public final class ButtonOrder {
             {"mix", "experimental_mix_"},
             {"share", "experimental_share_"},
             {"save", "playlist_add"},
+            // Comments turned off for the song: a greyed-out button that opens no panel, just its icon.
+            {"comments", "experimental_text_bubble"},
     };
     private static final String BAR_PATH = "video_action_bar.eml";
     private static final String COLLECTION_SUFFIX = "|CellType|CollectionType|";

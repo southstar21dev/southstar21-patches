@@ -203,8 +203,9 @@ public final class SettingsMenu {
             + "the next one starts.";
     private static final String FADE_DEPTH_HELP = "How low the fades go: Light to half the volume, Medium to a "
             + "quarter, Full to silence.";
-    private static final String BUTTON_ORDER_FOOTER = "The order of the buttons under the song. Buttons a song doesn't "
-            + "have are skipped. It changes the next time YouTube Music builds the buttons, usually on the next song.";
+    private static final String BUTTON_ORDER_FOOTER = "The order you like the buttons under the song in. Each song's "
+            + "buttons follow it: one a song doesn't have is skipped, and one not listed here goes after these. It "
+            + "changes the next time YouTube Music builds the buttons, usually on the next song.";
     private static final String DISLIKE_HELP = "On, the dislike button is left out of the like and dislike "
             + "button under the song, with no gap: like stays as a button of its own. It changes the next time "
             + "YouTube Music builds the buttons, usually on the next song.";
