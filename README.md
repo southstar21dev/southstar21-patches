@@ -411,12 +411,12 @@ The Library's chips are Litho views in a horizontal strip under the page's heade
 
 ### List cover size
 
-Songs in a playlist have a small cover on their left. This patch makes it bigger: pick *Default*, *Large*, *Larger* or *Largest* in the southstar21 Patches menu (*List cover size*), a sixth, a third or half again YouTube Music's own size. Each row grows to fit, and the play button and the playing bars follow the cover. Other lists built from the same rows, like the library's, get the same size; rows in carousels and in search results keep theirs. It's off by default in Morphe Manager; once included, the covers are *Large*. A new size shows as the rows are filled in again (scroll, or open the list again).
+Songs in a playlist have a small cover on their left. This patch makes it bigger: pick *Default*, *Large*, *Larger* or *Largest* in the southstar21 Patches menu (*List cover size*), a sixth, a third or half again YouTube Music's own size. Each row grows to fit, and the play button and the playing bars follow the cover. Other lists built from the same rows, like the library's, get the same size; rows in carousels and anywhere in search (its suggestions, its results and their Downloads tab) keep theirs. It's off by default in Morphe Manager; once included, the covers are *Large*. A new size shows as the rows are filled in again (scroll, or open the list again).
 
 <details>
 <summary>How it works</summary>
 
-The rows are YouTube Music's own views (`music_two_column_item`), not Litho. Rows in a list keep their layout's cover size (`two_column_item_image_size`, 48 dp), so the patch hooks the binders that fill the rows in, found by the method they use to size covers in carousels: once a row is filled in, the extension gives its cover frame (`thumbnail_parent`) and its overlay (`thumbnail_overlay_parent` and the play button in it) the chosen size. It only changes views that have one of the sizes it hands out, and leaves rows with a fixed width (carousels) alone.
+The rows are YouTube Music's own views (`music_two_column_item`), not Litho. Rows in a list keep their layout's cover size (`two_column_item_image_size`, 48 dp), so the patch hooks the binders that fill the rows in, found by the method they use to size covers in carousels: once a row is filled in, the extension gives its cover frame (`thumbnail_parent`) and its overlay (`thumbnail_overlay_parent` and the play button in it) the chosen size. It only changes views that have one of the sizes it hands out, and leaves rows with a fixed width (carousels) alone. Search's lists fill in the same rows: those keep the default size, told apart by whether search is on screen (its `suggestions_container`, or its results page's `search_result_toolbar`), as a row is filled in before it's added to its list.
 
 </details>
 

@@ -1,10 +1,15 @@
 package app.southstar21.extension.youtubemusic.lists;
 
+import android.app.Activity;
 import android.content.Context;
+import android.content.ContextWrapper;
 import android.content.res.Resources;
 import android.util.Log;
+import android.os.SystemClock;
 import android.view.View;
 import android.view.ViewGroup;
+
+import java.lang.ref.WeakReference;
 
 import app.southstar21.extension.youtubemusic.YouTubeMusicHooks;
 import app.southstar21.extension.youtubemusic.settings.Settings;
@@ -16,7 +21,8 @@ import app.southstar21.extension.youtubemusic.settings.Settings;
  * Rows in a list keep their layout's cover size (two_column_item_image_size, 48 dp). Each time
  * one is filled in, the cover's frame and its overlay (the play button and the playing bars) get
  * the chosen size; the image follows the frame and the row grows to fit. Rows in carousels,
- * which have a fixed width and a size of their own, are left alone.
+ * which have a fixed width and a size of their own, are left alone, and so are rows in search
+ * (its suggestions and its results, the Downloads tab included), which keep YouTube Music's size.
  */
 @SuppressWarnings("unused")
 public final class ListCoverSizePatch {
@@ -29,6 +35,14 @@ public final class ListCoverSizePatch {
     private static int coverId;
     private static int overlayId;
     private static int defaultSize;
+    /** Search's suggestions, and its results page's top bar (with the results' tabs below it). */
+    private static int suggestionsId, resultsId;
+    /** The search views last found, and when the window was last looked through for them. */
+    private static WeakReference<View> suggestions = new WeakReference<>(null);
+    private static WeakReference<View> results = new WeakReference<>(null);
+    private static long lastLook;
+    /** How often, at most, the window is looked through for search's lists. */
+    private static final long LOOK_MS = 300;
 
     private ListCoverSizePatch() {
     }
@@ -47,6 +61,8 @@ public final class ListCoverSizePatch {
             if (!resolve(row.getContext())) return;
             int choice = Settings.listCoverSize();
             if (choice < 0 || choice >= SCALES.length) choice = 0;
+            // Search keeps YouTube Music's size (a row may come back from another list).
+            if (choice != 0 && inSearch(row)) choice = 0;
             int size = Math.round(defaultSize * SCALES[choice]);
             resize(row.findViewById(coverId), size);
             resizeTree(row.findViewById(overlayId), size, 3);
@@ -78,6 +94,40 @@ public final class ListCoverSizePatch {
         for (int i = 0; i < group.getChildCount(); i++) resizeTree(group.getChildAt(i), size, depth - 1);
     }
 
+    /**
+     * Whether the row is in one of search's lists: whether search (its suggestions, or its
+     * results page) is on screen. A row is mostly filled in before it's added to its list, and
+     * no other list fills in rows meanwhile. (The results' list has an id other pages use too.)
+     */
+    private static boolean inSearch(View row) {
+        if (onScreen(suggestions.get()) || onScreen(results.get())) return true;
+        // Looked for again now and then: each look walks the window's views.
+        long now = SystemClock.uptimeMillis();
+        if (now - lastLook < LOOK_MS) return false;
+        lastLook = now;
+        Activity activity = activityOf(row.getContext());
+        if (activity == null) return false;
+        View decor = activity.getWindow().getDecorView();
+        View found = suggestionsId == 0 ? null : decor.findViewById(suggestionsId);
+        if (found != null) suggestions = new WeakReference<>(found);
+        boolean shown = onScreen(found);
+        found = resultsId == 0 ? null : decor.findViewById(resultsId);
+        if (found != null) results = new WeakReference<>(found);
+        return shown || onScreen(found);
+    }
+
+    private static boolean onScreen(View view) {
+        return view != null && view.isAttachedToWindow() && view.isShown();
+    }
+
+    private static Activity activityOf(Context context) {
+        while (context instanceof ContextWrapper) {
+            if (context instanceof Activity) return (Activity) context;
+            context = ((ContextWrapper) context).getBaseContext();
+        }
+        return null;
+    }
+
     private static boolean isOurs(int size) {
         for (float scale : SCALES) {
             if (size == Math.round(defaultSize * scale)) return true;
@@ -92,6 +142,8 @@ public final class ListCoverSizePatch {
         String renamed = context.getPackageName();
         coverId = identifier(resources, renamed, "thumbnail_parent", "id");
         overlayId = identifier(resources, renamed, "thumbnail_overlay_parent", "id");
+        suggestionsId = identifier(resources, renamed, "suggestions_container", "id");
+        resultsId = identifier(resources, renamed, "search_result_toolbar", "id");
         int dimen = identifier(resources, renamed, "two_column_item_image_size", "dimen");
         if (coverId == 0 || overlayId == 0 || dimen == 0) return false;
         defaultSize = resources.getDimensionPixelSize(dimen);
