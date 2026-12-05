@@ -119,6 +119,7 @@ final class MiniPlayerGlass implements ViewTreeObserver.OnPreDrawListener {
         fullLayoutChanged = true;
         dockPending = true;
         lookupsStale = true;
+        fabStale = true;
     };
     /** Views of YouTube Music's this hid for the capsule, shown again when it undocks. */
     private final ArrayList<View> hidden = new ArrayList<>();
@@ -134,6 +135,13 @@ final class MiniPlayerGlass implements ViewTreeObserver.OnPreDrawListener {
     /** A layout pass since the full player's glass last looked; kept apart from {@link #layoutChanged}. */
     private boolean fullLayoutChanged = true;
     private long lastFullLayout;
+    /** YouTube Music's floating button (the Library's New), and the bottom margins it had. */
+    private final int fabId;
+    private View fab;
+    private final java.util.WeakHashMap<View, Integer> fabMargins = new java.util.WeakHashMap<>();
+    /** Where the chip's top was when the floating button was last placed, and whether to look again. */
+    private int fabChipTop = Integer.MIN_VALUE;
+    private boolean fabStale = true;
 
     MiniPlayerGlass(Activity activity, ViewGroup page, int miniPlayerId, int artId) {
         this.activity = activity;
@@ -142,6 +150,7 @@ final class MiniPlayerGlass implements ViewTreeObserver.OnPreDrawListener {
         this.artId = artId;
         this.spacerId = LiquidGlassNavBarPatch.id(activity, "mini_player_watch_fragment_spacer");
         this.metadataId = LiquidGlassNavBarPatch.id(activity, "mini_player_metadata");
+        this.fabId = LiquidGlassNavBarPatch.id(activity, "floating_action_button");
         this.titleId = LiquidGlassNavBarPatch.id(activity, "mini_player_title");
         this.subtitleId = LiquidGlassNavBarPatch.id(activity, "mini_player_subtitle");
         this.routeId = LiquidGlassNavBarPatch.id(activity, "mini_player_media_route_container");
@@ -504,6 +513,7 @@ final class MiniPlayerGlass implements ViewTreeObserver.OnPreDrawListener {
             if (shown == 0f) {
                 hideChip();
                 Dock.capsuleShown = false;
+                keepFabClear();
                 return true;
             }
             if (docked) dock(mini);
@@ -544,6 +554,7 @@ final class MiniPlayerGlass implements ViewTreeObserver.OnPreDrawListener {
             } else {
                 hideChip();
             }
+            keepFabClear();
 
             // What's behind can only have moved while a finger is down or content scrolls, with a
             // layout pass, or when the glass itself moved (the player sheet being dragged, the
@@ -852,6 +863,45 @@ final class MiniPlayerGlass implements ViewTreeObserver.OnPreDrawListener {
         float y = py + capsuleTop - dp(CHIP_GAP_DP) - h - chip.getTop();
         if (chip.getTranslationX() != x) chip.setTranslationX(x);
         if (chip.getTranslationY() != y) chip.setTranslationY(y);
+    }
+
+    /**
+     * YouTube Music keeps its floating button (the Library's New) clear of its own mini player,
+     * not of the glass bar above the tabs: a larger bottom margin lifts it above the bar while
+     * that shows, and its own margin comes back once the player is gone.
+     */
+    private void keepFabClear() {
+        if (fabId == 0) return;
+        boolean chipShown = chip.getVisibility() == View.VISIBLE && chip.getHeight() > 0;
+        // With the player open the button is out of sight: left where it is.
+        if (!chipShown && Dock.playerShown) return;
+        int chipTop = Integer.MAX_VALUE;
+        if (chipShown) {
+            chip.getLocationOnScreen(location);
+            chipTop = location[1];
+        }
+        if (!fabStale && chipTop == fabChipTop) return;
+        fabStale = false;
+        fabChipTop = chipTop;
+        if (fab == null || !fab.isAttachedToWindow()) fab = page.getRootView().findViewById(fabId);
+        if (fab == null || !(fab.getLayoutParams() instanceof ViewGroup.MarginLayoutParams)) return;
+        ViewGroup.MarginLayoutParams lp = (ViewGroup.MarginLayoutParams) fab.getLayoutParams();
+        Integer own = fabMargins.get(fab);
+        if (own == null) {
+            own = lp.bottomMargin;
+            fabMargins.put(fab, own);
+        }
+        int lift = 0;
+        if (chipShown && fab.isShown() && fab.getHeight() > 0) {
+            // Its bottom with its own margin, leaving out YouTube Music's own sliding of it.
+            fab.getLocationOnScreen(location);
+            int bottom = Math.round(location[1] - fab.getTranslationY()) + fab.getHeight() + lp.bottomMargin - own;
+            lift = Math.max(0, bottom - (chipTop - dp(CHIP_GAP_DP)));
+        }
+        if (lp.bottomMargin != own + lift) {
+            lp.bottomMargin = own + lift;
+            fab.setLayoutParams(lp);
+        }
     }
 
     private void hideChip() {
