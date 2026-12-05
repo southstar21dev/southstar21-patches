@@ -21,7 +21,7 @@ import app.southstar21.extension.youtubemusic.playercolor.PlayerColorPatch;
  * Every YouTube Music patch with settings, as the menu shows it: its name, icon, what it does and
  * its settings, each backed by the getter and setter in {@link Settings} the patch reads. The home
  * page lists the included ones in this order, search looks through their settings, and a patch's
- * page is built from its groups.
+ * page is built from its groups (or, until it's redone, by its {@link PatchSettings#legacy} page).
  */
 public final class Patches {
     private Patches() {
@@ -430,13 +430,15 @@ public final class Patches {
                 .about(GLASS_WHAT, GLASS_WHY)
                 .groups(new SettingsGroup(null, null, GLASS_STYLE))
                 .status(() -> Settings.lightweightGlass() ? "Lightweight" : "Full")
-                .resetNote("It goes back to lightweight glass."));
+                .resetNote("It goes back to lightweight glass.")
+                .legacy(m -> m.legacyPages().buildGlassPage()));
 
         list.add(new PatchSettings(ASK_TITLE, ASK_DESCRIPTION, Icons.Glyph.NO_ASK_MUSIC, GRAPHITE,
                 HideAskMusicPatch::isIncluded)
                 .about(ASK_WHAT, ASK_WHY)
                 .master(HIDE_ASK_MUSIC)
-                .resetNote("It goes back to on, with the Ask Music buttons hidden."));
+                .resetNote("It goes back to on, with the Ask Music buttons hidden.")
+                .legacy(m -> m.legacyPages().buildAskMusicPage()));
 
         list.add(new PatchSettings(COLOR_TITLE, COLOR_DESCRIPTION, Icons.Glyph.DROP, ORANGE,
                 PlayerColorPatch::isIncluded)
@@ -445,7 +447,8 @@ public final class Patches {
                 .groups(new SettingsGroup(null, null, PLAYER_COLOR_ENABLED, QUEUE_COLOR_SETTING, LYRICS_COLOR_SETTING),
                         new SettingsGroup("Color", null, PLAYER_BACKGROUND, CUSTOM_HUE, CUSTOM_SHADE))
                 .resetNote("It goes back to off for the player and the Up next sheet, on for the lyrics, with "
-                        + "YouTube Music's own dark grey chosen."));
+                        + "YouTube Music's own dark grey chosen.")
+                .legacy(m -> m.legacyPages().buildPlayerColorPage()));
 
         list.add(new PatchSettings(PLAYER_TITLE, PLAYER_DESCRIPTION, Icons.Glyph.PLAYER, BLUE,
                 PlayerTweaksPatch::isIncluded)
@@ -461,7 +464,8 @@ public final class Patches {
                 .resetNote("The album art shows again at its own size, the buttons get their labels back and go "
                         + "back to their own order, dislike shows again, the times go back to their default size, "
                         + "songs don't fade, the player stays open on Mix, and the mini player seeks 10 s on a long "
-                        + "press."));
+                        + "press.")
+                .legacy(m -> m.legacyPages().buildPlayerTweaksPage()));
 
         list.add(new PatchSettings(NOTIFICATION_TITLE, NOTIFICATION_DESCRIPTION, Icons.Glyph.BELL, RED,
                 NotificationTweaksPatch::isIncluded)
@@ -469,13 +473,15 @@ public final class Patches {
                 .groups(new SettingsGroup(null, "The notification picks up changes the next time it updates, for "
                         + "example on the next song.", NOTIFICATION_REPEAT, NOTIFICATION_HIDE_ART,
                         NOTIFICATION_ART_COLOR))
-                .resetNote("Repeat goes back to on, and the album art shows again."));
+                .resetNote("Repeat goes back to on, and the album art shows again.")
+                .legacy(m -> m.legacyPages().buildNotificationPage()));
 
         list.add(new PatchSettings(HOME_TITLE, HOME_DESCRIPTION, Icons.Glyph.HOME, GREEN,
                 HomeBackgroundPatch::isIncluded)
                 .about(HOME_WHAT, HOME_WHY)
                 .master(HIDE_HOME_BACKGROUND)
-                .resetNote("It goes back to on, with Home's picture hidden."));
+                .resetNote("It goes back to on, with Home's picture hidden.")
+                .legacy(m -> m.legacyPages().buildHomePage()));
 
         list.add(new PatchSettings(SHELVES_TITLE, SHELVES_DESCRIPTION, Icons.Glyph.SHELVES, TEAL,
                 HomeShelvesPatch::isIncluded)
@@ -490,7 +496,8 @@ public final class Patches {
                 })
                 .alsoReset(Settings::showAllShelves)
                 .afterReset(SHELVES)
-                .resetNote("Every shelf and the speed dial show again, and the smart downloads prompts stay hidden."));
+                .resetNote("Every shelf and the speed dial show again, and the smart downloads prompts stay hidden.")
+                .legacy(m -> m.legacyPages().buildShelvesPage()));
 
         list.add(new PatchSettings(LIBRARY_TITLE, LIBRARY_DESCRIPTION, Icons.Glyph.LIBRARY, PINK,
                 LibraryTweaksPatch::isIncluded)
@@ -499,7 +506,8 @@ public final class Patches {
                         SEARCH_DOWNLOADS, REMEMBER_FILTER))
                 // The filter noted goes too: the Library opens on everything again.
                 .alsoReset(() -> Settings.setLibraryChip(-1, null))
-                .resetNote("Both go back to on, and the filter noted is forgotten."));
+                .resetNote("Both go back to on, and the filter noted is forgotten.")
+                .legacy(m -> m.legacyPages().buildLibraryPage()));
 
         list.add(new PatchSettings(LIST_COVERS_TITLE, LIST_COVERS_DESCRIPTION, Icons.Glyph.LIST_COVERS, INDIGO,
                 ListCoverSizePatch::isIncluded)
@@ -508,7 +516,8 @@ public final class Patches {
                         + "open them again.", LIST_COVER_SIZE))
                 .status(() -> ListCoverSizePatch.SIZE_NAMES[Math.max(0, Math.min(ListCoverSizePatch.SIZE_NAMES.length - 1,
                         Settings.listCoverSize()))])
-                .resetNote("The covers go back to Large."));
+                .resetNote("The covers go back to Large.")
+                .legacy(m -> m.legacyPages().buildListCoversPage()));
 
         all = Collections.unmodifiableList(list);
         return all;

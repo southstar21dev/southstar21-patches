@@ -60,7 +60,7 @@ public final class SettingsButton extends View {
         setClickable(true);
         setFocusable(true);
         setBackground(new RippleDrawable(ColorStateList.valueOf(0x33FFFFFF), null, null));
-        setOnClickListener(v -> SettingsMenu.show(activity));
+        setOnClickListener(v -> SettingsMenu.show(activity, v));
     }
 
     /** Adds the button to the top bar if it isn't there. Cheap enough to call on every layout. */
@@ -154,7 +154,7 @@ public final class SettingsButton extends View {
             hookedLogos.put(child, Boolean.TRUE);
             child.setOnLongClickListener(v -> {
                 v.performHapticFeedback(android.view.HapticFeedbackConstants.LONG_PRESS);
-                SettingsMenu.show(activity);
+                SettingsMenu.show(activity, v);
                 return true;
             });
             return;
