@@ -78,6 +78,8 @@ final class MiniPlayerGlass implements ViewTreeObserver.OnPreDrawListener {
     private final int artId;
     private final int spacerId, metadataId, titleId, subtitleId, routeId, askId, playId;
     private final int pagerId, swipeTitleId, swipeSubtitleId, swipeThumbId;
+    /** Morphe Patches' previous and next buttons in the mini player (Miniplayer previous and next buttons), if included. */
+    private final int previousId, nextId;
     /** The album art: a card YouTube Music grows from the mini player into the full player. */
     private View art;
     /** 1 for a round thumbnail, 0 for YouTube Music's own corners (the full player's art). */
@@ -149,6 +151,8 @@ final class MiniPlayerGlass implements ViewTreeObserver.OnPreDrawListener {
         this.swipeTitleId = LiquidGlassNavBarPatch.id(activity, "swipeable_mini_player_title");
         this.swipeSubtitleId = LiquidGlassNavBarPatch.id(activity, "swipeable_mini_player_subtitle");
         this.swipeThumbId = LiquidGlassNavBarPatch.id(activity, "swipeable_mini_player_thumbnail_container");
+        this.previousId = LiquidGlassNavBarPatch.id(activity, "mini_player_previous_button");
+        this.nextId = LiquidGlassNavBarPatch.id(activity, "mini_player_next_button");
         this.density = page.getResources().getDisplayMetrics().density;
         this.sheetId = LiquidGlassNavBarPatch.id(activity, "player_bottom_sheet");
         this.pageBackgroundId = LiquidGlassNavBarPatch.id(activity, "player_page_background");
@@ -608,6 +612,10 @@ final class MiniPlayerGlass implements ViewTreeObserver.OnPreDrawListener {
         hide(lookup(mini, routeId));
         hide(lookup(mini, askId));
         hide(lookup(mini, playId));
+        // The glass bar above has its own previous and next: other buttons added to the mini
+        // player would sit over the art.
+        hide(lookup(mini, previousId));
+        hide(lookup(mini, nextId));
         // Some versions show a swipeable pager of songs over the mini player instead: keep it
         // to the album art's slot.
         if (pagerShown) dockPagerItems((ViewGroup) pager);
