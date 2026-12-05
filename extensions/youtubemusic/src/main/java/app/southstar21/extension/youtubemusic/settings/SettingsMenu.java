@@ -421,11 +421,15 @@ public final class SettingsMenu {
         }
         if (PlayerTweaksPatch.isIncluded()) {
             if (patchCard.getChildCount() > 0) patchCard.addView(dividerView(true));
+            // Only the options its page shows and lets you use: the Liquid Glass mini player has
+            // neither the art size nor the drag, and a size does nothing for art that's hidden.
+            boolean glass = LiquidGlassNavBarPatch.isIncluded();
             patchCard.addView(navigationRow(Icons.Glyph.PLAYER, ACCENT, PLAYER_TITLE, shortDescription(PLAYER_DESCRIPTION),
                     countOn(Settings.iconOnlyButtons(), Settings.hideDislike(), Settings.hidePlayerCover(), Settings.hideMiniCover(),
-                            Settings.timeSize() != 0, Settings.coverSize() != 0, Settings.fadeIn() != 0,
-                            Settings.fadeOut() != 0, !Settings.buttonOrder().isEmpty(), Settings.miniCoverSize() != 1,
-                            Settings.keepPlayerOnMix(), Settings.miniSeek() != 0, Settings.miniDragSeek()),
+                            Settings.timeSize() != 0, !Settings.hidePlayerCover() && Settings.coverSize() != 0,
+                            Settings.fadeIn() != 0, Settings.fadeOut() != 0, !Settings.buttonOrder().isEmpty(),
+                            !glass && !Settings.hideMiniCover() && Settings.miniCoverSize() != 1,
+                            Settings.keepPlayerOnMix(), Settings.miniSeek() != 0, !glass && Settings.miniDragSeek()),
                     () -> push(this::buildPlayerTweaksPage, true)));
         }
         if (NotificationTweaksPatch.isIncluded()) {
