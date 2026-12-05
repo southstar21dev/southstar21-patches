@@ -98,6 +98,7 @@ public final class SpringSwitch extends View {
 
     @Override
     public boolean onTouchEvent(MotionEvent event) {
+        if (!isEnabled()) return false;
         switch (event.getActionMasked()) {
             case MotionEvent.ACTION_DOWN:
                 animateStretch(1f);

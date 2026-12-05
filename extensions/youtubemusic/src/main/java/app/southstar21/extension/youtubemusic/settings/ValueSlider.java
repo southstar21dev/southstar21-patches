@@ -280,7 +280,8 @@ public final class ValueSlider extends LinearLayout {
 
     /** A tap on the value opens the field to type one; anything else goes to the slider. */
     private boolean route(MotionEvent e) {
-        if (editor.getVisibility() == View.VISIBLE) return false;
+        // Greyed out: the slider itself turns the touch away too.
+        if (!isEnabled() || editor.getVisibility() == View.VISIBLE) return false;
         if (longPressed) {
             if (e.getActionMasked() == MotionEvent.ACTION_UP || e.getActionMasked() == MotionEvent.ACTION_CANCEL) {
                 longPressed = false;

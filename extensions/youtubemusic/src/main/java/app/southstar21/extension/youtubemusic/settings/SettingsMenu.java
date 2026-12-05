@@ -847,6 +847,8 @@ public final class SettingsMenu {
         touched.setOnTouchListener((v, e) -> {
             int action = e.getActionMasked();
             if (action == android.view.MotionEvent.ACTION_DOWN) {
+                // A greyed out row doesn't answer a touch at all.
+                if (!v.isEnabled()) return false;
                 target.animate().scaleX(scale).scaleY(scale).setDuration(120).setInterpolator(SETTLE).start();
             } else if (action == android.view.MotionEvent.ACTION_UP || action == android.view.MotionEvent.ACTION_CANCEL) {
                 target.animate().scaleX(1f).scaleY(1f).setDuration(280).setInterpolator(SETTLE).start();
@@ -1204,6 +1206,7 @@ public final class SettingsMenu {
      */
     View buildPatchPage(PatchSettings patch) {
         pageRefresh = new ArrayList<>();
+        pageOn = patch.master == null || patch.master.get();
         LinearLayout list = pageList();
         list.addView(bigTitle(patch.title, patch.description));
 
@@ -1217,6 +1220,7 @@ public final class SettingsMenu {
             master[0] = switchRow(patch.master, patch.title, patch.master.get() ? "On" : "Off", enabled -> {
                 View sub = master[0].findViewWithTag("row_sub");
                 if (sub instanceof TextView) ((TextView) sub).setText(enabled ? "On" : "Off");
+                pageOn = enabled;
                 setEnabled(dependent, enabled);
             }, tile, 34, 0, false);
             master[0].setTag("setting:" + patch.master.key);
@@ -1241,7 +1245,14 @@ public final class SettingsMenu {
         List<Runnable> statusRefresh = new ArrayList<>(pageRefresh);
         addGroups(list, patch.groups(), dependent);
         pageRefresh.addAll(statusRefresh);
-        if (patch.master != null) setEnabled(dependent, patch.master.get());
+        if (patch.master != null) {
+            setEnabled(dependent, patch.master.get());
+            // That took every row's input along; the rows greyed out on their own stay so.
+            for (Bound b : bound) {
+                View row = b.view.findViewWithTag("setting:" + b.setting.key);
+                if (row != null && !b.setting.isUsable()) setEnabledRecursive(row, false);
+            }
+        }
 
         if (patch.settings().size() > 1 || patch.master == null) {
             list.addView(footnote("A dot marks a setting you changed from its default. Long press a row to reset "
@@ -1328,7 +1339,8 @@ public final class SettingsMenu {
                 }
                 groupCard.addView(fold, matchWrap());
                 bound.add(new Bound(setting, fold));
-                if (!setting.isUsable()) dim(row, false, false);
+                // Greyed out from the start, not only after the next change on the page.
+                if (!setting.isUsable()) dim(row, true, false);
             }
             list.addView(groupCard);
             dependent.add(groupCard);
@@ -1356,6 +1368,9 @@ public final class SettingsMenu {
         }
     }
 
+    /** Whether the patch whose page is on top is switched on: while it's off, nothing on it takes input. */
+    private boolean pageOn = true;
+
     private void refreshPage() {
         for (Runnable r : pageRefresh) {
             try {
@@ -1381,17 +1396,18 @@ public final class SettingsMenu {
         refreshBound();
     }
 
-    /** Greys {@code row} out (or back), as for a setting that does nothing with the others as they are. */
-    private static void dim(View row, boolean dimmed, boolean animate) {
+    /**
+     * Greys {@code row} out (or back), as for a setting that does nothing with the others as they
+     * are: a greyed out row takes no taps, drags or long presses.
+     */
+    private void dim(View row, boolean dimmed, boolean animate) {
         float alpha = dimmed ? 0.4f : 1f;
-        if (row.getAlpha() == alpha && row.isEnabled() == !dimmed) return;
+        boolean enabled = !dimmed && pageOn;
+        if (row.getAlpha() == alpha && row.isEnabled() == enabled) return;
+        row.animate().cancel();
         if (animate) row.animate().alpha(alpha).setDuration(180).setInterpolator(SETTLE).start();
         else row.setAlpha(alpha);
-        setEnabledRecursive(row, !dimmed);
-    }
-
-    private static void dim(View row, boolean dimmed) {
-        dim(row, dimmed, false);
+        setEnabledRecursive(row, enabled);
     }
 
     /** How far a setting that only matters with the switch above it sits in, under that switch. */
@@ -1827,7 +1843,9 @@ public final class SettingsMenu {
         // Pressing anywhere on the row holds the knob, as if the switch itself were held.
         row.setOnTouchListener((v, event) -> {
             int action = event.getActionMasked();
-            if (action == android.view.MotionEvent.ACTION_DOWN) toggle.hold(true);
+            if (action == android.view.MotionEvent.ACTION_DOWN) {
+                if (v.isEnabled()) toggle.hold(true);
+            }
             else if (action == android.view.MotionEvent.ACTION_UP || action == android.view.MotionEvent.ACTION_CANCEL) {
                 toggle.hold(false);
             }

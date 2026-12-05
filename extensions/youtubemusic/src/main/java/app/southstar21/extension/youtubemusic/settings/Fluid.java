@@ -609,6 +609,7 @@ public final class Fluid {
         @SuppressLint("ClickableViewAccessibility")
         @Override
         public boolean onTouchEvent(MotionEvent e) {
+            if (!isEnabled()) return false;
             switch (e.getActionMasked()) {
                 case MotionEvent.ACTION_DOWN: {
                     downX = e.getX();
