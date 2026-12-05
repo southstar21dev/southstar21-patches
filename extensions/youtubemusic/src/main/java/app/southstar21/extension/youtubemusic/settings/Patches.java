@@ -125,9 +125,9 @@ public final class Patches {
             + "it takes on each song's album colors, as YouTube Music normally does. Changes apply right away, "
             + "even with the player open.";
     static final String BACKGROUND_HELP = "The color the full player keeps. YouTube Music is the color it "
-            + "shows between songs, which comes from the app's theme: black with Morphe's dark theme. Black is "
-            + "pure black, which looks best on OLED screens. Dark grey is a little lighter. Custom is a color of "
-            + "your own, picked with its hue and shade.";
+            + "shows between songs, which comes from the app's theme: a dark grey, or the color a theme patch "
+            + "gives it. Black is pure black, which looks best on OLED screens. Dark grey is a little lighter. "
+            + "Custom is a color of your own, picked with its hue and shade.";
     static final String HUE_HELP = "Where the color sits around the color wheel: 0 is red, 120 green, 240 "
             + "blue, and back to red at 359. Every hue stays muted, so the player's white text and buttons stay "
             + "readable. The player changes as you let go of the slider.";
