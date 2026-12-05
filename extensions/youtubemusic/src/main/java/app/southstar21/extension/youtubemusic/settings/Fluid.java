@@ -206,6 +206,10 @@ public final class Fluid {
     public static TextView button(Context context, Palette p, CharSequence label, boolean primary, Runnable action) {
         TextView b = text(context, label, 16, primary ? Color.WHITE : p.text, BOLD);
         b.setGravity(Gravity.CENTER);
+        // Clear of the pill's round ends; a label that still doesn't fit ends in an ellipsis.
+        b.setPadding(dp(context, 18), 0, dp(context, 18), 0);
+        b.setSingleLine(true);
+        b.setEllipsize(android.text.TextUtils.TruncateAt.END);
         b.setBackground(pill(primary ? p.accent : p.card));
         b.setClickable(true);
         b.setFocusable(true);

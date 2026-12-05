@@ -287,17 +287,63 @@ public final class BottomSheet {
 
     /**
      * The sheet's buttons side by side at its bottom, like Cancel and Done: pills of the same
-     * size, made with {@link Fluid#button} or {@link #plain}.
+     * size, made with {@link Fluid#button} or {@link #plain}, the main one last. When a label
+     * doesn't fit in its half, they stack instead, full width, the main one on top.
      */
-    public static LinearLayout buttons(Context context, View... buttons) {
-        LinearLayout row = new LinearLayout(context);
+    public static ViewGroup buttons(Context context, View... buttons) {
+        ButtonRow row = new ButtonRow(context);
         row.setPadding(Fluid.dp(context, 16), Fluid.dp(context, 16), Fluid.dp(context, 16), 0);
-        for (int i = 0; i < buttons.length; i++) {
-            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, Fluid.dp(context, 52), 1f);
-            if (i > 0) lp.leftMargin = Fluid.dp(context, 10);
-            row.addView(buttons[i], lp);
-        }
+        for (View button : buttons) row.addView(button);
         return row;
+    }
+
+    /** Pills of the same size side by side, or stacked when a label wouldn't fit beside the others. */
+    private static final class ButtonRow extends ViewGroup {
+        private final int height, gap;
+        private boolean stacked;
+
+        ButtonRow(Context context) {
+            super(context);
+            height = Fluid.dp(context, 52);
+            gap = Fluid.dp(context, 10);
+        }
+
+        @Override
+        protected void onMeasure(int widthSpec, int heightSpec) {
+            int width = MeasureSpec.getSize(widthSpec);
+            int inner = width - getPaddingLeft() - getPaddingRight();
+            int count = getChildCount();
+            int each = count > 0 ? (inner - gap * (count - 1)) / count : inner;
+            stacked = false;
+            for (int i = 0; i < count && count > 1; i++) {
+                View child = getChildAt(i);
+                if (!(child instanceof TextView)) continue;
+                TextView label = (TextView) child;
+                float needed = label.getPaint().measureText(String.valueOf(label.getText()))
+                        + label.getPaddingLeft() + label.getPaddingRight();
+                if (needed > each) stacked = true;
+            }
+            int childWidth = stacked ? inner : each;
+            for (int i = 0; i < count; i++) {
+                getChildAt(i).measure(MeasureSpec.makeMeasureSpec(Math.max(0, childWidth), MeasureSpec.EXACTLY),
+                        MeasureSpec.makeMeasureSpec(height, MeasureSpec.EXACTLY));
+            }
+            int rows = stacked ? count : Math.min(1, count);
+            setMeasuredDimension(width, getPaddingTop() + getPaddingBottom() + rows * height + Math.max(0, rows - 1) * gap);
+        }
+
+        @Override
+        protected void onLayout(boolean changed, int l, int t, int r, int b) {
+            int count = getChildCount();
+            int x = getPaddingLeft(), y = getPaddingTop();
+            for (int i = 0; i < count; i++) {
+                // Stacked, the main button (the last) goes on top.
+                View child = getChildAt(stacked ? count - 1 - i : i);
+                child.layout(x, y, x + child.getMeasuredWidth(), y + child.getMeasuredHeight());
+                if (stacked) y += child.getMeasuredHeight() + gap;
+                else x += child.getMeasuredWidth() + gap;
+            }
+        }
     }
 
     /** A sheet's quiet button, like Cancel: a soft grey pill. */
