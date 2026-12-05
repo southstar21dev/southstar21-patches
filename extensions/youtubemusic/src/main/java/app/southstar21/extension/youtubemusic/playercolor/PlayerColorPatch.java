@@ -295,7 +295,9 @@ public final class PlayerColorPatch {
     }
 
     /**
-     * The lyrics' blurred art is an image far bigger than the panel, faded; the fades over the
+     * The lyrics' blurred art is an image far bigger than the panel, faded (behind the message that
+     * there are no lyrics, an image as wide as the panel; in newer panels, a view that also draws
+     * the song's color); the fades over the
      * lyrics are images as wide as the panel beside it, drawn in the song's color. The colored
      * backgrounds are the content's and the header's (and its full-width rows').
      */
@@ -325,8 +327,15 @@ public final class PlayerColorPatch {
     }
 
     private static View findBlurredArt(View view, int width, int height) {
-        if (view instanceof ImageView && view.getWidth() > width * 1.2f && view.getHeight() > height * 0.8f
+        // Only what shows: the panel keeps its other states' views, hidden.
+        if (view.getVisibility() != View.VISIBLE) return null;
+        // Far wider than the panel behind the lyrics; as wide as it behind "Lyrics not available".
+        if (view instanceof ImageView && view.getWidth() >= width - 1 && view.getHeight() > height * 0.8f
                 && view.getAlpha() < 1f) {
+            return view;
+        }
+        // Newer lyrics panels draw the song's color and the blurred art in a view of their own.
+        if (view.getClass().getName().endsWith("DynamicBackgroundView") && view.getWidth() >= width - 1) {
             return view;
         }
         if (view instanceof ViewGroup) {
