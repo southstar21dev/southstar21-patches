@@ -341,29 +341,33 @@ public final class Patches {
     static final String SHELVES_WHY = "A shorter Home with only the shelves you actually play from.";
     static final String SPEED_DIAL_HELP = "On, the speed dial (the grid of tiles at the top of Home, with your "
             + "pinned and recent music) is hidden. YouTube Music lays it out as a fixed grid, so it can only go as a "
-            + "whole.";
+            + "whole. Changes apply after YouTube Music restarts, or the next time Home loads: pull it down to refresh.";
     static final String SMART_DOWNLOADS_HELP = "On, Premium's prompts to turn on smart downloads are "
             + "hidden: the banner in Your downloads on Home (when that's all the shelf has, the shelf goes too) and "
             + "the card with its song count slider in your downloads. Smart downloads can still be turned on in "
-            + "YouTube Music's settings.";
+            + "YouTube Music's settings. The card changes right away, the banner on Home after YouTube Music "
+            + "restarts, or the next time Home loads.";
     static final String SHELVES_FOOTER = "Shelves show up here once Home has shown them, by the title they "
-            + "had. A shelf with a hidden title is hidden wherever YouTube Music shows it. Changes apply the next time "
-            + "Home loads: pull it down to refresh.";
+            + "had. A shelf with a hidden title is hidden wherever YouTube Music shows it. Changes apply after YouTube "
+            + "Music restarts, or the next time Home loads: pull it down to refresh.";
 
     static final BooleanSetting HIDE_SPEED_DIAL = new BooleanSetting("home_hide_speed_dial", "Hide speed dial",
             "The grid of tiles at the top.", false, Settings::hideSpeedDial, Settings::setHideSpeedDial)
-            .help(SPEED_DIAL_HELP);
+            .help(SPEED_DIAL_HELP).restart();
     static final BooleanSetting HIDE_SMART_DOWNLOADS = new BooleanSetting("home_hide_smart_downloads",
             "Hide smart downloads prompts", "Premium's \"Turn on Smart downloads\".", true,
             Settings::hideSmartDownloads, Settings::setHideSmartDownloads).help(SMART_DOWNLOADS_HELP).then(SHELVES)
-            .notCounted();
+            .notCounted().restart();
 
-    /** A switch per shelf Home has shown, by its title. */
+    /**
+     * A switch per shelf Home has shown, by its title. Home keeps the shelves it built, so a change
+     * shows once Home loads again: after a restart, or a pull to refresh.
+     */
     private static List<Setting> shelfSwitches() {
         List<Setting> list = new ArrayList<>();
         for (String title : HomeShelvesPatch.knownShelves()) {
             list.add(new BooleanSetting(SHELF_KEY + title, title, null, false,
-                    () -> Settings.hiddenShelves().contains(title), on -> Settings.setShelfHidden(title, on)));
+                    () -> Settings.hiddenShelves().contains(title), on -> Settings.setShelfHidden(title, on)).restart());
         }
         return list;
     }
