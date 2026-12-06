@@ -78,7 +78,7 @@ public final class Settings {
     private static volatile boolean rememberLibraryFilter = true;
     private static volatile int miniSeek = 2;
     private static volatile boolean miniDragSeek = true;
-    private static volatile boolean lyricsColor = true;
+    private static volatile boolean lyricsColor;
     private static volatile int notificationArtColor = 1;
     private static volatile int timeSize;
     private static volatile boolean keepPlayerOnMix = true;
@@ -123,7 +123,7 @@ public final class Settings {
         rememberLibraryFilter = preferences.getBoolean(KEY_REMEMBER_FILTER, true);
         miniSeek = preferences.getInt(KEY_MINI_SEEK, 2);
         miniDragSeek = preferences.getBoolean(KEY_MINI_DRAG_SEEK, true);
-        lyricsColor = preferences.getBoolean(KEY_LYRICS_COLOR, true);
+        lyricsColor = preferences.getBoolean(KEY_LYRICS_COLOR, false);
         notificationArtColor = preferences.getInt(KEY_NOTIFICATION_ART_COLOR, 1);
         timeSize = preferences.getInt(KEY_TIME_SIZE, 0);
         keepPlayerOnMix = preferences.getBoolean(KEY_KEEP_PLAYER_ON_MIX, true);
@@ -246,7 +246,7 @@ public final class Settings {
 
     /**
      * The lyrics keep the neutral color too (Disable dynamic player color), without the song's
-     * color and blurred art behind them. On by default.
+     * color and blurred art behind them. Off by default.
      */
     public static boolean lyricsColor() {
         ensureLoaded();

@@ -148,7 +148,7 @@ public final class Patches {
             "The queue you pull up over the player.", false, Settings::queueColor, Settings::setQueueColor)
             .help(QUEUE_HELP).then(QUEUE_COLOR);
     static final BooleanSetting LYRICS_COLOR_SETTING = new BooleanSetting("player_color_lyrics", "Lyrics",
-            "No song color or blurred art behind them.", true, Settings::lyricsColor, Settings::setLyricsColor)
+            "No song color or blurred art behind them.", false, Settings::lyricsColor, Settings::setLyricsColor)
             .help(LYRICS_HELP).then(LYRICS_COLOR);
     /** The neutral colors are in use for at least one of the three. */
     private static final Setting.Condition ANY_NEUTRAL = () -> Settings.playerColorEnabled()
@@ -452,7 +452,7 @@ public final class Patches {
                         new SettingsGroup("Color", "YouTube Music is the color it shows between songs, from "
                                 + "the app's theme.",
                                 PLAYER_BACKGROUND, CUSTOM_HUE, CUSTOM_SHADE))
-                .resetNote("It goes back to off for the player and the Up next sheet, on for the lyrics, with "
+                .resetNote("Everything goes back to off, with "
                         + "YouTube Music's own color chosen."));
 
         list.add(new PatchSettings(PLAYER_TITLE, PLAYER_DESCRIPTION, Icons.Glyph.PLAYER, BLUE,
