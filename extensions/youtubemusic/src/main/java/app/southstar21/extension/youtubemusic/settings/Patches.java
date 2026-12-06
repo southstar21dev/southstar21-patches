@@ -147,7 +147,7 @@ public final class Patches {
     static final BooleanSetting QUEUE_COLOR_SETTING = new BooleanSetting("player_color_queue", "Up next sheet",
             "The queue you pull up over the player.", false, Settings::queueColor, Settings::setQueueColor)
             .help(QUEUE_HELP).then(QUEUE_COLOR);
-    static final BooleanSetting LYRICS_COLOR_SETTING = new BooleanSetting("player_color_lyrics", "Lyrics",
+    static final BooleanSetting LYRICS_COLOR_SETTING = new BooleanSetting("player_color_lyrics_neutral", "Lyrics",
             "No song color or blurred art behind them.", false, Settings::lyricsColor, Settings::setLyricsColor)
             .help(LYRICS_HELP).then(LYRICS_COLOR);
     /** The neutral colors are in use for at least one of the three. */

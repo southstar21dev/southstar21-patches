@@ -28,7 +28,7 @@ public final class LineIcons {
                 {"hide_ask_music", "sparkle"},
                 // Neutral player color
                 {"player_color_enabled", "playerbg"}, {"player_color_queue", "queue"},
-                {"player_color_lyrics", "lyrics"}, {"player_color_choice", "palette"},
+                {"player_color_lyrics_neutral", "lyrics"}, {"player_color_choice", "palette"},
                 {"player_color_custom_hue", "hue"}, {"player_color_custom_shade", "contrast"},
                 // Player tweaks
                 {"player_icon_only_buttons", "buttonrow"}, {"player_hide_dislike", "dislike"},

@@ -34,7 +34,7 @@ public final class Settings {
     private static final String KEY_MINI_COVER_SIZE = "player_mini_cover_size";
     private static final String KEY_MINI_SEEK = "player_mini_seek_seconds";
     private static final String KEY_MINI_DRAG_SEEK = "player_mini_drag_seek";
-    private static final String KEY_LYRICS_COLOR = "player_color_lyrics";
+    private static final String KEY_LYRICS_COLOR = "player_color_lyrics_neutral";
     private static final String KEY_NOTIFICATION_ART_COLOR = "notification_art_color";
     private static final String KEY_TIME_SIZE = "player_time_size";
     private static final String KEY_KEEP_PLAYER_ON_MIX = "player_keep_open_on_mix";
