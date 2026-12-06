@@ -435,6 +435,7 @@ public final class SettingsMenu {
     void close() {
         if (closing) return;
         closing = true;
+        endFlight();
         updateBackCallback();
         hideKeyboard(root);
         long duration = Math.max(200, Math.round(440 * Math.min(1f, openProgress)));
@@ -486,6 +487,7 @@ public final class SettingsMenu {
         View from = sharedIcon;
         sharedIcon = null;
         if (animating) return;
+        endFlight();
         View previous = pages.getChildCount() > 0 ? pages.getChildAt(pages.getChildCount() - 1) : null;
         View view = page.build();
         stack.push(page);
@@ -528,6 +530,9 @@ public final class SettingsMenu {
             return true;
         }
         if (stack.size() <= 1 || pages.getChildCount() < 2) return false;
+        // An icon still flying into the page that now leaves lands at once, so the one flying
+        // back starts from where the icon really is.
+        endFlight();
         stack.pop();
         animating = true;
         View top = pages.getChildAt(pages.getChildCount() - 1);
@@ -589,6 +594,7 @@ public final class SettingsMenu {
     void replaceTop() {
         Page page = stack.peek();
         if (page == null || pages.getChildCount() == 0) return;
+        endFlight();
         View old = pages.getChildAt(pages.getChildCount() - 1);
         // Going back (Undo tapped as a page slides away): the page on top is the one under it.
         if (old == leaving && pages.getChildCount() >= 2) old = pages.getChildAt(pages.getChildCount() - 2);
@@ -643,13 +649,53 @@ public final class SettingsMenu {
         });
     }
 
+    /** The icon flight running now, if any: there is never more than one. */
+    private android.animation.ValueAnimator flight;
+    private ImageView flightCopy;
+    private View flightFrom, flightTo;
+
+    /** Ends the icon flight running now at once: the copy goes and both real icons show again. */
+    private void endFlight() {
+        android.animation.ValueAnimator running = flight;
+        View copy = flightCopy, from = flightFrom, to = flightTo;
+        flight = null;
+        flightCopy = null;
+        flightFrom = flightTo = null;
+        if (running != null) {
+            running.removeAllListeners();
+            running.removeAllUpdateListeners();
+            running.cancel();
+        }
+        if (copy != null && root != null) root.removeView(copy);
+        if (from != null) from.setAlpha(1f);
+        if (to != null) to.setAlpha(1f);
+    }
+
+    /** How much {@code view} is scaled on screen, its own scale times that of every parent up to the root. */
+    private float shownScale(View view) {
+        float scale = 1f;
+        View v = view;
+        while (v != null && v != root) {
+            scale *= v.getScaleX();
+            android.view.ViewParent parent = v.getParent();
+            v = parent instanceof View ? (View) parent : null;
+        }
+        return scale;
+    }
+
     /**
      * Flies a copy of the icon {@code from} to where {@code to} will be once {@code toPage} has
      * slid into place, hiding both meanwhile so only the copy moves. The target is looked up on
      * every frame, so a page scrolled during the flight still gets the icon landing on its row.
+     * The copy starts at the size the icon shows at (a pressed row's icon is dipped, a page
+     * dragged by the back gesture is shrunk), so it doesn't jump on its first frame.
      */
     private void flyIcon(View from, View to, View toPage) {
-        if (!(from instanceof ImageView) || root == null || from.getWidth() == 0 || to.getWidth() == 0) return;
+        endFlight();
+        if (closing || !(from instanceof ImageView) || root == null || from.getWidth() == 0 || to.getWidth() == 0
+                || !from.isAttachedToWindow() || !to.isAttachedToWindow()) return;
+        android.graphics.drawable.Drawable d = ((ImageView) from).getDrawable();
+        if (d == null) return;
         int[] rootAt = new int[2], fromAt = new int[2], toAt = new int[2];
         root.getLocationInWindow(rootAt);
         from.getLocationInWindow(fromAt);
@@ -658,23 +704,29 @@ public final class SettingsMenu {
         float tx = toAt[0] - rootAt[0] - toPage.getTranslationX(), ty = toAt[1] - rootAt[1];
         if (ty < -to.getHeight() || ty > root.getHeight()) return;
 
+        // The dip of a pressed row would otherwise come back on the real icon after landing.
+        from.animate().cancel();
+        float fromScale = shownScale(from);
+        from.setScaleX(1f);
+        from.setScaleY(1f);
+
         ImageView copy = new ImageView(activity);
-        android.graphics.drawable.Drawable d = ((ImageView) from).getDrawable();
         copy.setImageDrawable(d.getConstantState() != null ? d.getConstantState().newDrawable() : d);
         root.addView(copy, new FrameLayout.LayoutParams(from.getWidth(), from.getHeight()));
         copy.setPivotX(0f);
         copy.setPivotY(0f);
         copy.setX(fx);
         copy.setY(fy);
+        copy.setScaleX(fromScale);
+        copy.setScaleY(fromScale);
         copy.setElevation(dp(8));
         from.setAlpha(0f);
         to.setAlpha(0f);
-        float scale = to.getWidth() / (float) from.getWidth();
-        android.animation.ValueAnimator flight = android.animation.ValueAnimator.ofFloat(0f, 1f);
-        flight.setDuration(440);
-        flight.setInterpolator(SETTLE);
-        float[] target = {tx, ty};
-        flight.addUpdateListener(a -> {
+        float[] target = {tx, ty, to.getWidth() / (float) from.getWidth()};
+        android.animation.ValueAnimator animator = android.animation.ValueAnimator.ofFloat(0f, 1f);
+        animator.setDuration(440);
+        animator.setInterpolator(SETTLE);
+        animator.addUpdateListener(a -> {
             // Where the row is now: it moves if its page is scrolled mid-flight.
             if (to.isAttachedToWindow()) {
                 root.getLocationInWindow(rootAt);
@@ -683,20 +735,23 @@ public final class SettingsMenu {
                 target[1] = toAt[1] - rootAt[1];
             }
             float f = (float) a.getAnimatedValue();
+            float scale = fromScale + (target[2] - fromScale) * f;
             copy.setX(fx + (target[0] - fx) * f);
             copy.setY(fy + (target[1] - fy) * f);
-            copy.setScaleX(1f + (scale - 1f) * f);
-            copy.setScaleY(1f + (scale - 1f) * f);
+            copy.setScaleX(scale);
+            copy.setScaleY(scale);
         });
-        flight.addListener(new android.animation.AnimatorListenerAdapter() {
+        animator.addListener(new android.animation.AnimatorListenerAdapter() {
             @Override
             public void onAnimationEnd(android.animation.Animator animation) {
-                to.setAlpha(1f);
-                from.setAlpha(1f);
-                root.removeView(copy);
+                if (flight == animator) endFlight();
             }
         });
-        flight.start();
+        flight = animator;
+        flightCopy = copy;
+        flightFrom = from;
+        flightTo = to;
+        animator.start();
     }
 
     /**
@@ -758,6 +813,7 @@ public final class SettingsMenu {
 
     private void startBackDrag() {
         if (animating || pages.getChildCount() < 2) return;
+        endFlight();
         backTop = pages.getChildAt(pages.getChildCount() - 1);
         backBelow = pages.getChildAt(pages.getChildCount() - 2);
         backBelow.setVisibility(View.VISIBLE);
