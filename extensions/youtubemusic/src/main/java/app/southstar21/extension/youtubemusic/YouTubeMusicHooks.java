@@ -12,6 +12,7 @@ import app.southstar21.extension.youtubemusic.liquidglass.LiquidGlassNavBarPatch
 import app.southstar21.extension.youtubemusic.notification.NotificationTweaksPatch;
 import app.southstar21.extension.youtubemusic.player.PlayerTweaksPatch;
 import app.southstar21.extension.youtubemusic.playercolor.PlayerColorPatch;
+import app.southstar21.extension.youtubemusic.settings.RestartSplash;
 import app.southstar21.extension.youtubemusic.settings.Settings;
 import app.southstar21.extension.youtubemusic.settings.SettingsButton;
 import app.southstar21.extension.youtubemusic.settings.WelcomeBanner;
@@ -30,6 +31,8 @@ public final class YouTubeMusicHooks {
     public static void onMainActivityWindowFocusChanged(Activity activity) {
         try {
             Settings.init(activity);
+            // After a restart from the menu: "Changes applied", then YouTube Music.
+            RestartSplash.continueAfterRestart(activity);
             boolean glass = LiquidGlassNavBarPatch.isIncluded();
             if (glass) LiquidGlassNavBarPatch.onMainActivityReady(activity);
             boolean askMusic = HideAskMusicPatch.isIncluded();

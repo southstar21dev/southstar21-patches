@@ -34,7 +34,7 @@ public final class Settings {
     private static final String KEY_MINI_COVER_SIZE = "player_mini_cover_size";
     private static final String KEY_MINI_SEEK = "player_mini_seek_seconds";
     private static final String KEY_MINI_DRAG_SEEK = "player_mini_drag_seek";
-    private static final String KEY_LYRICS_COLOR = "player_color_lyrics";
+    private static final String KEY_LYRICS_COLOR = "player_color_lyrics_neutral";
     private static final String KEY_NOTIFICATION_ART_COLOR = "notification_art_color";
     private static final String KEY_TIME_SIZE = "player_time_size";
     private static final String KEY_KEEP_PLAYER_ON_MIX = "player_keep_open_on_mix";
@@ -78,7 +78,7 @@ public final class Settings {
     private static volatile boolean rememberLibraryFilter = true;
     private static volatile int miniSeek = 2;
     private static volatile boolean miniDragSeek = true;
-    private static volatile boolean lyricsColor = true;
+    private static volatile boolean lyricsColor;
     private static volatile int notificationArtColor = 1;
     private static volatile int timeSize;
     private static volatile boolean keepPlayerOnMix = true;
@@ -123,7 +123,7 @@ public final class Settings {
         rememberLibraryFilter = preferences.getBoolean(KEY_REMEMBER_FILTER, true);
         miniSeek = preferences.getInt(KEY_MINI_SEEK, 2);
         miniDragSeek = preferences.getBoolean(KEY_MINI_DRAG_SEEK, true);
-        lyricsColor = preferences.getBoolean(KEY_LYRICS_COLOR, true);
+        lyricsColor = preferences.getBoolean(KEY_LYRICS_COLOR, false);
         notificationArtColor = preferences.getInt(KEY_NOTIFICATION_ART_COLOR, 1);
         timeSize = preferences.getInt(KEY_TIME_SIZE, 0);
         keepPlayerOnMix = preferences.getBoolean(KEY_KEEP_PLAYER_ON_MIX, true);
@@ -246,7 +246,7 @@ public final class Settings {
 
     /**
      * The lyrics keep the neutral color too (Disable dynamic player color), without the song's
-     * color and blurred art behind them. On by default.
+     * color and blurred art behind them. Off by default.
      */
     public static boolean lyricsColor() {
         ensureLoaded();

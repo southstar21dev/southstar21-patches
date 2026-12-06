@@ -89,7 +89,7 @@
 ## Patches
 
 <!-- PATCHES_START -->
-**[v1.7.0-dev.6](https://github.com/southstar21dev/southstar21-patches/releases/tag/v1.7.0-dev.6)**, 16 patches. Click a patch for its settings and how it works.
+**[v1.7.0-dev.8](https://github.com/southstar21dev/southstar21-patches/releases/tag/v1.7.0-dev.8)**, 16 patches. Click a patch for its settings and how it works.
 
 <details open>
 <summary><b>Instagram</b>&nbsp;&nbsp;9 patches, 457.0.0.55.73</summary>
@@ -322,9 +322,9 @@ No hooks in YouTube Music's code: the extension hides the buttons after each lay
 
 ### Disable dynamic player color
 
-YouTube Music colors the full player's background from each song's album art, so it changes with every song. This patch keeps it one neutral color. It's off by default, both in Morphe Manager and once included: switch it on in the southstar21 Patches menu (*Neutral player color*), where the color can be chosen too: *YouTube Music* (the dark grey it shows between songs), *Black*, *Dark grey* or *Custom*, a color of your own picked with a hue and a shade slider (kept muted and dark so the player's white text stays readable). With the full Liquid Glass style the neutral color also takes the place of the blurred album cover behind the player. Changes apply to the player right away.
+YouTube Music colors the full player's background from each song's album art, so it changes with every song. This patch keeps it one neutral color. It's off by default, both in Morphe Manager and once included: switch it on in the southstar21 Patches menu (*Neutral player color*), where the color can be chosen too: *YouTube Music* (the color it shows between songs, from the app's theme), *Black*, *Dark grey* or *Custom*, a color of your own picked with a hue and a shade slider (kept muted and dark so the player's white text stays readable). With the full Liquid Glass style the neutral color also takes the place of the blurred album cover behind the player. Changes apply to the player right away.
 
-The Up next sheet (the queue you pull up over the player) takes on the song's colors as well. Its own switch, *Up next sheet*, keeps it the same neutral color, with or without the player's background. The lyrics have their own switch too, *Lyrics* (on by default): no song color and no blurred album art behind them, just the neutral color.
+The Up next sheet (the queue you pull up over the player) takes on the song's colors as well. Its own switch, *Up next sheet*, keeps it the same neutral color, with or without the player's background. The lyrics have their own switch too, *Lyrics*: no song color and no blurred album art behind them, just the neutral color.
 
 <details>
 <summary>How it works</summary>
@@ -339,7 +339,7 @@ Options for the full player and the mini player in the southstar21 Patches menu 
 
 - **Icon-only buttons.** The buttons under the song (like, lyrics, comments, save, share, download, mix) show only their icons, without labels or counts, and move closer together. They change the next time they're built, for example on the next song.
 - **Hide dislike.** The dislike button is left out of the like and dislike button under the song, with no gap, so like is a button of its own. It changes the next time the buttons are built.
-- **Button order.** The buttons under the song in your own order, set with the arrows under *Button order*. Each song's buttons follow that order: a button a song doesn't have is skipped (Comments counts also when a song has its comments turned off), and one the list doesn't name goes after the others. It changes the next time the buttons are built.
+- **Button order.** The buttons under the song in your own order: drag them into place by their handles under *Button order*, or put YouTube Music's own order back with *Reset*. Each song's buttons follow that order: a button a song doesn't have is skipped (Comments counts also when a song has its comments turned off), and one the list doesn't name goes after the others. It changes the next time the buttons are built.
 - **Hide album art**, separately for the player and the mini player. In the player the art goes while a song plays (videos still show). In the mini player the gap closes: with Liquid Glass the docked art and its ring go and the tab bar keeps the whole row, under the glass playback bar.
 - **Album art size.** The player's art at *90%*, *80%* or *70%*, songs only, and the mini player's art *Small*, *Default* or *Large* (without Liquid Glass).
 - **Long press to seek** (10 s by default). Long-pressing the mini player's previous or next button skips back or ahead 5, 10 or 15 seconds instead of changing the song. It works on the previous and next buttons of Morphe Patches' *Miniplayer previous and next buttons* and on the Liquid Glass playback bar.
@@ -384,7 +384,7 @@ No hooks in YouTube Music's code: the picture is one view, `background_image_con
 
 ### Hide Home shelves
 
-Home is a stack of shelves YouTube Music picks for you. In the southstar21 Patches menu (*Hide Home shelves*) every shelf Home has shown is listed by its title, like *Forgotten favorites*, *Podcasts for you*, *Music videos for you* or *Your downloads*: switch one on and it's hidden, wherever YouTube Music shows a shelf with that title. Titles are in your app's language, so this works in any language. *Hide speed dial* hides the grid of tiles at the top of Home; YouTube Music lays it out as a fixed grid, so it goes as a whole. Changes apply the next time Home loads (pull it down to refresh). *Hide smart downloads prompts* (on by default) hides Premium's prompts to turn on smart downloads: the banner in the *Your downloads* shelf on Home (when that's all the shelf has, it goes too) and the card in your downloads. Smart downloads can still be turned on in YouTube Music's settings.
+Home is a stack of shelves YouTube Music picks for you. In the southstar21 Patches menu (*Hide Home shelves*) every shelf Home has shown is listed by its title, like *Forgotten favorites*, *Podcasts for you*, *Music videos for you* or *Your downloads*: switch one on and it's hidden, wherever YouTube Music shows a shelf with that title. Titles are in your app's language, so this works in any language. *Hide speed dial* hides the grid of tiles at the top of Home; YouTube Music lays it out as a fixed grid, so it goes as a whole. Home keeps the shelves it has built, so these changes apply after YouTube Music restarts (the menu offers to restart it) or the next time Home loads (pull it down to refresh). *Hide smart downloads prompts* (on by default) hides Premium's prompts to turn on smart downloads: the banner in the *Your downloads* shelf on Home (when that's all the shelf has, it goes too) and the card in your downloads. Smart downloads can still be turned on in YouTube Music's settings.
 
 <details>
 <summary>How it works</summary>
@@ -427,7 +427,7 @@ Every patched Instagram gets a **southstar21 Patches** button in the top bar of 
 
 Patches you didn't select in Morphe Manager aren't listed. **Restart Instagram** applies settings that only take effect at launch, and **Reset all settings** puts everything back to its defaults.
 
-YouTube Music gets the same menu, in its dark colors, behind a sliders button next to the notifications bell in Home's top bar. It lists the included patches with settings (Liquid Glass's lightweight or full glass, Hide Ask Music, Neutral player color, Player tweaks, Notification tweaks, Hide Home background, Hide Home shelves, List cover size and Library tweaks), with **Restart YouTube Music** and **Reset all settings**. A long press on the YouTube Music logo in the top left opens the menu too, so the sliders button can be switched off (*Button in the top bar*) to save room. The first time YouTube Music opens with the patches, a welcome card points at that button, thanks you for installing, and explains how to switch to the full Liquid Glass.
+YouTube Music gets the same menu, in its dark colors, behind a sliders button next to the notifications bell in Home's top bar. It lists the included patches with settings (Liquid Glass's lightweight or full glass, Hide Ask Music, Neutral player color, Player tweaks, Notification tweaks, Hide Home background, Hide Home shelves, List cover size and Library tweaks), with **Restart YouTube Music** and **Reset all settings**. Most changes show right away or on the next song. Those that only show once YouTube Music starts again (Home's shelves and speed dial, searching your downloads) are collected in a bar at the bottom of the menu, whose **Restart** button shows a short southstar21.dev screen, opens YouTube Music again and confirms the changes are applied. A long press on the YouTube Music logo in the top left opens the menu too, so the sliders button can be switched off (*Button in the top bar*) to save room. The first time YouTube Music opens with the patches, a welcome card points at that button, thanks you for installing, and explains how to switch to the full Liquid Glass.
 
 ## Contributing
 
