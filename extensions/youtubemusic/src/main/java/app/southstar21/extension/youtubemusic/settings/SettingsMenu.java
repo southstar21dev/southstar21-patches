@@ -703,6 +703,11 @@ public final class SettingsMenu {
         float fx = fromAt[0] - rootAt[0], fy = fromAt[1] - rootAt[1];
         float tx = toAt[0] - rootAt[0] - toPage.getTranslationX(), ty = toAt[1] - rootAt[1];
         if (ty < -to.getHeight() || ty > root.getHeight()) return;
+        // Only an icon you can see flies: one scrolled up under the top bar, or off the screen,
+        // would come down from nowhere. Its row's icon then simply stays where it is.
+        float shownTop = topInset() + dp(BAR_DP);
+        float fromMid = fy + from.getHeight() * shownScale(from) / 2f;
+        if (fromMid < shownTop || fromMid > root.getHeight()) return;
 
         // The dip of a pressed row would otherwise come back on the real icon after landing.
         from.animate().cancel();
