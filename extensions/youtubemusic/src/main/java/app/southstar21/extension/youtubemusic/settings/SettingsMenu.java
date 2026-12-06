@@ -2465,9 +2465,16 @@ public final class SettingsMenu {
     void trackChange(Setting setting, Object before, Object after) {
         if (!setting.requiresRestart) return;
         if (!restartOriginal.containsKey(setting.key)) restartOriginal.put(setting.key, before);
-        if (Objects.equals(restartOriginal.get(setting.key), after)) restartChanged.remove(setting.key);
-        else restartChanged.put(setting.key, setting.title);
-        updateRestartBanner();
+        boolean changed;
+        if (Objects.equals(restartOriginal.get(setting.key), after)) {
+            changed = restartChanged.remove(setting.key) != null;
+        } else {
+            changed = !restartChanged.containsKey(setting.key);
+            restartChanged.put(setting.key, setting.title);
+        }
+        // A reset goes through every restart setting of a page: one that stays as it was mustn't
+        // stop the bar on its way out, or it stays behind, half there and still taking taps.
+        if (changed) updateRestartBanner();
     }
 
     private boolean bannerShown;
@@ -2481,6 +2488,10 @@ public final class SettingsMenu {
         } else {
             restartTitle.setText("Restart required");
             restartSummary.setText("Some changes apply after YouTube Music restarts.");
+        }
+        if (!show && !bannerShown) {
+            positionUndoBar();
+            return;
         }
         restartBanner.animate().cancel();
         if (show && !bannerShown) {
