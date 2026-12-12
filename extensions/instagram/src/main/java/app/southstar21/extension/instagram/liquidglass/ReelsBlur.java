@@ -19,6 +19,7 @@ import android.os.SystemClock;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.ViewParent;
+import android.widget.SeekBar;
 
 import app.southstar21.extension.shared.liquidglass.BackdropSampler;
 import app.southstar21.extension.shared.settings.Dims;
@@ -59,6 +60,14 @@ final class ReelsBlur {
     private static final float[][] RAMPS = {{0f, 0.45f}, {0.2f, 0.75f}, {0.45f, 1f}};
     /** Recorded above the strip so the top of the blur averages real video, not a clamped row. */
     private static final float PAD_DP = 40f;
+    /**
+     * The strip's blur is worked out at this part of its resolution and drawn scaled up. Each of
+     * its levels blurs all of its pixels on every video frame: at full size the strip was the
+     * biggest cost of a reel's frame on the GPU, and on mid range phones reels fell to about 25
+     * frames a second. Half still takes in every pixel of the video (a quarter skipped
+     * some, and fine bright details shimmered) and looks the same once blurred.
+     */
+    private static final float STRIP_SCALE = 0.5f;
 
     private final View root;
     private final float density;
@@ -67,6 +76,8 @@ final class ReelsBlur {
     private final int footerId, composerId, seekTouchId;
     /** The Reels header, a sheet's dimmer and the bottom sheet's container, looked up while a sheet is open. */
     private final int headerId, dimmerId, sheetPanelId;
+    /** The layer over each reel that holds the "2x speed" hint while a reel is held (see {@link #liftHint}). */
+    private final int overlayId;
     /**
      * How far above the comment field the frost under it starts. Higher than above the pill on the
      * Reels tab: the comment bar is short, and a strip only as tall as it went from sharp to
@@ -236,6 +247,7 @@ final class ReelsBlur {
         headerId = res.getIdentifier("clips_viewer_action_bar", "id", PKG);
         dimmerId = res.getIdentifier("background_dimmer", "id", PKG);
         sheetPanelId = res.getIdentifier("layout_container_bottom_sheet", "id", PKG);
+        overlayId = res.getIdentifier("clips_item_overlay_component", "id", PKG);
         stripScale = GlassLook.reelsStrip();
     }
 
@@ -366,6 +378,7 @@ final class ReelsBlur {
         boolean shrunkPhotos = false;
         float shrunkBy = 0f;
         holdNow.clear();
+        boolean glassSeek = !plain && LiquidGlassNavBarPatch.REELS_GLASS_SEEK.get();
         for (int i = 0; i < list.getChildCount(); i++) {
             View page = list.getChildAt(i);
             if (!(page instanceof ViewGroup)) continue;
@@ -399,7 +412,9 @@ final class ReelsBlur {
                     strip.update(page, video, height, plain);
                 }
             }
-            lift(page, page.getHeight() - liftHeight);
+            int hintRoom = liftHint(page, page.getHeight() - liftHeight);
+            lift(page, page.getHeight() - liftHeight, seekRoom(page, hintRoom));
+            glassSeek(page, video, glassSeek);
             fadeReelUi(page, pageShrunkBy);
         }
         if (underBar) alignSeekTouch(list);
@@ -988,7 +1003,7 @@ final class ReelsBlur {
      * not their scroll. A translated host left the animated rows pushed back down by the lift,
      * out of the host's bounds and out of sight.
      */
-    private void lift(View page, int stripTop) {
+    private void lift(View page, int stripTop, int seekRoom) {
         page.getLocationInWindow(other);
         int lowest = Integer.MIN_VALUE;
 
@@ -1032,9 +1047,11 @@ final class ReelsBlur {
         // The seek bar sits in frames barely taller than itself (scrolling them would clip it,
         // and touches would miss it), so its page-sized host is moved instead.
         if (scrubberHost != null) {
-            if (scrubberHost.getTranslationY() != -by) scrubberHost.setTranslationY(-by);
+            // Room for the "2x speed" row under it while a reel is held (see liftHint).
+            int seekBy = Math.min(page.getHeight(), by + seekRoom);
+            if (scrubberHost.getTranslationY() != -seekBy) scrubberHost.setTranslationY(-seekBy);
             shifted.put(scrubberHost, Boolean.TRUE);
-            undoLithoOffset(scrubber, scrubberHost, by);
+            undoLithoOffset(scrubber, scrubberHost, seekBy);
         }
         if (underBar && settling(page)) {
             holdStill(infoHost, 0);
@@ -1042,6 +1059,123 @@ final class ReelsBlur {
         }
         clipAtBar(infoHost);
         clipAtBar(scrubberHost);
+    }
+
+    /** The "2x speed" hints moved up (see {@link #liftHint}). */
+    private final WeakHashMap<View, Boolean> hints = new WeakHashMap<>();
+    /** The tallest the hint's row can be, and the furthest from the reel's bottom it sits. */
+    private static final float HINT_MAX_DP = 40f, HINT_BOTTOM_DP = 80f;
+
+    /**
+     * Holding a reel at 2x, Instagram shows "2x speed / Slide down to lock 2x speed" in a full
+     * width row along the bottom of the reel's overlay, right where its own tab bar would end. With
+     * the reel behind the floating bar, that row sat under the pill. It is moved up to end at
+     * {@code top} (page coordinates), as the caption is; the seek bar moves up out of its way (see
+     * {@link #seekRoom}), keeping Instagram's order. Only the row moves: the overlay also holds the
+     * play button in the middle and the translated stickers.
+     *
+     * <p>Moved with a translation (the row is a few lines of text, not scrolled rows Litho animates;
+     * see {@link #lift}), worked out from its layout position, never from where it shows, so the
+     * move can't feed on itself.
+     *
+     * @return the room the shown row needs above it (its height and a gap), 0 when none shows
+     */
+    private int liftHint(View page, int top) {
+        View found = overlayId != 0 ? page.findViewById(overlayId) : null;
+        if (!(found instanceof ViewGroup)) return 0;
+        ViewGroup overlay = (ViewGroup) found;
+        int width = overlay.getWidth();
+        int height = overlay.getHeight();
+        if (width <= 0 || height <= 0) return 0;
+        // The overlay's top in the page, from layout positions.
+        int offset = 0;
+        for (View v = overlay; v != page && v != null; v = v.getParent() instanceof View ? (View) v.getParent() : null) {
+            offset += v.getTop();
+        }
+        int room = 0;
+        int maxHeight = Dims.dp(density, HINT_MAX_DP);
+        int maxGap = Dims.dp(density, HINT_BOTTOM_DP);
+        for (int i = 0; i < overlay.getChildCount(); i++) {
+            View row = overlay.getChildAt(i);
+            boolean hint = row.getWidth() == width && row.getHeight() > 0 && row.getHeight() <= maxHeight
+                    && height - row.getBottom() <= maxGap;
+            if (!hint) continue;
+            float want = Math.min(0f, top - (offset + row.getBottom()));
+            if (row.isShown() && row.getAlpha() > 0f) room = Math.max(room, row.getHeight() + Dims.dp(density, 6f));
+            if (want == 0f && !hints.containsKey(row)) continue;
+            if (row.getTranslationY() != want) row.setTranslationY(want);
+            hints.put(row, Boolean.TRUE);
+        }
+        return room;
+    }
+
+    /** Per page: the room the seek bar makes now (px), and when that was last stepped (uptime ms). */
+    private final WeakHashMap<View, float[]> seekRooms = new WeakHashMap<>();
+
+    /**
+     * How much further up the seek bar goes on {@code page}, easing towards {@code room} (the
+     * "2x speed" row's, see {@link #liftHint}) as the row comes and goes, so it slides rather than
+     * jumps.
+     */
+    private int seekRoom(View page, int room) {
+        float[] st = seekRooms.get(page);
+        if (st == null) {
+            if (room == 0) return 0;
+            st = new float[]{0f, 0f};
+            seekRooms.put(page, st);
+        }
+        long now = SystemClock.uptimeMillis();
+        float dt = st[1] == 0f ? 16.667f : Math.max(0f, Math.min(50f, now - st[1]));
+        st[1] = now;
+        float value = st[0] + (room - st[0]) * (1f - (float) Math.pow(0.72, dt / 16.667f));
+        if (Math.abs(room - value) < 0.5f) value = room;
+        st[0] = value;
+        if (value == 0f) seekRooms.remove(page);
+        // The next frame for the slide: a reel paused under the hold drew no more on its own.
+        if (value != room) page.postInvalidateOnAnimation();
+        return Math.round(value);
+    }
+
+    /**
+     * Each reel page's glass strip (see {@link GlassSeekBar}), one per page. Litho swaps a page's
+     * seek bar for another view now and then: a strip kept per seek bar stayed on the page, frozen
+     * where the old one was, next to the new one's.
+     */
+    private final WeakHashMap<View, GlassSeekBar> seekGlass = new WeakHashMap<>();
+    /** The seek bars whose own drawing is off, to turn back on (a swapped out one may come back). */
+    private final WeakHashMap<SeekBar, Boolean> seekHidden = new WeakHashMap<>();
+
+    /** Puts the glass strip over the seek bar of {@code page} ({@code on}), or takes it off. */
+    private void glassSeek(View page, View video, boolean on) {
+        View found = on && scrubberId != 0 ? page.findViewById(scrubberId) : null;
+        SeekBar seekBar = found instanceof SeekBar ? (SeekBar) found : null;
+        GlassSeekBar glass = seekGlass.get(page);
+        if (seekBar == null) {
+            if (glass != null) {
+                page.getOverlay().remove(glass);
+                glass.discard();
+                seekGlass.remove(page);
+            }
+            if (!on) showSeekBars();
+            return;
+        }
+        if (glass == null) {
+            glass = new GlassSeekBar(density);
+            seekGlass.put(page, glass);
+            page.getOverlay().add(glass);
+        }
+        GlassSeekBar.hide(seekBar, false);
+        seekHidden.put(seekBar, Boolean.TRUE);
+        glass.update(seekBar, page, video);
+    }
+
+    /** Turns the seek bars' own drawing back on. */
+    private void showSeekBars() {
+        if (seekHidden.isEmpty()) return;
+        for (SeekBar seekBar : seekHidden.keySet()) {
+            if (seekBar != null) GlassSeekBar.hide(seekBar, true);
+        }
+        seekHidden.clear();
     }
 
     /** Views cut off at the comment bar (see {@link #clipAtBar}). */
@@ -1344,6 +1478,23 @@ final class ReelsBlur {
                 if (v != null) v.setScrollY(0);
             }
             lifted.clear();
+        });
+        attempt(() -> {
+            for (View v : hints.keySet()) {
+                if (v != null) v.setTranslationY(0f);
+            }
+            hints.clear();
+            seekRooms.clear();
+        });
+        attempt(() -> {
+            for (java.util.Map.Entry<View, GlassSeekBar> e : new ArrayList<>(seekGlass.entrySet())) {
+                if (e.getKey() != null && e.getValue() != null) {
+                    e.getKey().getOverlay().remove(e.getValue());
+                    e.getValue().discard();
+                }
+            }
+            seekGlass.clear();
+            showSeekBars();
         });
         attempt(() -> {
             for (View v : shifted.keySet()) {
@@ -1696,6 +1847,8 @@ final class ReelsBlur {
         private int maskFor = -1;
         /** The Frost the levels are blurred with and the Milk the tint was made with. */
         private float frostFor = Float.NaN, milkFor = Float.NaN;
+        /** The resolution the level effects were made for (see {@link ReelsBlur#STRIP_SCALE}). */
+        private float scaleFor = Float.NaN;
         private boolean underBarFor;
         private float shadeFromFor = -1f;
         private final int pad = Dims.dp(density, PAD_DP);
@@ -1752,25 +1905,32 @@ final class ReelsBlur {
                 for (int i = 0; i < levels.length; i++) levels[i] = new RenderNode("ReelsBlurLevel" + i);
             }
             updateMasks(h);
-            if (frostFor != frost || effectsFor != maskVersion) {
+            float sc = STRIP_SCALE;
+            if (frostFor != frost || effectsFor != maskVersion || scaleFor != sc) {
                 frostFor = frost;
                 effectsFor = maskVersion;
+                scaleFor = sc;
                 for (int i = 0; i < levels.length; i++) {
-                    float r = RADII_DP[i] * frost * density;
+                    float r = RADII_DP[i] * frost * density * sc;
                     // Blurred and faded in by its mask in one effect: no layer of its own per
                     // level to fade it in, which cost a render pass each, every frame.
                     levels[i].setRenderEffect(RenderEffect.createBlendModeEffect(
                             RenderEffect.createBlurEffect(r, r, Shader.TileMode.CLAMP),
-                            RenderEffect.createShaderEffect(levelMask(i, h)), android.graphics.BlendMode.DST_IN));
+                            RenderEffect.createShaderEffect(levelMask(i, h, sc)), android.graphics.BlendMode.DST_IN));
                 }
             }
 
-            // The video layout, in the strip's coordinates, from `pad` above the strip down.
+            // The video layout, in the strip's coordinates, from `pad` above the strip down, at
+            // the strip's resolution: blurred, a smaller copy looks the same and costs the GPU a
+            // fraction (every pass of every level is over all its pixels, on every video frame).
             int rh = h + pad;
-            backdrop.setPosition(0, 0, w, rh);
-            RecordingCanvas rc = backdrop.beginRecording(w, rh);
+            int sw = Math.max(1, (int) Math.ceil(w * sc));
+            int srh = Math.max(1, (int) Math.ceil(rh * sc));
+            backdrop.setPosition(0, 0, sw, srh);
+            RecordingCanvas rc = backdrop.beginRecording(sw, srh);
             try {
                 rc.drawColor(Color.BLACK);
+                rc.scale(sc, sc);
                 rc.translate(0, -(b.top - pad));
                 drawVideoLayers(rc, video);
             } finally {
@@ -1782,16 +1942,18 @@ final class ReelsBlur {
             canvas.clipRect(0, 0, w, h);
             for (int i = 0; i < levels.length; i++) {
                 RenderNode level = levels[i];
-                level.setPosition(0, 0, w, rh);
-                RecordingCanvas lc = level.beginRecording(w, rh);
+                level.setPosition(0, 0, sw, srh);
+                RecordingCanvas lc = level.beginRecording(sw, srh);
                 try {
                     lc.drawRenderNode(backdrop);
                 } finally {
                     level.endRecording();
                 }
+                int at = canvas.save();
                 canvas.translate(0, -pad);
+                canvas.scale(1f / sc, 1f / sc);
                 canvas.drawRenderNode(level);
-                canvas.translate(0, pad);
+                canvas.restoreToCount(at);
             }
             canvas.drawRect(0, 0, w, h, tint);
             canvas.restoreToCount(save);
@@ -1824,10 +1986,11 @@ final class ReelsBlur {
          * Level {@code i}'s mask (eased in over its part of the feather) in the level's own
          * coordinates, which start {@code pad} above the strip: clear above the strip.
          */
-        private Shader levelMask(int i, int h) {
+        private Shader levelMask(int i, int h, float scale) {
             Shader mask = eased(h, RAMPS[i][0] * featherFor, RAMPS[i][1] * featherFor, 0, 0xFF);
             android.graphics.Matrix m = new android.graphics.Matrix();
             m.setTranslate(0, pad);
+            m.postScale(scale, scale);
             mask.setLocalMatrix(m);
             return mask;
         }
@@ -2290,7 +2453,7 @@ final class ReelsBlur {
      * through the layout itself, the outgoing reel's zoom went missing mid-scroll and the
      * strip blurred the black bar below the unzoomed video.
      */
-    private static void drawVideoLayers(Canvas canvas, View video) {
+    static void drawVideoLayers(Canvas canvas, View video) {
         if (!(video instanceof ViewGroup)) {
             video.draw(canvas);
             return;

@@ -127,6 +127,24 @@ val liquidGlassNavBarPatch = bytecodePatch(
             "invoke-static/range { p1 .. p1 }, $EXTENSION_CLASS->onReelsViewerCreated(Landroid/view/View;)V",
         )
 
+        // Instagram gives short reels no seek bar, or one hidden until you hold the reel, going by
+        // a server setting. Its reads go through the extension, which can keep a bar under every
+        // reel. Optional: without it Instagram decides, as before.
+        optionalHook(PATCH_NAME, "seek bar on every reel") {
+            // The keys first: until they're set the extension answers nothing differently.
+            listOf(SeekMinSecondsKeyFingerprint to SEEK_MIN_SECONDS_KEY, SeekHiddenKeyFingerprint to SEEK_HIDDEN_KEY)
+                .forEach { (fingerprint, key) ->
+                    fingerprint.method.addInstructions(
+                        0,
+                        """
+                            const-wide v0, 0x${java.lang.Long.toHexString(key)}L
+                            return-wide v0
+                        """,
+                    )
+                }
+            hookSeekBarReads(SEEK_KEY_READS)
+        }
+
         // Instagram puts the margin above the navigation bar back on its main containers at
         // every fragment change (the comments opening, a sheet closing). A full screen reel has
         // taken that margin: each one set goes through the extension, which keeps the taken one

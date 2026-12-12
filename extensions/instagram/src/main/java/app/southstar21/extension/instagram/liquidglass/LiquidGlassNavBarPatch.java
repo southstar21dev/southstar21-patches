@@ -137,6 +137,22 @@ public final class LiquidGlassNavBarPatch {
             .help("Like on iOS 26: over a reel the bar is much clearer glass than over the feed, and the video "
                     + "plays on visibly through it. Off, the bar keeps the same tint on every tab, set by "
                     + "Opacity on the bar's page.");
+    static final BooleanSetting REELS_GLASS_SEEK = new BooleanSetting("liquid_glass_reels_seek_bar",
+            "Glass seek bar", "The seek bar under a reel turns to glass, with a lens as you drag it.", false, true)
+            .help("Like the sliders on iOS 26: the seek bar under a reel becomes a thin strip of glass with a "
+                    + "white fill for what has played. While you drag it, the strip thickens and the thumb "
+                    + "swells into a small glass lens that magnifies the video under it. Off, Instagram's own "
+                    + "seek bar shows.");
+    static final BooleanSetting REELS_SEEK_HAPTICS = new BooleanSetting("liquid_glass_reels_seek_haptics",
+            "Seek bar haptics", "Ticks as you drag the seek bar.", false, true)
+            .help("A soft tap as you take hold of the glass seek bar, a light tick at each tenth of the reel "
+                    + "you drag past, a firmer one at its start and its end, and a tap as you let go.");
+    static final BooleanSetting REELS_SEEK_ALWAYS = new BooleanSetting("liquid_glass_reels_seek_always",
+            "Seek bar on every reel", "Short reels get a seek bar too, always shown.", false, true)
+            .help("Instagram only gives longer reels a seek bar, and on some short ones shows it only while "
+                    + "you hold the reel. With this on every reel that has a length gets one, shown all the "
+                    + "time, so you can always see how far in you are and skip around. Ads keep Instagram's "
+                    + "own choice. Applies to reels that load after you change it.");
     /** The bar's style, picked with the two cards on its page: a solid pill, or liquid glass. */
     static final BooleanSetting SOLID = new BooleanSetting("liquid_glass_solid",
             "Solid", "A plain floating bar: by far the lightest, recommended for older phones.", false,
@@ -182,7 +198,9 @@ public final class LiquidGlassNavBarPatch {
             false, false)
             .help("In a conversation, the bar at the top (back, name, call buttons) and the message bar at the "
                     + "bottom become iOS 26 style glass, and the messages scroll on underneath them. The "
-                    + "look is the Header's, tuned in the Glass studio. Takes effect the next time you open a chat.");
+                    + "look is the Header's, tuned in the Glass studio. On Instagram's newer chat screen the "
+                    + "header and the message field float as pills of the navigation bar's glass instead, over "
+                    + "a soft blur along the top and bottom. Takes effect the next time you open a chat.");
     static final BooleanSetting CHATS_BLUR = new BooleanSetting("liquid_glass_chats_blur",
             "Blur messages", "Frost the messages behind the bars, like the Home header. Off, the bars are "
             + "nearly solid.", false, true)
@@ -273,7 +291,9 @@ public final class LiquidGlassNavBarPatch {
                     HEADER_BLUR, GLASS_HEADER_BUTTONS.shownWhen(HEADER_BLUR),
                     WHITE_HEADER_TITLE.shownWhen(HEADER_BLUR)),
             new SettingsGroup("Reels", REELS_BLUR, REELS_FULL_SCREEN.shownWhen(REELS_BLUR),
-                    REELS_CLEAR_GLASS.shownWhen(REELS_BLUR)),
+                    REELS_CLEAR_GLASS.shownWhen(REELS_BLUR), REELS_GLASS_SEEK.shownWhen(REELS_BLUR),
+                    REELS_SEEK_HAPTICS.shownWhen(REELS_GLASS_SEEK),
+                    REELS_SEEK_ALWAYS),
             new SettingsGroup("Screen edges", FROSTED_EDGES),
             new SettingsGroup("Sheets", GLASS_SHARE_MENU, GLASS_COMMENTS),
             new SettingsGroup("Chats", GLASS_CHATS, CHATS_BLUR.shownWhen(GLASS_CHATS)))
