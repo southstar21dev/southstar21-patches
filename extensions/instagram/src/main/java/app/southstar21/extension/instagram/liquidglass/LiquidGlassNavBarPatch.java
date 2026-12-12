@@ -137,6 +137,16 @@ public final class LiquidGlassNavBarPatch {
             .help("Like on iOS 26: over a reel the bar is much clearer glass than over the feed, and the video "
                     + "plays on visibly through it. Off, the bar keeps the same tint on every tab, set by "
                     + "Opacity on the bar's page.");
+    static final BooleanSetting REELS_GLASS_SEEK = new BooleanSetting("liquid_glass_reels_seek_bar",
+            "Glass seek bar", "The seek bar under a reel turns to glass, with a lens as you drag it.", false, true)
+            .help("Like the sliders on iOS 26: the seek bar under a reel becomes a thin strip of glass with a "
+                    + "white fill for what has played. While you drag it, the strip thickens and the thumb "
+                    + "swells into a small glass lens that magnifies the video under it. Off, Instagram's own "
+                    + "seek bar shows.");
+    static final BooleanSetting REELS_SEEK_HAPTICS = new BooleanSetting("liquid_glass_reels_seek_haptics",
+            "Seek bar haptics", "Ticks as you drag the seek bar.", false, true)
+            .help("A soft tap as you take hold of the glass seek bar, a light tick at each tenth of the reel "
+                    + "you drag past, a firmer one at its start and its end, and a tap as you let go.");
     /** The bar's style, picked with the two cards on its page: a solid pill, or liquid glass. */
     static final BooleanSetting SOLID = new BooleanSetting("liquid_glass_solid",
             "Solid", "A plain floating bar: by far the lightest, recommended for older phones.", false,
@@ -273,7 +283,8 @@ public final class LiquidGlassNavBarPatch {
                     HEADER_BLUR, GLASS_HEADER_BUTTONS.shownWhen(HEADER_BLUR),
                     WHITE_HEADER_TITLE.shownWhen(HEADER_BLUR)),
             new SettingsGroup("Reels", REELS_BLUR, REELS_FULL_SCREEN.shownWhen(REELS_BLUR),
-                    REELS_CLEAR_GLASS.shownWhen(REELS_BLUR)),
+                    REELS_CLEAR_GLASS.shownWhen(REELS_BLUR), REELS_GLASS_SEEK.shownWhen(REELS_BLUR),
+                    REELS_SEEK_HAPTICS.shownWhen(REELS_GLASS_SEEK)),
             new SettingsGroup("Screen edges", FROSTED_EDGES),
             new SettingsGroup("Sheets", GLASS_SHARE_MENU, GLASS_COMMENTS),
             new SettingsGroup("Chats", GLASS_CHATS, CHATS_BLUR.shownWhen(GLASS_CHATS)))

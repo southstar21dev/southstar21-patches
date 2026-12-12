@@ -19,6 +19,7 @@ import android.os.SystemClock;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.ViewParent;
+import android.widget.SeekBar;
 
 import app.southstar21.extension.shared.liquidglass.BackdropSampler;
 import app.southstar21.extension.shared.settings.Dims;
@@ -369,6 +370,7 @@ final class ReelsBlur {
         boolean shrunkPhotos = false;
         float shrunkBy = 0f;
         holdNow.clear();
+        boolean glassSeek = !plain && LiquidGlassNavBarPatch.REELS_GLASS_SEEK.get();
         for (int i = 0; i < list.getChildCount(); i++) {
             View page = list.getChildAt(i);
             if (!(page instanceof ViewGroup)) continue;
@@ -404,6 +406,7 @@ final class ReelsBlur {
             }
             int hintRoom = liftHint(page, page.getHeight() - liftHeight);
             lift(page, page.getHeight() - liftHeight, seekRoom(page, hintRoom));
+            glassSeek(page, video, glassSeek);
             fadeReelUi(page, pageShrunkBy);
         }
         if (underBar) alignSeekTouch(list);
@@ -1125,6 +1128,48 @@ final class ReelsBlur {
         return Math.round(value);
     }
 
+    /**
+     * Each reel page's glass strip (see {@link GlassSeekBar}), one per page. Litho swaps a page's
+     * seek bar for another view now and then: a strip kept per seek bar stayed on the page, frozen
+     * where the old one was, next to the new one's.
+     */
+    private final WeakHashMap<View, GlassSeekBar> seekGlass = new WeakHashMap<>();
+    /** The seek bars whose own drawing is off, to turn back on (a swapped out one may come back). */
+    private final WeakHashMap<SeekBar, Boolean> seekHidden = new WeakHashMap<>();
+
+    /** Puts the glass strip over the seek bar of {@code page} ({@code on}), or takes it off. */
+    private void glassSeek(View page, View video, boolean on) {
+        View found = on && scrubberId != 0 ? page.findViewById(scrubberId) : null;
+        SeekBar seekBar = found instanceof SeekBar ? (SeekBar) found : null;
+        GlassSeekBar glass = seekGlass.get(page);
+        if (seekBar == null) {
+            if (glass != null) {
+                page.getOverlay().remove(glass);
+                glass.discard();
+                seekGlass.remove(page);
+            }
+            if (!on) showSeekBars();
+            return;
+        }
+        if (glass == null) {
+            glass = new GlassSeekBar(density);
+            seekGlass.put(page, glass);
+            page.getOverlay().add(glass);
+        }
+        GlassSeekBar.hide(seekBar, false);
+        seekHidden.put(seekBar, Boolean.TRUE);
+        glass.update(seekBar, page, video);
+    }
+
+    /** Turns the seek bars' own drawing back on. */
+    private void showSeekBars() {
+        if (seekHidden.isEmpty()) return;
+        for (SeekBar seekBar : seekHidden.keySet()) {
+            if (seekBar != null) GlassSeekBar.hide(seekBar, true);
+        }
+        seekHidden.clear();
+    }
+
     /** Views cut off at the comment bar (see {@link #clipAtBar}). */
     private final WeakHashMap<View, Boolean> barClipped = new WeakHashMap<>();
     private final Rect barClip = new Rect();
@@ -1432,6 +1477,16 @@ final class ReelsBlur {
             }
             hints.clear();
             seekRooms.clear();
+        });
+        attempt(() -> {
+            for (java.util.Map.Entry<View, GlassSeekBar> e : new ArrayList<>(seekGlass.entrySet())) {
+                if (e.getKey() != null && e.getValue() != null) {
+                    e.getKey().getOverlay().remove(e.getValue());
+                    e.getValue().discard();
+                }
+            }
+            seekGlass.clear();
+            showSeekBars();
         });
         attempt(() -> {
             for (View v : shifted.keySet()) {
@@ -2378,7 +2433,7 @@ final class ReelsBlur {
      * through the layout itself, the outgoing reel's zoom went missing mid-scroll and the
      * strip blurred the black bar below the unzoomed video.
      */
-    private static void drawVideoLayers(Canvas canvas, View video) {
+    static void drawVideoLayers(Canvas canvas, View video) {
         if (!(video instanceof ViewGroup)) {
             video.draw(canvas);
             return;
