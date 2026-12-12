@@ -1,3 +1,10 @@
+## [1.8.0-dev.3](https://github.com/southstar21dev/southstar21-patches/compare/v1.8.0-dev.2...v1.8.0-dev.3) (2026-12-12)
+
+### 🐛 Bug Fixes
+
+* **Instagram - Health:** Count my posted known issues in the Health row and patch list ([c83c4f4](https://github.com/southstar21dev/southstar21-patches/commit/c83c4f427b8e9bb7f2e960b6594f19f30c273bff))
+* **Instagram:** avoid solid header fill when stories tray is empty or hidden by [@DrakeRamorayJr](https://github.com/DrakeRamorayJr) ([073d679](https://github.com/southstar21dev/southstar21-patches/commit/073d679dec2c8eef235301c0babc0008ae0da9f3))
+
 ## [1.8.0-dev.2](https://github.com/southstar21dev/southstar21-patches/compare/v1.8.0-dev.1...v1.8.0-dev.2) (2026-12-11)
 
 ### 🐛 Bug Fixes
