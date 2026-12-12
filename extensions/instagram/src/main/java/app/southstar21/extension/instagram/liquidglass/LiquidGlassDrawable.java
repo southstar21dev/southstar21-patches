@@ -229,6 +229,29 @@ final class LiquidGlassDrawable extends Drawable {
         glowPaint.setXfermode(new android.graphics.PorterDuffXfermode(android.graphics.PorterDuff.Mode.ADD));
     }
 
+    /**
+     * Draws what's behind a pill of this glass that isn't the tab bar (a chat's floating header
+     * and message field), whose content isn't its siblings: the window's ({@code x}, {@code y})
+     * goes at the canvas origin.
+     */
+    interface Behind {
+        void draw(RecordingCanvas canvas, int x, int y);
+    }
+
+    private Behind behind;
+    /** Added to the host's place in the window to find the bounds' origin (a pill drawn by another view's drawable). */
+    private int behindDx, behindDy;
+    private final int[] hostLoc = new int[2];
+
+    /** Records {@code behind} as the backdrop instead of the host's siblings (see {@link Behind}). */
+    void setBehind(Behind behind, int dx, int dy) {
+        if (this.behind == behind && behindDx == dx && behindDy == dy) return;
+        this.behind = behind;
+        behindDx = dx;
+        behindDy = dy;
+        invalidateSelf();
+    }
+
     /** Copies of the video surfaces under the bar, drawn into its holes; null for none. */
     private SurfaceSnapshots snapshots;
 
@@ -536,10 +559,9 @@ final class LiquidGlassDrawable extends Drawable {
      * through the glass effect. Returns false if there was nothing to record.
      */
     private boolean drawBackdrop(Canvas canvas, float radius) {
-        if (!(host.getParent() instanceof ViewGroup)) return false;
-        ViewGroup parent = (ViewGroup) host.getParent();
-        int hostIndex = parent.indexOfChild(host);
-        if (hostIndex <= 0) return false;
+        ViewGroup parent = host.getParent() instanceof ViewGroup ? (ViewGroup) host.getParent() : null;
+        int hostIndex = parent != null ? parent.indexOfChild(host) : -1;
+        if (behind == null && hostIndex <= 0) return false;
 
         float refraction = style.refraction;
         // A demo of a video the glass can't see: it shows through as it is, neither blurred nor bent.
@@ -565,16 +587,45 @@ final class LiquidGlassDrawable extends Drawable {
         }
         backdrop.setPosition(0, 0, w, h);
 
-        // Pill origin in the parent's coordinate space.
-        float originX = host.getLeft() + host.getTranslationX() + pill.left;
-        float originY = host.getTop() + host.getTranslationY() + pill.top;
+        // Pill origin in the parent's coordinate space, or in the window's for a pill with a
+        // backdrop of its own.
+        float originX, originY;
+        if (behind != null) {
+            host.getLocationInWindow(hostLoc);
+            originX = hostLoc[0] + behindDx + pill.left;
+            originY = hostLoc[1] + behindDy + pill.top;
+        } else {
+            originX = host.getLeft() + host.getTranslationX() + pill.left;
+            originY = host.getTop() + host.getTranslationY() + pill.top;
+        }
 
         boolean reuse = !recordAgain && backdrop.hasDisplayList() && recordedW == w && recordedH == h
                 && recordedX == originX && recordedY == originY;
-        if (!reuse) recordBackdrop(parent, hostIndex, w, h, pad, originX, originY);
+        if (!reuse) {
+            if (behind != null) {
+                recordBehind(w, h, pad, originX, originY);
+            } else {
+                recordBackdrop(parent, hostIndex, w, h, pad, originX, originY);
+            }
+        }
 
         drawRecorded(canvas, w, h, pad, radius, strength, refract, blurRadiusPx);
         return true;
+    }
+
+    /** Records {@link #behind} around the pill, {@code pad} px to spare on each side. */
+    private void recordBehind(int w, int h, int pad, float originX, float originY) {
+        recordedW = w;
+        recordedH = h;
+        recordedX = originX;
+        recordedY = originY;
+        RecordingCanvas rc = backdrop.beginRecording(w, h);
+        try {
+            rc.drawColor(dark ? Color.BLACK : Color.WHITE);
+            behind.draw(rc, Math.round(originX) - pad, Math.round(originY) - pad);
+        } finally {
+            backdrop.endRecording();
+        }
     }
 
     /** Records the siblings below the bar around the pill, {@code pad} px to spare on each side. */

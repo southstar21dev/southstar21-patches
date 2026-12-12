@@ -198,7 +198,9 @@ public final class LiquidGlassNavBarPatch {
             false, false)
             .help("In a conversation, the bar at the top (back, name, call buttons) and the message bar at the "
                     + "bottom become iOS 26 style glass, and the messages scroll on underneath them. The "
-                    + "look is the Header's, tuned in the Glass studio. Takes effect the next time you open a chat.");
+                    + "look is the Header's, tuned in the Glass studio. On Instagram's newer chat screen the "
+                    + "header and the message field float as pills of the navigation bar's glass instead, over "
+                    + "a soft blur along the top and bottom. Takes effect the next time you open a chat.");
     static final BooleanSetting CHATS_BLUR = new BooleanSetting("liquid_glass_chats_blur",
             "Blur messages", "Frost the messages behind the bars, like the Home header. Off, the bars are "
             + "nearly solid.", false, true)

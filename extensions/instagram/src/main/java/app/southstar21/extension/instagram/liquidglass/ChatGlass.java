@@ -61,9 +61,16 @@ import java.util.WeakHashMap;
  * <p>
  * The glass is a tint with a rim and a sheen (Lightweight), or, with Blur messages on, also a
  * blur of the messages behind it, recorded again only when the messages under the bars moved.
+ * <p>
+ * Instagram's newer chat screen keeps the messages in a Compose list instead
+ * (direct_thread_lazy_column_host): there only the content's top margin goes, nothing is padded,
+ * and the glass follows each of the list's redraws (see {@link Session#compose}). The bars don't
+ * span the screen there: the header and the message field float as capsules of glass
+ * of the navigation bar's glass, over the same soft blur fading out from the screen's top and
+ * bottom edges.
  */
 final class ChatGlass {
-    /** Glass chats in Health: also reported when a chat comes in Instagram's newer layout, which it can't style yet. */
+    /** Glass chats in Health. */
     private static final Health.Feature FEATURE = Health.feature("Liquid Glass", "Glass chats");
     private static final long LOOK_MS = 200;
     /** Layout corrections in a row before giving up and leaving the chat alone. */
@@ -277,29 +284,18 @@ final class ChatGlass {
             }
         }
 
-        /**
-         * Some accounts get Instagram's newer chat screen, whose messages are a Compose list
-         * (direct_thread_lazy_column_host) instead of message_list. Glass chats can't style it yet,
-         * so it says so in Health the first time one shows up, instead of doing nothing quietly.
-         */
-        private void noteNewLayout() {
-            if (composeList == 0 || Health.isBroken(FEATURE)) return;
-            View c = decor.findViewById(composeList);
-            View h = decor.findViewById(header);
-            if (c != null && c.isShown() && c.getWidth() > 0 && h != null && h.isShown()) {
-                Health.report(FEATURE, new UnsupportedOperationException(
-                        "This chat uses the newer Instagram chat screen, which Glass chats does not support yet"));
-            }
-        }
-
         /** Looks for a chat on screen and starts a session on it. @return whether one started */
         private boolean look() {
             lookAt = SystemClock.uptimeMillis();
             if (list == 0 || header == 0 || !on()) return false;
             View l = decor.findViewById(list);
+            // Instagram's newer chat screen keeps its messages in a Compose list
+            // (direct_thread_lazy_column_host), with message_list left hidden.
+            boolean compose = false;
             if (!(l instanceof ViewGroup) || !l.isShown() || l.getWidth() == 0) {
-                noteNewLayout();
-                return false;
+                l = composeList != 0 ? decor.findViewById(composeList) : null;
+                if (!(l instanceof ViewGroup) || !l.isShown() || l.getWidth() == 0) return false;
+                compose = true;
             }
             View h = decor.findViewById(header);
             if (h == null || !h.isShown() || h.getHeight() == 0) return false;
@@ -313,7 +309,8 @@ final class ChatGlass {
                 }
             }
             if (c == null) return false;
-            Session s = Session.create(activity, (ViewGroup) l, h, c, blurView, composerBlur, background, loadMore);
+            Session s = Session.create(activity, (ViewGroup) l, compose, h, c, blurView, composerBlur, background,
+                    loadMore);
             if (s == null) return false;
             session = s;
             return true;
@@ -325,9 +322,10 @@ final class ChatGlass {
         final View view;
         Drawable background;
         ViewOutlineProvider outline;
-        float translationZ, alpha;
-        boolean clipToPadding;
-        boolean changedBackground, changedZ, changedAlpha, changedClip, changedOutline;
+        float translationZ, alpha, elevation;
+        boolean clipToPadding, clipChildren;
+        boolean changedBackground, changedZ, changedAlpha, changedClip, changedOutline, changedClipChildren,
+                changedElevation;
 
         Saved(View view) {
             this.view = view;
@@ -339,6 +337,8 @@ final class ChatGlass {
             if (changedOutline) view.setOutlineProvider(outline);
             if (changedAlpha) view.setAlpha(alpha);
             if (changedClip && view instanceof ViewGroup) ((ViewGroup) view).setClipToPadding(clipToPadding);
+            if (changedClipChildren && view instanceof ViewGroup) ((ViewGroup) view).setClipChildren(clipChildren);
+            if (changedElevation) view.setElevation(elevation);
         }
     }
 
@@ -393,6 +393,25 @@ final class ChatGlass {
 
     private static final class Session {
         private final ViewGroup list;
+        /**
+         * The list is Instagram's newer Compose one. It lays its rows out itself and keeps padding
+         * from outside away from them (the ComposeView lays its content out inside it), so nothing
+         * is padded and no rows are looked at: the content only starts at the header's top, where
+         * the older messages scroll on under the glass, and the newest stay where Instagram has
+         * them above the composer, as the list grows from its bottom.
+         */
+        private final boolean compose;
+        /** How far the header's glass and the content reach up behind the status bar (px). */
+        private int above;
+        /** The message field's own pill, and its glass: the navigation bar's (see {@link #barGlass}). */
+        private View field;
+        private LiquidGlassDrawable pill;
+        /** The header's floating pill, drawn by the header's glass over its blur (see {@link Glass#setPill}). */
+        private LiquidGlassDrawable headerPill;
+        private boolean headerDark, fieldDark;
+        /** Id of the message field, looked up once. */
+        private int textId = -1;
+
         private final View topBar, bottomBar, topBranch, bottomBranch, topHolder, bottomHolder;
         private final View blurView, composerBlur, backdropView;
         /** The row that starts a thread (older messages load there), present once its oldest end is laid out. */
@@ -435,10 +454,11 @@ final class ChatGlass {
         private View raisedOverlay;
         private boolean overlaySeen;
 
-        private Session(ViewGroup list, View topBar, View bottomBar, View topBranch, View bottomBranch,
+        private Session(ViewGroup list, boolean compose, View topBar, View bottomBar, View topBranch, View bottomBranch,
                         View topHolder, View bottomHolder, View blurView, View composerBlur,
                         View backdropView, int loadMoreId, float density, boolean topDark, boolean bottomDark) {
             this.list = list;
+            this.compose = compose;
             this.topBar = topBar;
             this.bottomBar = bottomBar;
             this.topBranch = topBranch;
@@ -451,9 +471,12 @@ final class ChatGlass {
             this.loadMoreId = loadMoreId;
             this.density = density;
             topGlass = new Glass(topBar, list, backdropView, true, density, topDark);
+            headerDark = topDark;
+            fieldDark = bottomDark;
             bottomGlass = new Glass(bottomBar, list, backdropView, false, density, bottomDark);
             topEdge = new Edge(topHolder, true);
-            for (View v = list; ; v = (View) v.getParent()) {
+            // The Compose list can't be padded clear of the composer: it keeps its bottom.
+            for (View v = list; !compose; v = (View) v.getParent()) {
                 if (Edge.fits(v)) bottomEdges.add(new Edge(v, false));
                 if (v == bottomHolder || !(v.getParent() instanceof View)) break;
             }
@@ -464,7 +487,7 @@ final class ChatGlass {
         }
 
         /** Null when the screen isn't laid out the way this expects. */
-        static Session create(Activity activity, ViewGroup list, View header, View composer, int blurId,
+        static Session create(Activity activity, ViewGroup list, boolean compose, View header, View composer, int blurId,
                               int composerBlurId, int backgroundId, int loadMoreId) {
             View decor = activity.getWindow().getDecorView();
             int screenW = decor.getWidth();
@@ -501,10 +524,16 @@ final class ChatGlass {
             // Each chat tries the blur again: a drawing that failed once in another chat mustn't
             // leave Blur messages off for good while its switch shows on.
             Glass.broken = false;
-            Session s = new Session(list, topBar, bottomBar, topBranch, bottomBranch, topHolder, bottomHolder,
+            Session s = new Session(list, compose, topBar, bottomBar, topBranch, bottomBranch, topHolder, bottomHolder,
                     blur, composerBlur, backdrop, loadMoreId, density, topDark, textDark(bottomBar, topDark));
             s.start();
-            note("Chat glass on (" + (s.full ? "blur" : "lightweight") + ")");
+            if (compose) {
+                // No full width bars: the same soft blur fading out from the screen's top and
+                // bottom edges, the pills over it.
+                s.topGlass.setFade(true);
+                s.bottomGlass.setFade(true);
+            }
+            note("Chat glass on (" + (s.full ? "blur" : "lightweight") + (compose ? ", Compose list" : "") + ")");
             return s;
         }
 
@@ -582,6 +611,10 @@ final class ChatGlass {
             boolean topDark = textDark(topBar, dark);
             topGlass.setDark(topDark);
             bottomGlass.setDark(textDark(bottomBar, topDark));
+            headerDark = topDark;
+            fieldDark = textDark(bottomBar, topDark);
+            if (pill != null) pill.setDark(fieldDark);
+            if (headerPill != null) headerPill.setDark(headerDark);
         }
 
         /**
@@ -617,18 +650,24 @@ final class ChatGlass {
             Saved s = new Saved(v);
             s.background = v.getBackground();
             s.translationZ = v.getTranslationZ();
+            s.elevation = v.getElevation();
             s.alpha = v.getAlpha();
             s.outline = v.getOutlineProvider();
-            if (v instanceof ViewGroup) s.clipToPadding = ((ViewGroup) v).getClipToPadding();
+            if (v instanceof ViewGroup) {
+                s.clipToPadding = ((ViewGroup) v).getClipToPadding();
+                s.clipChildren = ((ViewGroup) v).getClipChildren();
+            }
             saved.add(s);
             return s;
         }
 
         private void start() {
-            Saved l = save(list);
-            l.changedClip = true;
-            // Only the list's own clip: the messages are drawn into its padding, under the bars.
-            list.setClipToPadding(false);
+            if (!compose) {
+                Saved l = save(list);
+                l.changedClip = true;
+                // Only the list's own clip: the messages are drawn into its padding, under the bars.
+                list.setClipToPadding(false);
+            }
             install(topBar, topGlass);
             install(bottomBar, bottomGlass);
             topFills = fillsKey(topBar);
@@ -722,7 +761,19 @@ final class ChatGlass {
             int layout = settle();
             if (layout < 0) return -1;
             if (layout > 0) return 1;
-            if (full) watchContent();
+            floatHeader();
+            clearTop();
+            glassField();
+            if (full) {
+                watchContent();
+            } else if (list.isDirty()) {
+                // The pills are the bar's glass either way: they follow the messages under them.
+                if (headerPill != null) {
+                    headerPill.invalidateSelf();
+                    topBar.invalidate();
+                }
+                if (pill != null) pill.invalidateSelf();
+            }
             return 0;
         }
 
@@ -814,7 +865,7 @@ final class ChatGlass {
             topBar.getLocationInWindow(b);
             int barTop = b[1], barBottom = b[1] + topBar.getHeight();
 
-            if (shortThread && list.getChildCount() > 0 && !list.isLayoutRequested()) {
+            if (!compose && shortThread && list.getChildCount() > 0 && !list.isLayoutRequested()) {
                 // Rows are only counted when none is animating: a removed or changed row stays a
                 // child for a while, which would read as a new row twice.
                 boolean still = !rowsMoving();
@@ -840,13 +891,18 @@ final class ChatGlass {
                 }
             }
 
-            // The content starts at the header's top instead of under it.
+            // On the Compose screen the header's glass reaches up behind the status bar, and so do
+            // the messages: else the frosted header ended in a hard line under a plain status bar.
+            above = compose && barTop > 0 && barTop <= 64f * density ? barTop : 0;
+            topGlass.setAbove(above);
+            if (compose) reachBottom();
+            // The content starts at the header's top (or the screen's) instead of under it.
             topEdge.sync();
             if (shortThread) {
                 changed |= topEdge.apply(topEdge.base);
             } else {
                 topHolder.getLocationInWindow(a);
-                int gap = a[1] - barTop;
+                int gap = a[1] - (barTop - above);
                 if (Math.abs(gap) > 1) {
                     changed |= topEdge.apply(Math.min(topEdge.base, topEdge.current() - gap));
                 }
@@ -878,6 +934,14 @@ final class ChatGlass {
                 }
                 settled = 0;
                 return 1;
+            }
+            if (compose) {
+                if (settled < 3 && ++settled == 3) {
+                    corrections = 0;
+                    clearFills(topBar, topBar.getWidth(), 0);
+                    clearFills(bottomBar, bottomBar.getWidth(), 0);
+                }
+                return 0;
             }
 
             // Keep the first and last message clear of the bars, on top of Instagram's own padding.
@@ -1121,6 +1185,12 @@ final class ChatGlass {
             // Asked before the frame is drawn: something in the list or the background was
             // invalidated since the last one.
             if (!list.isDirty() && !(backdropView != null && backdropView.isShown() && backdropView.isDirty())) return;
+            // A Compose list scrolls inside its one view, so no row moving says it did: each of its
+            // redraws may be a scroll, and the glass follows it on every frame.
+            if (compose && list.isDirty()) {
+                record(now);
+                return;
+            }
             long wait = ROW_REDRAW_MS - (now - recordedAt);
             if (wait <= 0) {
                 record(now);
@@ -1136,6 +1206,233 @@ final class ChatGlass {
             bottomGlass.markDirty();
             topBar.invalidate();
             bottomBar.invalidate();
+            if (headerPill != null) headerPill.invalidateSelf();
+            if (pill != null && field != null) pill.invalidateSelf();
+        }
+
+
+        private void lookUpIds() {
+            if (textId != -1) return;
+            textId = topBar.getResources().getIdentifier("row_thread_composer_textarea_container", "id",
+                    topBar.getContext().getPackageName());
+        }
+
+
+        /**
+         * The bottom glass reaches down past the message bar to the screen's bottom (behind the
+         * gesture bar), as the header's reaches up behind the status bar. The bar's parents that
+         * would cut it off there stop clipping their children while the chat glass is on.
+         */
+        private void reachBottom() {
+            bottomBar.getLocationInWindow(b);
+            int gap = bottomBar.getRootView().getHeight() - (b[1] + bottomBar.getHeight());
+            int below = gap > 0 && gap <= 64f * density ? gap : 0;
+            bottomGlass.setBelow(below);
+            if (below == 0) return;
+            for (Object p = bottomBar.getParent(); p instanceof ViewGroup; p = ((ViewGroup) p).getParent()) {
+                ViewGroup g = (ViewGroup) p;
+                if (g.getClipChildren()) {
+                    Saved sv = save(g);
+                    sv.changedClipChildren = true;
+                    g.setClipChildren(false);
+                }
+                g.getLocationInWindow(a);
+                if (a[1] + g.getHeight() >= b[1] + bottomBar.getHeight() + below) break;
+            }
+        }
+
+        /** The header pill's height and how far it stays from the screen's sides. */
+        private static final float HEADER_PILL_DP = 48f, HEADER_PILL_MARGIN_DP = 8f;
+
+        /**
+         * On the Compose screen the header floats as one capsule of glass (back, avatar, name,
+         * call and video in it, where Instagram has them), over a soft blur that fades out below
+         * it instead of a full width bar: like the floating navigation bar, and iOS 26's chats.
+         */
+        private void floatHeader() {
+            if (!compose) return;
+            int w = topBar.getWidth(), h = topBar.getHeight();
+            if (w <= 0 || h <= 0) return;
+            if (headerPill == null) {
+                headerPill = barGlass(topBar, headerDark);
+                topGlass.setPill(headerPill);
+            }
+            // Drawn by the header's glass, which starts `above` px over the header.
+            headerPill.setBehind(topGlass::drawBehind, 0, -above);
+            int margin = Math.round(HEADER_PILL_MARGIN_DP * density);
+            int ph = Math.min(h, Math.round(HEADER_PILL_DP * density));
+            int top = (h - ph) / 2;
+            topGlass.placePill(margin, top, w - margin, top + ph);
+            pillBox.set(margin, top, w - margin, top + ph);
+            castShadow(topBar, pillShadow);
+        }
+
+        private final android.graphics.RectF pillBox = new android.graphics.RectF();
+
+        /** The header's shadow: the pill's shape (see {@link #castShadow}). */
+        private final ViewOutlineProvider pillShadow = new ViewOutlineProvider() {
+            @Override
+            public void getOutline(View view, android.graphics.Outline outline) {
+                float r = pillBox.height() / 2f * NavbarStyle.get().roundness;
+                outline.setRoundRect(Math.round(pillBox.left), Math.round(pillBox.top),
+                        Math.round(pillBox.right), Math.round(pillBox.bottom), r);
+                outline.setAlpha(Math.min(1f, NavbarStyle.get().shadow));
+            }
+        };
+
+        /** The message field's shadow: its own capsule. */
+        private static final ViewOutlineProvider FIELD_SHADOW = new ViewOutlineProvider() {
+            @Override
+            public void getOutline(View view, android.graphics.Outline outline) {
+                float r = view.getHeight() / 2f * NavbarStyle.get().roundness;
+                outline.setRoundRect(0, 0, view.getWidth(), view.getHeight(), r);
+                outline.setAlpha(Math.min(1f, NavbarStyle.get().shadow));
+            }
+        };
+
+        /**
+         * The rows around the message field clip what they hold, which cut its shadow off in a
+         * straight line: they stop clipping (children and padding) up to the message bar while
+         * the chat glass is on.
+         */
+        private void unclipUpTo(View view, View bar) {
+            for (Object p = view.getParent(); p instanceof ViewGroup; p = ((ViewGroup) p).getParent()) {
+                ViewGroup g = (ViewGroup) p;
+                if (g.getClipChildren()) {
+                    Saved sv = save(g);
+                    sv.changedClipChildren = true;
+                    g.setClipChildren(false);
+                }
+                if (g.getClipToPadding()) {
+                    Saved sv = save(g);
+                    sv.changedClip = true;
+                    g.setClipToPadding(false);
+                }
+                if (g == bar) break;
+            }
+        }
+
+        /**
+         * A pill casts the navigation bar's shadow (its elevation, at the Shadow setting): white
+         * glass over a white chat had nothing else to show where it ends.
+         */
+        private void castShadow(View view, ViewOutlineProvider shape) {
+            Saved sv = save(view);
+            if (view.getOutlineProvider() != shape) {
+                if (!sv.changedOutline) {
+                    sv.outline = view.getOutlineProvider();
+                    sv.changedOutline = true;
+                }
+                view.setOutlineProvider(shape);
+            }
+            float elevation = 6f * density * NavbarStyle.get().shadow;
+            if (view.getElevation() != elevation) {
+                sv.changedElevation = true;
+                view.setElevation(elevation);
+            }
+            view.invalidateOutline();
+        }
+
+        /** How far the messages are slid down now (see {@link #clearTop}), and when that was last stepped. */
+        private float topShift;
+        private long topShiftAt, topCheckedAt;
+        private boolean atTop;
+        /** How often the list is asked whether it reached its top, at most (ms). */
+        private static final long TOP_CHECK_MS = 120;
+
+        /**
+         * The messages run up under the header's glass, so the row Instagram shows at the list's
+         * top while older messages load (a spinner) would load hidden behind the pill: the list
+         * can't be padded from outside to keep its first row clear. Once the list has reached its
+         * top (it can scroll back down but no further up), the messages slide down just below the
+         * pill, and slide back up under it as soon as there's more to scroll to. A chat short
+         * enough to fit, which can't scroll either way, is left where it is.
+         */
+        private void clearTop() {
+            if (!compose) return;
+            long now = SystemClock.uptimeMillis();
+            View content = list instanceof ViewGroup && ((ViewGroup) list).getChildCount() > 0
+                    ? ((ViewGroup) list).getChildAt(0) : list;
+            if (now - topCheckedAt >= TOP_CHECK_MS) {
+                topCheckedAt = now;
+                // Compose answers from its scroll semantics, under the last touch on the list.
+                boolean top = !content.canScrollVertically(-1) && content.canScrollVertically(1);
+                if (top != atTop) note(top ? "Chat glass: top of the chat, messages below the pill" : "Chat glass: messages back under the header");
+                atTop = top;
+            }
+            list.getLocationInWindow(a);
+            float listTop = a[1] - list.getTranslationY();
+            topBar.getLocationInWindow(b);
+            float target = atTop ? Math.max(0f, b[1] + pillBottom() + 4f * density - listTop) : 0f;
+            float dt = topShiftAt == 0 ? 16.667f : Math.max(0f, Math.min(50f, now - topShiftAt));
+            topShiftAt = now;
+            float shift = topShift + (target - topShift) * (1f - (float) Math.pow(0.78, dt / 16.667f));
+            if (Math.abs(target - shift) < 0.5f) shift = target;
+            if (shift == topShift && list.getTranslationY() == Math.round(shift)) return;
+            topShift = shift;
+            list.setTranslationY(Math.round(shift));
+            if (shift != target) list.postInvalidateOnAnimation();
+            if (full) record(now);
+        }
+
+        /** Where the header pill ends, in the header's coordinates (see {@link #floatHeader}). */
+        private int pillBottom() {
+            int h = topBar.getHeight();
+            int ph = Math.min(h, Math.round(HEADER_PILL_DP * density));
+            return (h - ph) / 2 + ph;
+        }
+
+
+
+        /**
+         * A pill of the navigation bar's own glass (blur, refraction, Opacity, Tint, Rim and
+         * Roundness from the bar's settings, solid when the bar is), showing the messages behind it.
+         */
+        private LiquidGlassDrawable barGlass(View host, boolean dark) {
+            LiquidGlassDrawable glass = new LiquidGlassDrawable(host, density, NavbarStyle::get);
+            glass.setDark(dark);
+            glass.setBehind(topGlass::drawBehind, 0, 0);
+            return glass;
+        }
+
+        /**
+         * The message field's pill becomes a capsule of the navigation bar's glass in place of
+         * Instagram's grey one. The pill is the field's container, or the row around it, whichever
+         * has Instagram's background.
+         */
+        private void glassField() {
+            lookUpIds();
+            View text = textId != 0 ? bottomBar.findViewById(textId) : null;
+            View host = null;
+            for (View v = text; v != null && v != bottomBar; v = v.getParent() instanceof View ? (View) v.getParent() : null) {
+                if (v.getBackground() != null) {
+                    host = v;
+                    break;
+                }
+            }
+            if (host == null || !host.isShown() || host.getHeight() <= 0) return;
+            if (host != field) {
+                if (field != null && field.getBackground() == pill) {
+                    for (Saved sv : saved) {
+                        if (sv.view == field && sv.changedBackground) {
+                            field.setBackground(sv.background);
+                            sv.changedBackground = false;
+                        }
+                    }
+                }
+                // The glass belongs to its view: a new field gets its own.
+                pill = barGlass(host, fieldDark);
+            }
+            if (host != field) unclipUpTo(host, bottomBar);
+            field = host;
+            castShadow(host, FIELD_SHADOW);
+            if (host.getBackground() != pill) {
+                Saved sv = save(host);
+                sv.background = host.getBackground();
+                sv.changedBackground = true;
+                host.setBackground(pill);
+                if (full) record(SystemClock.uptimeMillis());
+            }
         }
 
         private void recordLater() {
@@ -1149,6 +1446,21 @@ final class ChatGlass {
 
         void end() {
             list.removeCallbacks(recordLater);
+            if (topShift != 0f) {
+                topShift = 0f;
+                list.setTranslationY(0f);
+            }
+            // The field's own background back (the restore below leaves any background that isn't
+            // the bars' glass, taking it for one Instagram put back).
+            if (field != null && field.getBackground() == pill) {
+                for (Saved sv : saved) {
+                    if (sv.view == field && sv.changedBackground) {
+                        field.setBackground(sv.background);
+                        sv.changedBackground = false;
+                    }
+                }
+            }
+            field = null;
             recordPosted = false;
             // Instagram's latest padding, without what was added here. A side Instagram set
             // again since is its own and stays.
@@ -1225,6 +1537,18 @@ final class ChatGlass {
         private RenderEffect effect;
         private int effectBlur = -1;
         private int drawnW, drawnH;
+        /** How far the glass reaches up past its bar, behind the status bar, and down past it, behind the gesture bar (px). */
+        private int above, below;
+        /**
+         * A soft blur fading out from the screen's edge (the top bar's from the top, the bottom
+         * one's from the bottom) instead of a full bar of glass, with no rim or sheen.
+         */
+        private boolean fade;
+        private final Paint fadePaint = new Paint();
+        private int fadeFor = -1;
+        /** A floating pill drawn over it, and where (in the bar's coordinates). */
+        private Drawable pill;
+        private final Rect pillRect = new Rect();
 
         Glass(View host, View list, View backdropView, boolean top, float density, boolean dark) {
             this.host = host;
@@ -1245,6 +1569,45 @@ final class ChatGlass {
 
         void markDirty() {
             dirty = true;
+        }
+
+        void setFade(boolean fade) {
+            if (this.fade == fade) return;
+            this.fade = fade;
+            fadeFor = -1;
+            dirty = true;
+            invalidateSelf();
+        }
+
+
+        void setPill(Drawable pill) {
+            this.pill = pill;
+            invalidateSelf();
+        }
+
+        /** The pill's place in the bar. */
+        void placePill(int l, int t, int r, int b) {
+            if (pill == null) return;
+            if (pillRect.left == l && pillRect.top == t && pillRect.right == r && pillRect.bottom == b) return;
+            pillRect.set(l, t, r, b);
+            invalidateSelf();
+        }
+
+        /** Lets the glass reach {@code px} down past its bar, over the gesture bar. */
+        void setBelow(int px) {
+            if (below == px) return;
+            below = px;
+            fadeFor = -1;
+            dirty = true;
+            invalidateSelf();
+        }
+
+        /** Lets the glass reach {@code px} up past its bar, over the status bar. */
+        void setAbove(int px) {
+            if (above == px) return;
+            above = px;
+            dirty = true;
+            invalidateSelf();
         }
 
         void setDark(boolean dark) {
@@ -1274,12 +1637,15 @@ final class ChatGlass {
         @Override
         public void draw(Canvas canvas) {
             Rect bounds = getBounds();
-            int w = bounds.width(), h = bounds.height();
-            if (w <= 0 || h <= 0) return;
+            int w = bounds.width(), h = bounds.height() + above + below;
+            if (w <= 0 || h <= above + below) return;
             int save = canvas.save();
             try {
                 if (lookVersion != GlassLook.version()) readLook();
-                canvas.translate(bounds.left, bounds.top);
+                // Up past the bar's top when it reaches behind the status bar: its parents don't
+                // clip there (Instagram draws the chat's background up there too).
+                canvas.translate(bounds.left, bounds.top - above);
+                int layer = fade ? canvas.saveLayer(0, 0, w, h, null) : -1;
                 if (full && !broken && canvas.isHardwareAccelerated()
                         && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
                     if (dirty || sheet == null || drawnW != w || drawnH != h) record(w, h);
@@ -1288,6 +1654,14 @@ final class ChatGlass {
                     // Nothing blurred under it: a see-through tint shows the messages sharp
                     // behind the name and buttons, so the bar stays nearly solid whatever the Milk.
                     drawMaterial(canvas, w, h, full ? 0xA8 : -LIGHTWEIGHT_ALPHA);
+                }
+                if (fade) {
+                    fadeOut(canvas, w, h);
+                    canvas.restoreToCount(layer);
+                }
+                if (pill != null && !pillRect.isEmpty()) {
+                    pill.setBounds(pillRect.left, pillRect.top + above, pillRect.right, pillRect.bottom + above);
+                    pill.draw(canvas);
                 }
             } catch (Throwable t) {
                 // Never take the chat down over its glass: the blur is left off from here on.
@@ -1302,10 +1676,41 @@ final class ChatGlass {
             }
         }
 
+        /**
+         * Fades the glass out towards the messages: whole along the screen's edge (behind the
+         * status bar too), gone at the bar's far side, eased in between.
+         */
+        private void fadeOut(Canvas c, int w, int h) {
+            if (fadeFor != h) {
+                fadeFor = h;
+                // Whole behind the status bar (the gesture bar for the bottom one), and a little
+                // past it, then easing out.
+                float edge = top ? above : below;
+                float whole = Math.min(0.9f, Math.max(0.2f, edge / (float) h));
+                int[] colors = new int[9];
+                float[] stops = new float[9];
+                for (int i = 0; i < 9; i++) {
+                    float t = i / 8f;
+                    float e = 1f - t * t * (3f - 2f * t);
+                    colors[i] = Math.round(255 * e) << 24;
+                    stops[i] = whole + (1f - whole) * t;
+                }
+                LinearGradient g = top
+                        ? new LinearGradient(0, 0, 0, h, colors, stops, Shader.TileMode.CLAMP)
+                        : new LinearGradient(0, h, 0, 0, colors, stops, Shader.TileMode.CLAMP);
+                fadePaint.setShader(g);
+                fadePaint.setXfermode(new android.graphics.PorterDuffXfermode(PorterDuff.Mode.DST_IN));
+            }
+            c.drawRect(0, 0, w, h, fadePaint);
+        }
+
         /** The material, the sheen and the rim along the edge that faces the messages. */
         private void drawMaterial(Canvas c, int w, int h, int alpha) {
             // A negative alpha is final: the Milk doesn't thin it.
             int a = alpha < 0 ? -alpha : GlassLook.alpha(alpha * milk);
+            // The header's name and buttons sit on it: over a dark photo scrolled under them, a
+            // thin frost left them unreadable, whatever the Milk.
+            if (top && full && !fade) a = Math.max(a, dark ? 0x9A : 0xB4);
             tintPaint.setColor(NavbarStyle.get().material(dark, a));
             c.drawRect(0, 0, w, h, tintPaint);
             if (sheenShader == null || shaderRim != rim) {
@@ -1317,6 +1722,7 @@ final class ChatGlass {
                 sheenPaint.setShader(sheenShader);
                 rimPaint.setColor(Color.argb(GlassLook.alpha((dark ? 0x38 : 0x80) * rim), 0xFF, 0xFF, 0xFF));
             }
+            if (fade) return;
             float sheen = Math.min(h, SHEEN_DP * density);
             int save = c.save();
             // The glow sits at the bar's outer edge: the top for the top bar, the bottom for the other.
@@ -1354,6 +1760,7 @@ final class ChatGlass {
             int nh = Math.max(1, (int) Math.ceil((lower - upper) * SCALE));
 
             host.getLocationInWindow(hostLoc);
+            hostLoc[1] -= above;
             collectSurfaces(list);
             // The list's overscroll stretch is put on whatever node it's drawn into and only the
             // view system clears it, so the list gets a node of its own. At an edge, where it can
@@ -1367,7 +1774,7 @@ final class ChatGlass {
             try {
                 lc.scale(SCALE, SCALE);
                 lc.translate(-left, -upper);
-                drawView(lc, list);
+                drawList(lc);
             } finally {
                 ln.endRecording();
             }
@@ -1420,6 +1827,44 @@ final class ChatGlass {
             drawnW = w;
             drawnH = h;
             dirty = false;
+        }
+
+        /**
+         * Draws what's behind the bars (the chat's background and the messages), with the window's
+         * ({@code x}, {@code y}) at the canvas origin: the backdrop of the header's pill and of
+         * the message field's glass.
+         */
+        void drawBehind(RecordingCanvas rc, int x, int y) {
+            hostLoc[0] = x;
+            hostLoc[1] = y;
+            collectSurfaces(list);
+            if (backdropView != null && backdropView.isShown()) drawView(rc, backdropView);
+            drawList(rc);
+        }
+
+        /** How much of the list's bottom is mirrored below it (see {@link #drawList}). */
+        private static final float MIRROR_DP = 160f;
+
+        /**
+         * The list, and below its bottom the messages just above it, mirrored. Instagram's list
+         * stops partway under the message field and can't be made to reach further without the
+         * newest message sinking under the field: the glass there had nothing below that line
+         * but the base color, a black (or white) band along the screen's bottom. Mirrored and
+         * blurred, the messages run on down to the edge, as they run up to it at the top.
+         */
+        private void drawList(RecordingCanvas rc) {
+            drawView(rc, list);
+            int lh = list.getHeight();
+            if (lh <= 0) return;
+            list.getLocationInWindow(viewLoc);
+            int reach = Math.min(lh, Math.round(MIRROR_DP * density));
+            int save = rc.save();
+            rc.translate(viewLoc[0] - hostLoc[0], viewLoc[1] + lh - hostLoc[1]);
+            rc.scale(1f, -1f);
+            rc.translate(0, -lh);
+            rc.clipRect(0, lh - reach, list.getWidth(), lh);
+            drawWithoutSurfaces(rc, list);
+            rc.restoreToCount(save);
         }
 
         /** Draws {@code v} where it lies relative to the bar, without any SurfaceView in it. */
