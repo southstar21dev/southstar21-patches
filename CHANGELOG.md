@@ -1,3 +1,17 @@
+## [1.8.0-dev.4](https://github.com/southstar21dev/southstar21-patches/compare/v1.8.0-dev.3...v1.8.0-dev.4) (2026-12-12)
+
+### 🐛 Bug Fixes
+
+* **Instagram - Glass chats:** Bring Glass chats to Instagram's newer chat screen ([b109768](https://github.com/southstar21dev/southstar21-patches/commit/b1097684a54e2d0e23e4bca1df19ffd44a50a470)), closes [#97](https://github.com/southstar21dev/southstar21-patches/issues/97)
+* **Instagram - Reels glass:** Blur the strip under reels at half resolution ([f934064](https://github.com/southstar21dev/southstar21-patches/commit/f9340644a91d9a07f9461987c0d6a7754b0b9ff3)), closes [#79](https://github.com/southstar21dev/southstar21-patches/issues/79) [#98](https://github.com/southstar21dev/southstar21-patches/issues/98)
+* **Instagram - Reels glass:** Keep the 2x speed text above the bar ([0da229f](https://github.com/southstar21dev/southstar21-patches/commit/0da229f2f299dc2ebab34946a3bf09dc1a235ff3)), closes [#89](https://github.com/southstar21dev/southstar21-patches/issues/89) [#99](https://github.com/southstar21dev/southstar21-patches/issues/99)
+
+### ✨ New Features
+
+* **Instagram - Glass seek bar:** Glass seek bar on Reels with haptics ([8ff2bf5](https://github.com/southstar21dev/southstar21-patches/commit/8ff2bf5e47a0543bcc07ef84717aa1f3e2da6d81))
+* **Instagram - Seek bar on every reel:** Keep a seek bar under short reels too ([d35dd5d](https://github.com/southstar21dev/southstar21-patches/commit/d35dd5d18be2bd37aeb1dc63173c9aeaccebeccd))
+* **YouTube Music - Lock screen art:** Show the playing song's album art on the lock screen ([761e33e](https://github.com/southstar21dev/southstar21-patches/commit/761e33e7db5169d509df0254718525961701a064))
+
 ## [1.8.0-dev.3](https://github.com/southstar21dev/southstar21-patches/compare/v1.8.0-dev.2...v1.8.0-dev.3) (2026-12-12)
 
 ### 🐛 Bug Fixes
