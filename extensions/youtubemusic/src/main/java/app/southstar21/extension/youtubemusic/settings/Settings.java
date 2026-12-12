@@ -140,6 +140,8 @@ public final class Settings {
     static final StoredBoolean MENU_BUTTON = new StoredBoolean("menu_button_shown", true);
     static final StoredBoolean HIDE_SPEED_DIAL = new StoredBoolean("home_hide_speed_dial", false);
     static final StoredBoolean HIDE_SMART_DOWNLOADS = new StoredBoolean("home_hide_smart_downloads", true);
+    static final StoredInt LOCK_SCREEN_ART_STYLE = new StoredInt("notification_lock_wallpaper_style", 0);
+    static final StoredInt LOCK_WALLPAPER_EFFECT = new StoredInt("notification_lock_wallpaper_effect", 0);
 
     // endregion
 
@@ -273,6 +275,22 @@ public final class Settings {
      */
     public static int notificationArtColor() {
         return NOTIFICATION_ART_COLOR.get();
+    }
+
+    /**
+     * Notification tweaks: how the album art wallpaper shows the art, an index into
+     * NotificationTweaksPatch.LOCK_ART_STYLE_NAMES. The blurred backdrop by default.
+     */
+    public static int lockScreenArtStyle() {
+        return LOCK_SCREEN_ART_STYLE.get();
+    }
+
+    /**
+     * Notification tweaks: the effect over the album art wallpaper, an index into
+     * NotificationTweaksPatch.LOCK_EFFECT_NAMES. None by default.
+     */
+    public static int lockWallpaperEffect() {
+        return LOCK_WALLPAPER_EFFECT.get();
     }
 
     /** Player tweaks: the buttons under the song (like, lyrics, save...) show only their icons. */

@@ -58,6 +58,8 @@ public class SettingKeysTest {
             "boolean menu_button_shown true",
             "boolean home_hide_speed_dial false",
             "boolean home_hide_smart_downloads true",
+            "int notification_lock_wallpaper_style 0",
+            "int notification_lock_wallpaper_effect 0",
             "string home_hidden_shelves ",
             "string home_seen_shelves ");
 
@@ -92,6 +94,11 @@ public class SettingKeysTest {
         MENU.put("notification_repeat", true);
         MENU.put("notification_hide_art", false);
         MENU.put("notification_art_color", 1);
+        MENU.put("notification_lock_wallpaper_preview", false);
+        MENU.put("notification_lock_wallpaper_picture", false);
+        MENU.put("notification_lock_wallpaper", false);
+        MENU.put("notification_lock_wallpaper_style", 0);
+        MENU.put("notification_lock_wallpaper_effect", 0);
         MENU.put("hide_home_background", true);
         MENU.put("home_hide_speed_dial", false);
         MENU.put("home_hide_smart_downloads", true);
@@ -100,6 +107,13 @@ public class SettingKeysTest {
         MENU.put("list_cover_size", 1);
         MENU.put("menu_button_shown", true);
     }
+
+    /**
+     * Menu settings kept outside the preferences: the lock screen preview, whether the album art
+     * wallpaper is set (the system knows that) and the picture picked for it (a file).
+     */
+    private static final List<String> NOT_STORED = Arrays.asList("notification_lock_wallpaper_preview",
+            "notification_lock_wallpaper", "notification_lock_wallpaper_picture");
 
     @After
     public void tearDown() {
@@ -149,6 +163,7 @@ public class SettingKeysTest {
     @Test
     public void eachSettingStoresUnderItsKey() {
         for (Setting setting : menuSettings()) {
+            if (NOT_STORED.contains(setting.key)) continue;
             TestPreferences prefs = TestPreferences.load(new HashMap<>());
             Object other;
             Object stored;

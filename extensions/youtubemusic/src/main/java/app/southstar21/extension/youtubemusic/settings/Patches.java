@@ -322,6 +322,64 @@ public final class Patches {
 
     // endregion
 
+    // region Lock screen art
+
+    static final String LOCK_TITLE = "Lock screen art";
+    static final String LOCK_DESCRIPTION = "The playing song's album art as your lock screen wallpaper, with rain, "
+            + "snow or fireflies over it if you like.";
+    static final String LOCK_WHAT = "Adds a live wallpaper to YouTube Music. While your phone is locked it shows the "
+            + "album art of the song that's on, greyed while it's paused, and the rest of the time a picture you "
+            + "pick. It can rain, snow or glow with fireflies over the album art.";
+    static final String LOCK_WHY = "Your lock screen follows your music, without an app changing your wallpaper "
+            + "behind your back: you set it once, and stop it by setting another.";
+
+    static final String LOCK_WALLPAPER_HELP = "The patch adds a live wallpaper to YouTube Music: YouTube Music "
+            + "album art. Tap Set and pick the lock screen in your phone's preview, or both screens if it doesn't "
+            + "offer the lock screen alone. While your phone is locked it shows the album art of the song that's on, "
+            + "greyed while it's paused. The rest of the time (the home screen, nothing on, YouTube Music closed) it "
+            + "shows the picture below. Your own wallpaper is never changed, so to stop, set another wallpaper "
+            + "in your phone's settings. While it's your wallpaper, YouTube Music keeps running in the background to "
+            + "draw it.";
+    static final String LOCK_PICTURE_HELP = "What the album art wallpaper shows on the home screen, and when "
+            + "nothing is on: a picture you pick, or black. Apps can't read your wallpaper, so pick the same picture to keep your lock screen "
+            + "as it was. YouTube Music keeps its own copy, so deleting the photo later doesn't change it.";
+    static final String LOCK_ART_STYLE_HELP = "Blurred backdrop shows the album art in the middle, sharp, over a "
+            + "blurred and darkened copy of it filling the screen. Fill the screen stretches the album art over the "
+            + "whole screen, cutting off its sides.";
+
+    static final CustomSetting LOCK_PREVIEW = new CustomSetting("notification_lock_wallpaper_preview", "Preview",
+            null, false, () -> false, v -> {
+            })
+            .words(() -> NotificationTweaksPatch.lockWallpaperActive(Settings.context()) ? "On your lock screen"
+                    : "Not set up yet")
+            .row(CustomRows::lockPreview);
+    static final CustomSetting LOCK_WALLPAPER = new CustomSetting("notification_lock_wallpaper", "Set as your lock screen wallpaper",
+            null, false, () -> NotificationTweaksPatch.lockWallpaperActive(Settings.context()), v -> {
+            })
+            .onWhen(() -> NotificationTweaksPatch.lockWallpaperActive(Settings.context()))
+            .words(() -> NotificationTweaksPatch.lockWallpaperActive(Settings.context()) ? "On: it's your wallpaper" : "Off")
+            .help(LOCK_WALLPAPER_HELP).icon("lock").row(CustomRows::lockWallpaper);
+    static final CustomSetting LOCK_PICTURE = new CustomSetting("notification_lock_wallpaper_picture",
+            "Pick your picture", null, false, () -> NotificationTweaksPatch.hasLockPicture(Settings.context()),
+            v -> {
+                if (!((Boolean) v)) NotificationTweaksPatch.clearLockPicture(Settings.context());
+            })
+            .words(() -> NotificationTweaksPatch.hasLockPicture(Settings.context()) ? "Picked" : "None: black")
+            .help(LOCK_PICTURE_HELP).icon("image").row(CustomRows::lockPicture);
+    static final ChoiceSetting LOCK_SCREEN_ART_STYLE = new ChoiceSetting(Settings.LOCK_SCREEN_ART_STYLE, "Style", null,
+            NotificationTweaksPatch.LOCK_ART_STYLE_NAMES).help(LOCK_ART_STYLE_HELP).icon("blur").notCounted()
+            .row(CustomRows::lockStyle)
+            .then(activity -> NotificationTweaksPatch.lockWallpaperStyleChanged());
+    static final String LOCK_EFFECT_HELP = "An effect over the album art: rain falling, snow drifting, or fireflies "
+            + "glowing. It shows only with the album art, never over your picture, and moves only while it's in "
+            + "sight, so it costs nothing with the screen off.";
+    static final ChoiceSetting LOCK_EFFECT = new ChoiceSetting(Settings.LOCK_WALLPAPER_EFFECT, "Effect", null,
+            NotificationTweaksPatch.LOCK_EFFECT_NAMES).offAt(0).help(LOCK_EFFECT_HELP).icon("snow")
+            .row(CustomRows::lockEffect)
+            .then(activity -> NotificationTweaksPatch.lockWallpaperStyleChanged());
+
+    // endregion
+
     // region Hide Home background
 
     static final String HOME_TITLE = "Hide Home background";
@@ -491,6 +549,21 @@ public final class Patches {
                         + "example on the next song.", NOTIFICATION_REPEAT, NOTIFICATION_HIDE_ART,
                         NOTIFICATION_ART_COLOR))
                 .resetNote("Repeat goes back to on, the album art shows again, and the notification's color goes back to Album color."));
+
+        list.add(new PatchSettings(LOCK_TITLE, LOCK_DESCRIPTION, Icons.Glyph.PICTURE, SystemColors.PURPLE,
+                NotificationTweaksPatch::isIncluded)
+                .managerName("Notification tweaks")
+                .about(LOCK_WHAT, LOCK_WHY)
+                .groups(new SettingsGroup(null, null, LOCK_PREVIEW),
+                        new SettingsGroup("Set up", "The album art shows while your phone is locked and a song "
+                                + "plays, greyed while it's paused. Your picture shows the rest of the time.",
+                                LOCK_PICTURE, LOCK_WALLPAPER),
+                        new SettingsGroup("Album art", null, LOCK_SCREEN_ART_STYLE),
+                        new SettingsGroup("Effect", "Over the album art, while it shows. Your picture stays still.", LOCK_EFFECT))
+                .status(() -> NotificationTweaksPatch.lockWallpaperActive(Settings.context()) ? "On" : "Off")
+                .resetNote("Your picture is removed (black when nothing plays), the album art goes back to Blurred "
+                        + "backdrop and the effect goes off. The wallpaper stays: to stop it, set another wallpaper in "
+                        + "your phone's settings."));
 
         list.add(new PatchSettings(HOME_TITLE, HOME_DESCRIPTION, Icons.Glyph.HOME, GREEN,
                 HomeBackgroundPatch::isIncluded)
