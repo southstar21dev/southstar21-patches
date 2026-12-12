@@ -1,8 +1,11 @@
 package app.southstar21.extension.youtubemusic.notification;
 
+import android.app.Activity;
+import android.content.Context;
 import android.graphics.Bitmap;
 import android.graphics.Color;
 import android.media.MediaMetadata;
+import android.media.session.MediaSession;
 import android.util.Log;
 
 import app.southstar21.extension.shared.settings.SystemColors;
@@ -30,6 +33,9 @@ import app.southstar21.extension.youtubemusic.settings.Settings;
  * large icon. Both go through this class. Without the art the system picks a color of its own
  * for the player (some phones a bright green), so the art is swapped for a plain picture in the
  * chosen color instead: the album's own color (picked from the art), black or dark gray.
+ * <p>
+ * The art can also show on the lock screen, through a live wallpaper the patch adds: see
+ * {@link LockScreenArt}.
  */
 @SuppressWarnings("unused")
 public final class NotificationTweaksPatch {
@@ -63,6 +69,11 @@ public final class NotificationTweaksPatch {
     private static WeakReference<Bitmap> plainFor = new WeakReference<>(null);
     /** The color picked for the art last seen in the metadata (the large icon is the same art). */
     private static int albumColor = DARK_GREY;
+
+    /** The lock screen wallpaper's styles, by stored value. */
+    public static final String[] LOCK_ART_STYLE_NAMES = LockScreenArt.STYLE_NAMES;
+    /** The album art wallpaper's effects, by stored value. */
+    public static final String[] LOCK_EFFECT_NAMES = WallpaperEffect.NAMES;
 
     /** The method that gives a button's action name, per button class (filled from the session's threads). */
     private static final Map<Class<?>, Method> idMethods = new HashMap<>();
@@ -133,12 +144,65 @@ public final class NotificationTweaksPatch {
         }
     }
 
+    // region The album art wallpaper, for the menu
+
+    /** Whether the album art wallpaper is the lock screen's wallpaper now. */
+    public static boolean lockWallpaperActive(Context context) {
+        return LockScreenArt.isActive(context);
+    }
+
+    /** Opens the system's preview of the album art wallpaper, to set it. */
+    public static void openLockWallpaper(Activity activity) {
+        LockScreenArt.openChooser(activity);
+    }
+
+    /** Whether a picture is picked for when nothing plays. */
+    public static boolean hasLockPicture(Context context) {
+        return LockScreenArt.hasPicture(context);
+    }
+
+    /** Opens the photo picker for the picture shown when nothing plays. */
+    public static void pickLockPicture(Activity activity) {
+        LockScreenArt.pickPicture(activity);
+    }
+
+    /** Back to black when nothing plays. */
+    public static void clearLockPicture(Context context) {
+        LockScreenArt.clearPicture(context);
+    }
+
+    /** The menu's live picture of the lock screen with the album art wallpaper. */
+    public static android.view.View lockPreview(Context context) {
+        return new LockScreenPreview(context);
+    }
+
+    /** The style or the effect changed: draw again. */
+    public static void lockWallpaperStyleChanged() {
+        LockScreenArt.notifyChanged();
+    }
+
+    // endregion
+
+    /** Called by the patch with the media session, right before its metadata. */
+    public static void session(MediaSession session) {
+        try {
+            if (isIncluded()) LockScreenArt.session(session);
+        } catch (Throwable t) {
+            Log.e(YouTubeMusicHooks.TAG, "Notification session", t);
+        }
+    }
+
     /**
      * Called by the patch with the metadata YouTube Music gives its media session. Without the
      * album art, if asked: the plain picture in its place (or nothing, for the system's own
-     * look). The title, artist and duration stay.
+     * look). The title, artist and duration stay. The art as it came is the lock screen's.
      */
     public static MediaMetadata metadata(MediaMetadata metadata) {
+        try {
+            if (isIncluded()) LockScreenArt.metadata(metadata);
+        } catch (Throwable t) {
+            Log.e(YouTubeMusicHooks.TAG, "Lock screen art", t);
+        }
         try {
             if (!isIncluded() || metadata == null || !Settings.notificationHideArt()) return metadata;
             Bitmap art = null;
