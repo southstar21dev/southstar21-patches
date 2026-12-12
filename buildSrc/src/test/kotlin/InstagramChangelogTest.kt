@@ -81,6 +81,20 @@ class InstagramChangelogTest {
         assertEquals("# 1.6.0 2026-11-30\n= new\n- Look: Pick a preset (#48)\n", instagramChangelog(changelog, otherApps))
     }
 
+    /** The release notes put a contributor's handle before the commit link, so it stays here. */
+    @Test
+    fun keepsTheContributorsHandle() {
+        val changelog = listOf(
+            "## [1.8.0](https://example.com) (2026-12-11)",
+            "### ✨ New Features",
+            bullet("Instagram", "add Edge only option for the edge blur by [@someone](https://github.com/someone)"),
+        ).joinToString("\n")
+        assertEquals(
+            "# 1.8.0 2026-12-11\n= new\n- add Edge only option for the edge blur by @someone\n",
+            instagramChangelog(changelog, otherApps),
+        )
+    }
+
     /** The real CHANGELOG.md: every release that has Instagram lines, and no other app's lines. */
     @Test
     fun realChangelogHasNoOtherApps() {

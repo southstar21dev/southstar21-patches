@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { label } from './release-notes.mjs';
+import { credit, label, loginOfEmail, repoOfUrl } from './release-notes.mjs';
 
 const hash = (n) => String(n).repeat(40).slice(0, 40);
 const line = (scope, text, n) => `* ${scope ? `**${scope}:** ` : ''}${text} ([${hash(n).slice(0, 7)}](https://github.com/o/r/commit/${hash(n)}))`;
@@ -39,4 +39,43 @@ test('a commit that can\'t be read is left as it is', () => {
     });
     assert.equal(changed, 0);
     assert.equal(labelled, notes);
+});
+
+test('a change someone else wrote names them before the commit link', async () => {
+    const authors = { [hash(1)]: 'someone', [hash(2)]: 'owner', [hash(3)]: 'dependabot[bot]', [hash(4)]: null };
+    const notes = [
+        '### Bug Fixes',
+        '',
+        line('Instagram', 'By a contributor', 1) + ', closes [#7](https://github.com/o/r/issues/7)',
+        line('Instagram', 'By the owner', 2),
+        line('Instagram', 'By a bot', 3),
+        line('Instagram', 'Nobody known', 4),
+        '* A line without a commit link',
+    ].join('\n');
+    const { notes: credited, credited: n } = await credit(notes, async (h) => authors[h], 'Owner');
+    assert.equal(n, 1);
+    assert.equal(credited.split('\n')[2],
+        `* **Instagram:** By a contributor by [@someone](https://github.com/someone) ([${hash(1).slice(0, 7)}](https://github.com/o/r/commit/${hash(1)})), closes [#7](https://github.com/o/r/issues/7)`);
+    assert.deepEqual(credited.split('\n').slice(3), notes.split('\n').slice(3));
+});
+
+test('credit leaves a line alone when its author can\'t be found or is already named', async () => {
+    const notes = line('Instagram', 'Gone', 5);
+    const failed = await credit(notes, async () => {
+        throw new Error('offline');
+    }, 'owner');
+    assert.equal(failed.notes, notes);
+    const once = await credit(notes, async () => 'someone', 'owner');
+    const twice = await credit(once.notes, async () => 'someone', 'owner');
+    assert.equal(twice.credited, 0);
+    assert.equal(twice.notes, once.notes);
+});
+
+test('logins come from GitHub\'s noreply emails and repos from their URLs', () => {
+    assert.equal(loginOfEmail('179530612+DrakeRamorayJr@users.noreply.github.com'), 'DrakeRamorayJr');
+    assert.equal(loginOfEmail('someone@users.noreply.github.com'), 'someone');
+    assert.equal(loginOfEmail('someone@example.com'), null);
+    assert.equal(repoOfUrl('https://github.com/southstar21dev/southstar21-patches.git'), 'southstar21dev/southstar21-patches');
+    assert.equal(repoOfUrl('git@github.com:southstar21dev/southstar21-patches.git'), 'southstar21dev/southstar21-patches');
+    assert.equal(repoOfUrl('https://example.com/a/b'), null);
 });
