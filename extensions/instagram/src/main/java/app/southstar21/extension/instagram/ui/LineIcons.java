@@ -60,7 +60,7 @@ public final class LineIcons {
                 {"liquid_glass_header_blur", "blur"}, {"liquid_glass_header_white_title", "type"},
                 {"liquid_glass_header_buttons", "buttons"}, {"liquid_glass_reels_blur", "reels"},
                 {"liquid_glass_reels_full_screen", "expand"}, {"liquid_glass_reels_clear_glass", "frost"},
-                {"liquid_glass_reels_seek_bar", "video"},
+                {"liquid_glass_reels_seek_bar", "video"}, {"liquid_glass_reels_seek_always", "video"},
                 {"liquid_glass_reels_seek_haptics", "vibrate"},
                 {"liquid_glass_solid", "pill"}, {"liquid_glass_tilt_light", "light"},
                 {"liquid_glass_share_menu", "share"}, {"liquid_glass_comments", "comment"},

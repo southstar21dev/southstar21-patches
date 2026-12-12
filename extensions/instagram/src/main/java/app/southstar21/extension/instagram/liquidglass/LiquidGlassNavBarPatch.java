@@ -147,6 +147,12 @@ public final class LiquidGlassNavBarPatch {
             "Seek bar haptics", "Ticks as you drag the seek bar.", false, true)
             .help("A soft tap as you take hold of the glass seek bar, a light tick at each tenth of the reel "
                     + "you drag past, a firmer one at its start and its end, and a tap as you let go.");
+    static final BooleanSetting REELS_SEEK_ALWAYS = new BooleanSetting("liquid_glass_reels_seek_always",
+            "Seek bar on every reel", "Short reels get a seek bar too, always shown.", false, true)
+            .help("Instagram only gives longer reels a seek bar, and on some short ones shows it only while "
+                    + "you hold the reel. With this on every reel that has a length gets one, shown all the "
+                    + "time, so you can always see how far in you are and skip around. Ads keep Instagram's "
+                    + "own choice. Applies to reels that load after you change it.");
     /** The bar's style, picked with the two cards on its page: a solid pill, or liquid glass. */
     static final BooleanSetting SOLID = new BooleanSetting("liquid_glass_solid",
             "Solid", "A plain floating bar: by far the lightest, recommended for older phones.", false,
@@ -284,7 +290,8 @@ public final class LiquidGlassNavBarPatch {
                     WHITE_HEADER_TITLE.shownWhen(HEADER_BLUR)),
             new SettingsGroup("Reels", REELS_BLUR, REELS_FULL_SCREEN.shownWhen(REELS_BLUR),
                     REELS_CLEAR_GLASS.shownWhen(REELS_BLUR), REELS_GLASS_SEEK.shownWhen(REELS_BLUR),
-                    REELS_SEEK_HAPTICS.shownWhen(REELS_GLASS_SEEK)),
+                    REELS_SEEK_HAPTICS.shownWhen(REELS_GLASS_SEEK),
+                    REELS_SEEK_ALWAYS),
             new SettingsGroup("Screen edges", FROSTED_EDGES),
             new SettingsGroup("Sheets", GLASS_SHARE_MENU, GLASS_COMMENTS),
             new SettingsGroup("Chats", GLASS_CHATS, CHATS_BLUR.shownWhen(GLASS_CHATS)))

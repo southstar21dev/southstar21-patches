@@ -71,3 +71,15 @@ internal object NavigationGapFingerprint : Fingerprint(
                 .eachCount().values.any { it >= 3 }
     },
 )
+
+internal object SeekMinSecondsKeyFingerprint : Fingerprint(
+    definingClass = SEEK_BAR_CLASS,
+    name = "minSecondsKey",
+    returnType = "J",
+)
+
+internal object SeekHiddenKeyFingerprint : Fingerprint(
+    definingClass = SEEK_BAR_CLASS,
+    name = "hiddenKey",
+    returnType = "J",
+)

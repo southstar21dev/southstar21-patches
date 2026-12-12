@@ -3,6 +3,7 @@
 Hide ads/group chat button: ok
 Liquid Glass navigation bar/navigation gap: ok
 Liquid Glass navigation bar/Reels viewer created: ok
+Liquid Glass navigation bar/seek bar on every reel: ok
 Liquid Glass navigation bar/SurfaceView check: ok
 Look/avatar border: ok
 Look/avatar drawables: ok

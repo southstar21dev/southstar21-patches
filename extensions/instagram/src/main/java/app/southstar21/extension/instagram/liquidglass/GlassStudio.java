@@ -97,6 +97,7 @@ final class GlassStudio extends StudioBase {
         settings.add(LiquidGlassNavBarPatch.REELS_CLEAR_GLASS);
         settings.add(LiquidGlassNavBarPatch.REELS_FULL_SCREEN);
         settings.add(LiquidGlassNavBarPatch.REELS_GLASS_SEEK);
+        settings.add(LiquidGlassNavBarPatch.REELS_SEEK_ALWAYS);
         settings.add(LiquidGlassNavBarPatch.REELS_SEEK_HAPTICS);
         settings.add(GlassLook.SHARE_ROUND);
         settings.add(GlassLook.SHARE_BUTTONS);
@@ -122,6 +123,7 @@ final class GlassStudio extends StudioBase {
         if (s == null) return GlassLook.HEADER;
         if (s == LiquidGlassNavBarPatch.REELS_BLUR || s == LiquidGlassNavBarPatch.REELS_FULL_SCREEN
                 || s == LiquidGlassNavBarPatch.REELS_CLEAR_GLASS || s == LiquidGlassNavBarPatch.REELS_GLASS_SEEK
+                || s == LiquidGlassNavBarPatch.REELS_SEEK_ALWAYS
                 || s == LiquidGlassNavBarPatch.REELS_SEEK_HAPTICS
                 || s == GlassLook.REELS_STRIP) return GlassLook.REELS;
         if (s == LiquidGlassNavBarPatch.GLASS_SHARE_MENU || s == GlassLook.SHARE_ROUND || s == GlassLook.SHARE_BUTTONS) {
@@ -528,6 +530,8 @@ final class GlassStudio extends StudioBase {
                     "With a lens as you drag it"), LiquidGlassNavBarPatch.REELS_BLUR));
             partCard.addView(shownWhen(toggle(LiquidGlassNavBarPatch.REELS_SEEK_HAPTICS, "Seek bar haptics",
                     "Ticks as you drag it"), LiquidGlassNavBarPatch.REELS_GLASS_SEEK));
+            partCard.addView(toggle(LiquidGlassNavBarPatch.REELS_SEEK_ALWAYS, "Seek bar on every reel",
+                    "Short reels too"));
         } else if (part == GlassLook.SHARE) {
             partCard.addView(slider(GlassLook.SHARE_ROUND, "Roundness"), sliderLp());
             partCard.addView(toggle(GlassLook.SHARE_BUTTONS, "Glass buttons", "Add to story, Copy link and the rest"));

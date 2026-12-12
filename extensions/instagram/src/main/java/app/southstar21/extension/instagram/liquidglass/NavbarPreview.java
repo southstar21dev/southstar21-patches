@@ -96,6 +96,7 @@ final class NavbarPreview extends FrameLayout {
         // No demo of their own: the explanation says it all.
         if (setting == LiquidGlassNavBarPatch.REELS_FULL_SCREEN
                 || setting == LiquidGlassNavBarPatch.REELS_GLASS_SEEK
+                || setting == LiquidGlassNavBarPatch.REELS_SEEK_ALWAYS
                 || setting == LiquidGlassNavBarPatch.REELS_SEEK_HAPTICS
                 || setting == LiquidGlassNavBarPatch.WHITE_HEADER_TITLE
                 || setting == LiquidGlassNavBarPatch.SOLID_REELS) {
