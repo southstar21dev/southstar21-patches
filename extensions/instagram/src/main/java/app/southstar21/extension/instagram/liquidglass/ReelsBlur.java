@@ -67,6 +67,8 @@ final class ReelsBlur {
     private final int footerId, composerId, seekTouchId;
     /** The Reels header, a sheet's dimmer and the bottom sheet's container, looked up while a sheet is open. */
     private final int headerId, dimmerId, sheetPanelId;
+    /** The layer over each reel that holds the "2x speed" hint while a reel is held (see {@link #liftHint}). */
+    private final int overlayId;
     /**
      * How far above the comment field the frost under it starts. Higher than above the pill on the
      * Reels tab: the comment bar is short, and a strip only as tall as it went from sharp to
@@ -236,6 +238,7 @@ final class ReelsBlur {
         headerId = res.getIdentifier("clips_viewer_action_bar", "id", PKG);
         dimmerId = res.getIdentifier("background_dimmer", "id", PKG);
         sheetPanelId = res.getIdentifier("layout_container_bottom_sheet", "id", PKG);
+        overlayId = res.getIdentifier("clips_item_overlay_component", "id", PKG);
         stripScale = GlassLook.reelsStrip();
     }
 
@@ -399,7 +402,8 @@ final class ReelsBlur {
                     strip.update(page, video, height, plain);
                 }
             }
-            lift(page, page.getHeight() - liftHeight);
+            int hintRoom = liftHint(page, page.getHeight() - liftHeight);
+            lift(page, page.getHeight() - liftHeight, seekRoom(page, hintRoom));
             fadeReelUi(page, pageShrunkBy);
         }
         if (underBar) alignSeekTouch(list);
@@ -988,7 +992,7 @@ final class ReelsBlur {
      * not their scroll. A translated host left the animated rows pushed back down by the lift,
      * out of the host's bounds and out of sight.
      */
-    private void lift(View page, int stripTop) {
+    private void lift(View page, int stripTop, int seekRoom) {
         page.getLocationInWindow(other);
         int lowest = Integer.MIN_VALUE;
 
@@ -1032,9 +1036,11 @@ final class ReelsBlur {
         // The seek bar sits in frames barely taller than itself (scrolling them would clip it,
         // and touches would miss it), so its page-sized host is moved instead.
         if (scrubberHost != null) {
-            if (scrubberHost.getTranslationY() != -by) scrubberHost.setTranslationY(-by);
+            // Room for the "2x speed" row under it while a reel is held (see liftHint).
+            int seekBy = Math.min(page.getHeight(), by + seekRoom);
+            if (scrubberHost.getTranslationY() != -seekBy) scrubberHost.setTranslationY(-seekBy);
             shifted.put(scrubberHost, Boolean.TRUE);
-            undoLithoOffset(scrubber, scrubberHost, by);
+            undoLithoOffset(scrubber, scrubberHost, seekBy);
         }
         if (underBar && settling(page)) {
             holdStill(infoHost, 0);
@@ -1042,6 +1048,81 @@ final class ReelsBlur {
         }
         clipAtBar(infoHost);
         clipAtBar(scrubberHost);
+    }
+
+    /** The "2x speed" hints moved up (see {@link #liftHint}). */
+    private final WeakHashMap<View, Boolean> hints = new WeakHashMap<>();
+    /** The tallest the hint's row can be, and the furthest from the reel's bottom it sits. */
+    private static final float HINT_MAX_DP = 40f, HINT_BOTTOM_DP = 80f;
+
+    /**
+     * Holding a reel at 2x, Instagram shows "2x speed / Slide down to lock 2x speed" in a full
+     * width row along the bottom of the reel's overlay, right where its own tab bar would end. With
+     * the reel behind the floating bar, that row sat under the pill. It is moved up to end at
+     * {@code top} (page coordinates), as the caption is; the seek bar moves up out of its way (see
+     * {@link #seekRoom}), keeping Instagram's order. Only the row moves: the overlay also holds the
+     * play button in the middle and the translated stickers.
+     *
+     * <p>Moved with a translation (the row is a few lines of text, not scrolled rows Litho animates;
+     * see {@link #lift}), worked out from its layout position, never from where it shows, so the
+     * move can't feed on itself.
+     *
+     * @return the room the shown row needs above it (its height and a gap), 0 when none shows
+     */
+    private int liftHint(View page, int top) {
+        View found = overlayId != 0 ? page.findViewById(overlayId) : null;
+        if (!(found instanceof ViewGroup)) return 0;
+        ViewGroup overlay = (ViewGroup) found;
+        int width = overlay.getWidth();
+        int height = overlay.getHeight();
+        if (width <= 0 || height <= 0) return 0;
+        // The overlay's top in the page, from layout positions.
+        int offset = 0;
+        for (View v = overlay; v != page && v != null; v = v.getParent() instanceof View ? (View) v.getParent() : null) {
+            offset += v.getTop();
+        }
+        int room = 0;
+        int maxHeight = Dims.dp(density, HINT_MAX_DP);
+        int maxGap = Dims.dp(density, HINT_BOTTOM_DP);
+        for (int i = 0; i < overlay.getChildCount(); i++) {
+            View row = overlay.getChildAt(i);
+            boolean hint = row.getWidth() == width && row.getHeight() > 0 && row.getHeight() <= maxHeight
+                    && height - row.getBottom() <= maxGap;
+            if (!hint) continue;
+            float want = Math.min(0f, top - (offset + row.getBottom()));
+            if (row.isShown() && row.getAlpha() > 0f) room = Math.max(room, row.getHeight() + Dims.dp(density, 6f));
+            if (want == 0f && !hints.containsKey(row)) continue;
+            if (row.getTranslationY() != want) row.setTranslationY(want);
+            hints.put(row, Boolean.TRUE);
+        }
+        return room;
+    }
+
+    /** Per page: the room the seek bar makes now (px), and when that was last stepped (uptime ms). */
+    private final WeakHashMap<View, float[]> seekRooms = new WeakHashMap<>();
+
+    /**
+     * How much further up the seek bar goes on {@code page}, easing towards {@code room} (the
+     * "2x speed" row's, see {@link #liftHint}) as the row comes and goes, so it slides rather than
+     * jumps.
+     */
+    private int seekRoom(View page, int room) {
+        float[] st = seekRooms.get(page);
+        if (st == null) {
+            if (room == 0) return 0;
+            st = new float[]{0f, 0f};
+            seekRooms.put(page, st);
+        }
+        long now = SystemClock.uptimeMillis();
+        float dt = st[1] == 0f ? 16.667f : Math.max(0f, Math.min(50f, now - st[1]));
+        st[1] = now;
+        float value = st[0] + (room - st[0]) * (1f - (float) Math.pow(0.72, dt / 16.667f));
+        if (Math.abs(room - value) < 0.5f) value = room;
+        st[0] = value;
+        if (value == 0f) seekRooms.remove(page);
+        // The next frame for the slide: a reel paused under the hold drew no more on its own.
+        if (value != room) page.postInvalidateOnAnimation();
+        return Math.round(value);
     }
 
     /** Views cut off at the comment bar (see {@link #clipAtBar}). */
@@ -1344,6 +1425,13 @@ final class ReelsBlur {
                 if (v != null) v.setScrollY(0);
             }
             lifted.clear();
+        });
+        attempt(() -> {
+            for (View v : hints.keySet()) {
+                if (v != null) v.setTranslationY(0f);
+            }
+            hints.clear();
+            seekRooms.clear();
         });
         attempt(() -> {
             for (View v : shifted.keySet()) {
