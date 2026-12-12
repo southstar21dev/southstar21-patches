@@ -60,6 +60,14 @@ final class ReelsBlur {
     private static final float[][] RAMPS = {{0f, 0.45f}, {0.2f, 0.75f}, {0.45f, 1f}};
     /** Recorded above the strip so the top of the blur averages real video, not a clamped row. */
     private static final float PAD_DP = 40f;
+    /**
+     * The strip's blur is worked out at this part of its resolution and drawn scaled up. Each of
+     * its levels blurs all of its pixels on every video frame: at full size the strip was the
+     * biggest cost of a reel's frame on the GPU, and on mid range phones reels fell to about 25
+     * frames a second. Half still takes in every pixel of the video (a quarter skipped
+     * some, and fine bright details shimmered) and looks the same once blurred.
+     */
+    private static final float STRIP_SCALE = 0.5f;
 
     private final View root;
     private final float density;
@@ -1839,6 +1847,8 @@ final class ReelsBlur {
         private int maskFor = -1;
         /** The Frost the levels are blurred with and the Milk the tint was made with. */
         private float frostFor = Float.NaN, milkFor = Float.NaN;
+        /** The resolution the level effects were made for (see {@link ReelsBlur#STRIP_SCALE}). */
+        private float scaleFor = Float.NaN;
         private boolean underBarFor;
         private float shadeFromFor = -1f;
         private final int pad = Dims.dp(density, PAD_DP);
@@ -1895,25 +1905,32 @@ final class ReelsBlur {
                 for (int i = 0; i < levels.length; i++) levels[i] = new RenderNode("ReelsBlurLevel" + i);
             }
             updateMasks(h);
-            if (frostFor != frost || effectsFor != maskVersion) {
+            float sc = STRIP_SCALE;
+            if (frostFor != frost || effectsFor != maskVersion || scaleFor != sc) {
                 frostFor = frost;
                 effectsFor = maskVersion;
+                scaleFor = sc;
                 for (int i = 0; i < levels.length; i++) {
-                    float r = RADII_DP[i] * frost * density;
+                    float r = RADII_DP[i] * frost * density * sc;
                     // Blurred and faded in by its mask in one effect: no layer of its own per
                     // level to fade it in, which cost a render pass each, every frame.
                     levels[i].setRenderEffect(RenderEffect.createBlendModeEffect(
                             RenderEffect.createBlurEffect(r, r, Shader.TileMode.CLAMP),
-                            RenderEffect.createShaderEffect(levelMask(i, h)), android.graphics.BlendMode.DST_IN));
+                            RenderEffect.createShaderEffect(levelMask(i, h, sc)), android.graphics.BlendMode.DST_IN));
                 }
             }
 
-            // The video layout, in the strip's coordinates, from `pad` above the strip down.
+            // The video layout, in the strip's coordinates, from `pad` above the strip down, at
+            // the strip's resolution: blurred, a smaller copy looks the same and costs the GPU a
+            // fraction (every pass of every level is over all its pixels, on every video frame).
             int rh = h + pad;
-            backdrop.setPosition(0, 0, w, rh);
-            RecordingCanvas rc = backdrop.beginRecording(w, rh);
+            int sw = Math.max(1, (int) Math.ceil(w * sc));
+            int srh = Math.max(1, (int) Math.ceil(rh * sc));
+            backdrop.setPosition(0, 0, sw, srh);
+            RecordingCanvas rc = backdrop.beginRecording(sw, srh);
             try {
                 rc.drawColor(Color.BLACK);
+                rc.scale(sc, sc);
                 rc.translate(0, -(b.top - pad));
                 drawVideoLayers(rc, video);
             } finally {
@@ -1925,16 +1942,18 @@ final class ReelsBlur {
             canvas.clipRect(0, 0, w, h);
             for (int i = 0; i < levels.length; i++) {
                 RenderNode level = levels[i];
-                level.setPosition(0, 0, w, rh);
-                RecordingCanvas lc = level.beginRecording(w, rh);
+                level.setPosition(0, 0, sw, srh);
+                RecordingCanvas lc = level.beginRecording(sw, srh);
                 try {
                     lc.drawRenderNode(backdrop);
                 } finally {
                     level.endRecording();
                 }
+                int at = canvas.save();
                 canvas.translate(0, -pad);
+                canvas.scale(1f / sc, 1f / sc);
                 canvas.drawRenderNode(level);
-                canvas.translate(0, pad);
+                canvas.restoreToCount(at);
             }
             canvas.drawRect(0, 0, w, h, tint);
             canvas.restoreToCount(save);
@@ -1967,10 +1986,11 @@ final class ReelsBlur {
          * Level {@code i}'s mask (eased in over its part of the feather) in the level's own
          * coordinates, which start {@code pad} above the strip: clear above the strip.
          */
-        private Shader levelMask(int i, int h) {
+        private Shader levelMask(int i, int h, float scale) {
             Shader mask = eased(h, RAMPS[i][0] * featherFor, RAMPS[i][1] * featherFor, 0, 0xFF);
             android.graphics.Matrix m = new android.graphics.Matrix();
             m.setTranslate(0, pad);
+            m.postScale(scale, scale);
             mask.setLocalMatrix(m);
             return mask;
         }
