@@ -41,6 +41,9 @@ final class ShareSheetGlass {
     private static final long HOST_LOOKUP_MS = 1000;
     /** Frames to keep looking for the share sheet inside new content that isn't one (yet). */
     private static final int MAX_CHECKS = 20;
+    /** After those frames, how often to look again, and for how long: a slow phone loads the comments late. */
+    private static final long LATE_CHECK_MS = 200;
+    private static final long LATE_CHECK_UNTIL_MS = 15000;
 
     private static final WeakHashMap<Activity, Boolean> watched = new WeakHashMap<>();
 
@@ -58,7 +61,7 @@ final class ShareSheetGlass {
     /** Resource ids, resolved once. 0 when Instagram doesn't have one. */
     static final class Ids {
         final int host, hostParent, dimmer, panel, share, recycler, stickySearch, searchRow, bottomControl,
-                reshareRow, reshareRowTop, buttonContainer, comments, commentField;
+                reshareRow, reshareRowTop, buttonContainer, comments, commentField, commentComposer;
         final int[] dividers;
 
         Ids(Activity activity) {
@@ -79,6 +82,8 @@ final class ShareSheetGlass {
             // The comment list's pull-to-dismiss frame: only the comments sheet has one.
             comments = id(res, pkg, "comment_overswipe_dismiss_container");
             commentField = id(res, pkg, "comment_composer_text_parent");
+            // Another way to tell the comments: some layouts have the composer without the pull-to-dismiss frame.
+            commentComposer = id(res, pkg, "comment_composer_parent_updated");
             dividers = new int[]{
                     id(res, pkg, "direct_private_share_title_divider"),
                     id(res, pkg, "direct_private_share_bottom_control_container_divider"),
@@ -104,6 +109,7 @@ final class ShareSheetGlass {
         private Session session;
         private WeakReference<View> checked;
         private int checks;
+        private long checkedSince, lastLateCheck;
 
         Watcher(Activity activity, View decor) {
             this.activity = activity;
@@ -209,13 +215,28 @@ final class ShareSheetGlass {
                 if (checked == null || checked.get() != content) {
                     checked = new WeakReference<>(content);
                     checks = 0;
+                    checkedSince = SystemClock.uptimeMillis();
                 }
-                if (checks >= MAX_CHECKS) return;
-                checks++;
+                if (checks >= MAX_CHECKS) {
+                    // The sheet's list can arrive long after its frame (slow phone, slow network).
+                    long now = SystemClock.uptimeMillis();
+                    if (now - checkedSince > LATE_CHECK_UNTIL_MS || now - lastLateCheck < LATE_CHECK_MS) return;
+                    lastLateCheck = now;
+                } else {
+                    checks++;
+                }
                 boolean isComments = false;
                 View found = share && ids.share != 0 ? content.findViewById(ids.share) : null;
                 if (found == null && comments && ids.comments != 0) {
                     found = content.findViewById(ids.comments);
+                    isComments = found != null;
+                }
+                if (found == null && comments && ids.commentField != 0) {
+                    found = content.findViewById(ids.commentField);
+                    isComments = found != null;
+                }
+                if (found == null && comments && ids.commentComposer != 0) {
+                    found = content.findViewById(ids.commentComposer);
                     isComments = found != null;
                 }
                 if (found == null) return;
@@ -233,17 +254,24 @@ final class ShareSheetGlass {
         final ViewOutlineProvider outline;
         final boolean clip;
         final float alpha;
+        /**
+         * Only the background is put back: a list's row, which Instagram may be fading in as it is
+         * saved, and whose alpha it keeps itself.
+         */
+        final boolean backgroundOnly;
 
-        Saved(View v) {
+        Saved(View v, boolean backgroundOnly) {
             view = v;
             background = v.getBackground();
             outline = v.getOutlineProvider();
             clip = v.getClipToOutline();
             alpha = v.getAlpha();
+            this.backgroundOnly = backgroundOnly;
         }
 
         void restore() {
             if (view.getBackground() != background) view.setBackground(background);
+            if (backgroundOnly) return;
             if (view.getOutlineProvider() != outline) view.setOutlineProvider(outline);
             if (view.getClipToOutline() != clip) view.setClipToOutline(clip);
             if (view.getAlpha() != alpha) view.setAlpha(alpha);
@@ -421,10 +449,14 @@ final class ShareSheetGlass {
         }
 
         private void save(View v) {
+            save(v, false);
+        }
+
+        private void save(View v, boolean backgroundOnly) {
             for (int i = 0, n = saved.size(); i < n; i++) {
                 if (saved.get(i).view == v) return;
             }
-            saved.add(new Saved(v));
+            saved.add(new Saved(v, backgroundOnly));
         }
 
         /**
@@ -507,6 +539,7 @@ final class ShareSheetGlass {
         private void clearRow(View v, int width, int depth) {
             Drawable bg = v.getBackground();
             if (bg != null && !(bg instanceof RowPress) && v.getWidth() >= width * 0.5f && isOpaqueish(bg)) {
+                save(v, true);
                 v.setBackground(new RowPress(dark));
             }
             if (depth >= 1 || !(v instanceof ViewGroup)) return;
@@ -532,6 +565,7 @@ final class ShareSheetGlass {
                 // Only the grey discs: Instagram may still color the disc for an app (WhatsApp,
                 // Meta AI), and then the capsule shows the colored one.
                 ShareCapsuleDrawable capsule = new ShareCapsuleDrawable(density, dark, noInsets, glass);
+                save(box, true);
                 box.setBackground(capsule);
                 capsule.setOriginal(bg);
             }
@@ -596,7 +630,7 @@ final class ShareSheetGlass {
     /** True for a plain color or a GradientDrawable shape with a solid fill. */
     static boolean isSolid(Drawable d) {
         if (d instanceof ColorDrawable) return Color.alpha(((ColorDrawable) d).getColor()) > 0;
-        if (d instanceof GradientDrawable && Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
+        if (d instanceof GradientDrawable) {
             android.content.res.ColorStateList c = ((GradientDrawable) d).getColor();
             return c != null && Color.alpha(c.getDefaultColor()) > 0;
         }
@@ -653,8 +687,7 @@ final class ShareSheetGlass {
         int color = 0;
         if (d instanceof android.graphics.drawable.InsetDrawable) d = ((android.graphics.drawable.InsetDrawable) d).getDrawable();
         if (d instanceof ColorDrawable) color = ((ColorDrawable) d).getColor();
-        else if (d instanceof GradientDrawable && Build.VERSION.SDK_INT >= Build.VERSION_CODES.N
-                && ((GradientDrawable) d).getColor() != null) {
+        else if (d instanceof GradientDrawable && ((GradientDrawable) d).getColor() != null) {
             color = ((GradientDrawable) d).getColor().getDefaultColor();
         }
         if (Color.alpha(color) < 0x80) return -1f;
