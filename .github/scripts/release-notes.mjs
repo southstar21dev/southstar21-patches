@@ -9,7 +9,9 @@
 //
 // A change someone else wrote also gets their GitHub handle, before the commit link so the
 // in-app changelog (which drops the link and what follows it) keeps it too:
-// "* **Instagram:** Add Edge only by [@someone](https://github.com/someone) ([abc1234](...))".
+// "* **Instagram:** Add Edge only by @someone ([abc1234](...))". A plain mention, not a link:
+// GitHub links it to the profile all the same, and only plain mentions put the contributors'
+// pictures on the release, as its own generated notes do.
 
 import { execFileSync } from 'node:child_process';
 
@@ -60,7 +62,7 @@ export function loginOfEmail(email) {
 }
 
 /**
- * The notes with " by [@login](https://github.com/login)" on each change whose commit
+ * The notes with " by @login" on each change whose commit
  * {@code authorOf} (hash to login, or null) says someone other than {@code owner} wrote.
  * Bots are left out.
  */
@@ -80,14 +82,20 @@ export async function credit(notes, authorOf, owner) {
             }
         }
         if (!login || login.toLowerCase() === (owner || '').toLowerCase() || /\[bot\]$|-bot$/i.test(login)
-            || line.includes(`[@${login}]`)) {
+            || mentions(line, login)) {
             lines.push(line);
             continue;
         }
-        lines.push(`${line.slice(0, link.index)} by [@${login}](https://github.com/${login})${line.slice(link.index)}`);
+        lines.push(`${line.slice(0, link.index)} by @${login}${line.slice(link.index)}`);
         credited++;
     }
     return { notes: lines.join('\n'), credited };
+}
+
+/** Whether {@code line} already names {@code login}, plainly or as a link. */
+function mentions(line, login) {
+    const escaped = login.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    return new RegExp(`@${escaped}(?![A-Za-z0-9-])`, 'i').test(line);
 }
 
 /**

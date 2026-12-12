@@ -17,7 +17,7 @@
 ### 🐛 Bug Fixes
 
 * **Instagram - Health:** Count my posted known issues in the Health row and patch list ([c83c4f4](https://github.com/southstar21dev/southstar21-patches/commit/c83c4f427b8e9bb7f2e960b6594f19f30c273bff))
-* **Instagram:** avoid solid header fill when stories tray is empty or hidden by [@DrakeRamorayJr](https://github.com/DrakeRamorayJr) ([073d679](https://github.com/southstar21dev/southstar21-patches/commit/073d679dec2c8eef235301c0babc0008ae0da9f3))
+* **Instagram:** avoid solid header fill when stories tray is empty or hidden by @DrakeRamorayJr ([073d679](https://github.com/southstar21dev/southstar21-patches/commit/073d679dec2c8eef235301c0babc0008ae0da9f3))
 
 ## [1.8.0-dev.2](https://github.com/southstar21dev/southstar21-patches/compare/v1.8.0-dev.1...v1.8.0-dev.2) (2026-12-11)
 
@@ -53,7 +53,7 @@
 
 * **Instagram - Community:** Community and bug reports keep their privacy promises, can be cancelled and show what gets posted ([a6f9ea1](https://github.com/southstar21dev/southstar21-patches/commit/a6f9ea1deee73a93f59864eb0ec925de77b0da8d))
 * **Instagram - Health:** A Health page and notes for features that stop working, with my status messages ([d5b290b](https://github.com/southstar21dev/southstar21-patches/commit/d5b290b06d4b2662b8d9c13ebc4ba17621a2eb6f))
-* **Instagram:** add Thin top edge option for Edge only by [@DrakeRamorayJr](https://github.com/DrakeRamorayJr) ([3df1110](https://github.com/southstar21dev/southstar21-patches/commit/3df11107a0ec826bda8ad6bdf92bffd2e6dc6426))
+* **Instagram:** add Thin top edge option for Edge only by @DrakeRamorayJr ([3df1110](https://github.com/southstar21dev/southstar21-patches/commit/3df11107a0ec826bda8ad6bdf92bffd2e6dc6426))
 * **Instagram:** The settings menu: greyed-out rows that don't apply, better search, right-to-left, 48dp targets and steadier restart and undo ([76c5871](https://github.com/southstar21dev/southstar21-patches/commit/76c5871659932e465eba2bf679eb58b4f3de6338))
 
 ## [1.8.0-dev.1](https://github.com/southstar21dev/southstar21-patches/compare/v1.7.3...v1.8.0-dev.1) (2026-12-10)
@@ -77,9 +77,9 @@
 * **Instagram - Hide ads:** Option to hide the group chat button in the share sheet ([6620ac4](https://github.com/southstar21dev/southstar21-patches/commit/6620ac46df91d0c36f1935bcb506a2e3079534bf))
 * **Instagram - Liquid Glass:** Glass chats, frosted screen edges and full screen opened reels ([21d284f](https://github.com/southstar21dev/southstar21-patches/commit/21d284fed049da8e8a0f0f01e484d28e63a7ae47))
 * **Instagram - Look:** New patch to give Instagram a look of your own ([d4c21ad](https://github.com/southstar21dev/southstar21-patches/commit/d4c21ad88e58dd46e5408856edb875e2da7f4eb4))
-* **Instagram:** add Edge only option for the edge blur by [@DrakeRamorayJr](https://github.com/DrakeRamorayJr) ([2efc11b](https://github.com/southstar21dev/southstar21-patches/commit/2efc11ba02b393b8f40748fd2bcafda3c119e0f2))
-* **Instagram:** add Hide option for the floating bar on scroll by [@DrakeRamorayJr](https://github.com/DrakeRamorayJr) ([584336c](https://github.com/southstar21dev/southstar21-patches/commit/584336ca568cfe54f06fef7461ef7b86ece7b93b))
-* **Instagram:** add option to hide the status bar on scroll by [@DrakeRamorayJr](https://github.com/DrakeRamorayJr) ([157eb75](https://github.com/southstar21dev/southstar21-patches/commit/157eb753ed9fe87abe9f796e6a14dd4c169c1717))
+* **Instagram:** add Edge only option for the edge blur by @DrakeRamorayJr ([2efc11b](https://github.com/southstar21dev/southstar21-patches/commit/2efc11ba02b393b8f40748fd2bcafda3c119e0f2))
+* **Instagram:** add Hide option for the floating bar on scroll by @DrakeRamorayJr ([584336c](https://github.com/southstar21dev/southstar21-patches/commit/584336ca568cfe54f06fef7461ef7b86ece7b93b))
+* **Instagram:** add option to hide the status bar on scroll by @DrakeRamorayJr ([157eb75](https://github.com/southstar21dev/southstar21-patches/commit/157eb753ed9fe87abe9f796e6a14dd4c169c1717))
 * **YouTube Music - Compatibility:** A Compatibility page for Morphe Patches' settings ([bf3986c](https://github.com/southstar21dev/southstar21-patches/commit/bf3986c7a8b8df79ac4922ea0bb20c195c1fbad3))
 
 ### 🔧 Improvements

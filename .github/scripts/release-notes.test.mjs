@@ -55,7 +55,7 @@ test('a change someone else wrote names them before the commit link', async () =
     const { notes: credited, credited: n } = await credit(notes, async (h) => authors[h], 'Owner');
     assert.equal(n, 1);
     assert.equal(credited.split('\n')[2],
-        `* **Instagram:** By a contributor by [@someone](https://github.com/someone) ([${hash(1).slice(0, 7)}](https://github.com/o/r/commit/${hash(1)})), closes [#7](https://github.com/o/r/issues/7)`);
+        `* **Instagram:** By a contributor by @someone ([${hash(1).slice(0, 7)}](https://github.com/o/r/commit/${hash(1)})), closes [#7](https://github.com/o/r/issues/7)`);
     assert.deepEqual(credited.split('\n').slice(3), notes.split('\n').slice(3));
 });
 
