@@ -81,7 +81,7 @@ final class Diagnostics {
     static final class Phone {
         String app, patches, model, android;
 
-        /** "Instagram 457.0.0.55.73, patches v1.7.0-dev.9, Galaxy S26 Ultra, Android 16" */
+        /** "Instagram 459.0.0.47.68, patches v1.7.0-dev.9, Galaxy S26 Ultra, Android 16" */
         String line() {
             return app + ", patches " + patches + ", " + model + ", " + android;
         }

@@ -22,9 +22,10 @@ private const val REPOST_ICONS = "Lapp/southstar21/extension/instagram/look/Repo
 
 /**
  * The feed's repost button is a keyframes animation with its colors baked in, loaded by a static
- * (Context, int) method that returns the drawable. Where the button's light file is picked, each
- * such call gets a call to RepostIcons.loaded right after it, with the context, the raw id and
- * the drawable, so the extension can tint it once as it is made.
+ * (Context, int) method that returns the drawable. Where the button's light file is picked, the
+ * file's raw id goes to RepostIcons.loading wherever it is set, and each such call gets a call to
+ * RepostIcons.loadedLast right after it with the drawable, so the extension can tint it once as it
+ * is made.
  */
 internal val lookRepostPatch = bytecodePatch {
     dependsOn(sharedExtensionPatch)
@@ -38,6 +39,10 @@ internal val lookRepostPatch = bytecodePatch {
             return@execute
         }
         val ids = names.map { resourceId(ResourceType.RAW, it).toInt() }.toSet()
+        // Every file the button picks from, light and dark.
+        val allIds = ids + listOf("repost_dark", "unrepost_dark")
+            .filter { hasResourceId(ResourceType.RAW, it) }
+            .map { resourceId(ResourceType.RAW, it).toInt() }
         val hits = mutableListOf<Pair<ClassDef, Method>>()
         classDefForEach { classDef ->
             if (isOwnCode(classDef.type)) return@classDefForEach
@@ -62,7 +67,10 @@ internal val lookRepostPatch = bytecodePatch {
                     it.parameterTypes == method.parameterTypes
             }
             val list = mutable.instructions
-            for (i in list.indices.reversed()) {
+            // Insertions as (index, smali), made from the last index back so each index holds.
+            val inserts = mutableListOf<Pair<Int, String>>()
+            val idRegisters = mutableSetOf<Int>()
+            for (i in list.indices) {
                 val ins = list[i]
                 if (ins.opcode != Opcode.INVOKE_STATIC) continue
                 val ref = (ins as ReferenceInstruction).reference as MethodReference
@@ -72,16 +80,22 @@ internal val lookRepostPatch = bytecodePatch {
                 if (next.opcode != Opcode.MOVE_RESULT_OBJECT) continue
                 val call = ins as FiveRegisterInstruction
                 val ctx = call.registerC
-                val id = call.registerD
                 val result = (next as OneRegisterInstruction).registerA
-                if (result == ctx || result == id || maxOf(ctx, id, result) > 15) continue
-                mutable.addInstructions(
-                    i + 2,
-                    "invoke-static { v$ctx, v$id, v$result }, " +
-                        "$REPOST_ICONS->loaded(Landroid/content/Context;ILjava/lang/Object;)V",
-                )
+                if (result == ctx || maxOf(ctx, call.registerD, result) > 15) continue
+                // The drawable goes into the id's register and the call is a branch target, so the id
+                // is handed over where it is set (below) and the drawable right after the call.
+                idRegisters += call.registerD
+                inserts += i + 2 to "invoke-static { v$ctx, v$result }, " +
+                    "$REPOST_ICONS->loadedLast(Landroid/content/Context;Ljava/lang/Object;)V"
                 count++
             }
+            for (i in list.indices) {
+                val ins = list[i]
+                if (ins.opcode !in NARROW_CONSTS || (ins as NarrowLiteralInstruction).narrowLiteral !in allIds) continue
+                val reg = (ins as OneRegisterInstruction).registerA
+                if (reg in idRegisters) inserts += i + 1 to "invoke-static { v$reg }, $REPOST_ICONS->loading(I)V"
+            }
+            for ((index, smali) in inserts.sortedByDescending { it.first }) mutable.addInstructions(index, smali)
         }
         println("Look: repost icon hooked $count call(s) in ${hits.size} method(s)")
         reportHook(LOOK_PATCH, "repost icon", count > 0, "no loader call in ${hits.size} method(s)")

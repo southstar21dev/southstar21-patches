@@ -1,6 +1,7 @@
 package app.southstar21.patches.instagram.layout.profilepicture
 
 import app.morphe.patcher.extensions.InstructionExtensions.addInstruction
+import app.morphe.patcher.extensions.InstructionExtensions.addInstructions
 import app.morphe.patcher.patch.bytecodePatch
 import app.southstar21.patches.instagram.misc.extension.callThrough
 import app.southstar21.patches.instagram.misc.extension.extensionStub
@@ -21,10 +22,20 @@ val viewProfilePicturePatch = bytecodePatch(
 
     execute {
         // Let the extension read the profile's user and its picture urls.
-        extensionStub(EXTENSION_CLASS, "hdProfilePicInfo").method
-            .callThrough(UserHdProfilePicFingerprint.originalMethod)
-        extensionStub(EXTENSION_CLASS, "profilePicUrl").method
-            .callThrough(UserProfilePicFingerprint.originalMethod)
+        val user = userClass()
+        val fieldGetter = UserFieldGetterFingerprint.originalMethod
+        fun readsField(stub: String, field: String) = extensionStub(EXTENSION_CLASS, stub).method.addInstructions(
+            0,
+            """
+                check-cast p0, $user
+                const v0, ${field.hashCode()}
+                invoke-virtual { p0, v0 }, $fieldGetter
+                move-result-object v0
+                return-object v0
+            """,
+        )
+        readsField("hdProfilePicInfo", "hd_profile_pic_url_info")
+        readsField("profilePicUrl", "profile_pic_url")
         extensionStub(EXTENSION_CLASS, "tabControllerUser").method
             .callThrough(TabControllerUserFingerprint.originalMethod)
 

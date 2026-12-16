@@ -21,10 +21,11 @@ internal object SponsoredContentDeliveredFingerprint : Fingerprint(
 
 /**
  * The share sheet's group send button, which offers to send to the picked people as a group
- * chat. Its A00 sets the button up each time the selection changes.
+ * chat, as it's made. Where it's set up moved in 459; the button itself stayed.
  */
 internal object GroupSendButtonFingerprint : Fingerprint(
     definingClass = "Lcom/instagram/direct/fragment/sharesheet/groupsendbutton/shared/GroupSendButton;",
+    name = "<init>",
     returnType = "V",
-    parameters = listOf("L", "Ljava/util/List;", "I", "Z", "Z", "Z", "Z"),
+    parameters = listOf("Landroid/content/Context;", "Landroid/util/AttributeSet;"),
 )

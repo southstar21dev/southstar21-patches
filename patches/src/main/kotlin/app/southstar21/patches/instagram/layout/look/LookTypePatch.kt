@@ -18,8 +18,6 @@ import com.android.tools.smali.dexlib2.iface.instruction.Instruction
 import com.android.tools.smali.dexlib2.iface.instruction.OneRegisterInstruction
 import com.android.tools.smali.dexlib2.iface.instruction.ReferenceInstruction
 import com.android.tools.smali.dexlib2.iface.instruction.RegisterRangeInstruction
-import com.android.tools.smali.dexlib2.iface.instruction.TwoRegisterInstruction
-import com.android.tools.smali.dexlib2.iface.instruction.formats.Instruction35c
 import com.android.tools.smali.dexlib2.iface.reference.FieldReference
 import com.android.tools.smali.dexlib2.iface.reference.MethodReference
 import com.android.tools.smali.dexlib2.iface.reference.StringReference
@@ -119,8 +117,8 @@ private fun Method.hasString(value: String) = implementation?.instructions?.any 
 } == true
 
 /**
- * Fills in FontCompose with AndroidX's typeface cache (the first static the loader reads), its key
- * builder, get, put and resize, so the extension can seed Instagram's fonts into it. Compose's
+ * Fills in FontCompose with AndroidX's typeface cache (the first static the loader reads), its get,
+ * put and resize, so the extension can seed Instagram's fonts into it. Compose's
  * resource fonts come from this cache.
  */
 private fun BytecodePatchContext.hookComposeFontCache() {
@@ -130,20 +128,8 @@ private fun BytecodePatchContext.hookComposeFontCache() {
     check(cacheIndex >= 0) { "no cache read in the font loader" }
     val cache = (list[cacheIndex] as ReferenceInstruction).reference as FieldReference
     val cacheType = cache.type
-    val keyCall = list.firstOrNull { ins ->
-        ins.opcode == Opcode.INVOKE_STATIC && ins.methodRef()?.let {
-            it.returnType == "Ljava/lang/String;" &&
-                it.parameterTypes.map { p -> p.toString() } ==
-                listOf("Landroid/content/res/Resources;", "Ljava/lang/String;", "I", "I", "I")
-        } == true
-    } ?: throw IllegalStateException("no cache key in the font loader")
-    // The key is (resources, path, id, cookie, style): the cookie must be the fourth argument.
-    val cookieRegs = list.filter {
-        it.opcode == Opcode.IGET &&
-            ((it as ReferenceInstruction).reference as FieldReference).name == "assetCookie"
-    }.map { (it as TwoRegisterInstruction).registerA }
-    check((keyCall as Instruction35c).registerF in cookieRegs) { "the cache key takes its arguments in another order" }
-    val key = keyCall.methodRef()!!
+    // The key, (resources, path, id, cookie, style), is built inline: FontCompose.key builds it the same way.
+    check(list.any { it.methodRef()?.name == "getResourcePackageName" }) { "no cache key in the font loader" }
     val get = list.firstOrNull { ins ->
         ins.opcode == Opcode.INVOKE_VIRTUAL && ins.methodRef()?.let {
             it.definingClass == cacheType && it.parameterTypes.size == 1 && it.returnType == "Ljava/lang/Object;"
@@ -166,14 +152,6 @@ private fun BytecodePatchContext.hookComposeFontCache() {
         0,
         """
             sget-object v0, $cache
-            return-object v0
-        """,
-    )
-    stub("key").addInstructions(
-        0,
-        """
-            invoke-static { p0, p1, p2, p3, p4 }, $key
-            move-result-object v0
             return-object v0
         """,
     )

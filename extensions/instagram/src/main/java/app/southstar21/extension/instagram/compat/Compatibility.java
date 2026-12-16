@@ -32,7 +32,7 @@ public final class Compatibility {
     private static final String SEEN_KEY = "compat_hushgram_seen";
     private static final long TOAST_DELAY_MS = 2500;
 
-    /** The Instagram release these patches target, from the patches' one place for it: "457". */
+    /** The Instagram release these patches target, from the patches' one place for it: "459". */
     private static final String PATCHED_RELEASE = BuildConfig.INSTAGRAM_VERSION.split("\\.")[0];
     /** The Instagram build Piko 3.12.0 was tested on, and the release it supports. */
     private static final String PIKO_TESTED_ON = "456.1";

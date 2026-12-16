@@ -55,7 +55,7 @@ body:
     attributes:
       label: App version
       description: Settings, Apps, the app, App info.
-      placeholder: "457.0.0.55.73"
+      placeholder: "459.0.0.47.68"
     validations:
       required: true
   - type: input

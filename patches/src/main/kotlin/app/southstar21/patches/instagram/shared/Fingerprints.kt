@@ -62,9 +62,6 @@ internal object SettingsScreenCreateViewFingerprint : Fingerprint(
  */
 internal fun isOwnCode(type: String): Boolean = type.startsWith("Lapp/")
 
-/** The class of a feed post. */
-internal const val MEDIA_CLASS = "Lcom/instagram/feed/media/Media;"
-
 /**
  * FeedItem's getter for its type (MEDIA, AD, CLIPS_NETEGO, ...), which names the missing
  * field when it throws. FeedItem is the class with a ClipsNetego field ("Suggested reels").
@@ -79,6 +76,32 @@ internal object FeedItemTypeFingerprint : Fingerprint(
     },
 )
 
+/** FeedItem's no-argument getters' return types that are Instagram's own classes. */
+private fun feedItemModelTypes(): Set<String> = FeedItemTypeFingerprint.originalClassDef.methods
+    .filter { method ->
+        method.accessFlags == (AccessFlags.PUBLIC.value or AccessFlags.FINAL.value) &&
+            method.parameterTypes.isEmpty() &&
+            method.returnType.startsWith("L") && !method.returnType.startsWith("Ljava/")
+    }
+    .map { it.returnType }
+    .toSet()
+
+/**
+ * Media's ProductType (FEED, CAROUSEL_CONTAINER, CLIPS, ...), a static reader taking the post.
+ *
+ * 459 obfuscated the post's class (com.instagram.feed.media.Media before), so this is also how
+ * it's found: the one class a FeedItem getter returns that a ProductType reader takes.
+ */
+internal object MediaProductTypeFingerprint : Fingerprint(
+    accessFlags = listOf(AccessFlags.PUBLIC, AccessFlags.STATIC, AccessFlags.FINAL),
+    returnType = "Lcom/instagram/model/mediatype/ProductType;",
+    parameters = listOf("L"),
+    custom = { method, _ -> method.parameterTypes.first().toString() in feedItemModelTypes() },
+)
+
+/** The class of a feed post, as a type descriptor. */
+internal fun mediaClass(): String = MediaProductTypeFingerprint.originalMethod.parameterTypes.first().toString()
+
 /**
  * FeedItem's getter for its media, the one that unwraps the content holder: its only
  * `public final ()Media` method.
@@ -88,10 +111,11 @@ internal object FeedItemTypeFingerprint : Fingerprint(
  * on, and the body only breaks a tie, by calling something else that returns Media.
  */
 internal fun feedItemMediaGetter(): Method {
+    val media = mediaClass()
     val methods = FeedItemTypeFingerprint.originalClassDef.methods
     val getters = methods.filter { method ->
         method.accessFlags == (AccessFlags.PUBLIC.value or AccessFlags.FINAL.value) &&
-            method.returnType == MEDIA_CLASS &&
+            method.returnType == media &&
             method.parameterTypes.isEmpty()
     }
     getters.singleOrNull()?.let { return it }
@@ -99,14 +123,14 @@ internal fun feedItemMediaGetter(): Method {
     val unwrapping = getters.filter { method ->
         method.implementation?.instructions?.any { instruction ->
             ((instruction as? ReferenceInstruction)?.reference as? MethodReference)
-                ?.returnType == MEDIA_CLASS
+                ?.returnType == media
         } == true
     }
     return unwrapping.singleOrNull() ?: throw PatchException(
         "Expected one media getter in FeedItem, found ${getters.size}: " +
             getters.joinToString { it.name } +
             ". Methods returning Media: " +
-            methods.filter { it.returnType == MEDIA_CLASS }.joinToString { "${it.name}${it.parameterTypes}" },
+            methods.filter { it.returnType == media }.joinToString { "${it.name}${it.parameterTypes}" },
     )
 }
 

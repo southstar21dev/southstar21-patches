@@ -76,8 +76,8 @@ public final class DisableReelsPatch {
         return false;
     }
 
-    // The three methods below are overwritten by the patch to call Instagram's obfuscated
-    // getters.
+    // The methods below are overwritten by the patch to call Instagram's obfuscated getters, or
+    // to name an obfuscated class.
 
     /** FeedItem's type, an enum such as MEDIA, AD or CLIPS_NETEGO. */
     @SuppressWarnings("unused")
@@ -95,6 +95,12 @@ public final class DisableReelsPatch {
     @SuppressWarnings("unused")
     public static Object productType(Object media) {
         return null;
+    }
+
+    /** The name of Instagram's class for a post, which 459 obfuscated. The patch makes this return it. */
+    @SuppressWarnings("unused")
+    public static String mediaClassName() {
+        return "com.instagram.feed.media.Media";
     }
 
     // region Home feed
@@ -148,7 +154,7 @@ public final class DisableReelsPatch {
 
     private static final int MAX_DEPTH = 6;
     private static final int MAX_VISITED = 400;
-    private static final String MEDIA_CLASS = "com.instagram.feed.media.Media";
+    private static final String MEDIA_CLASS = mediaClassName();
     private static final Map<Class<?>, Field[]> fieldCache = new HashMap<>();
 
     /** Called with each Explore grid section Instagram parses. Returning null drops it. */
