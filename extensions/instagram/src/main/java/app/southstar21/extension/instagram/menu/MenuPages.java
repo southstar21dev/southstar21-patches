@@ -19,6 +19,7 @@ import android.widget.LinearLayout;
 import android.widget.TextView;
 import android.widget.Toast;
 import app.southstar21.extension.shared.settings.Fluid;
+import app.southstar21.extension.shared.settings.SpringSwitch;
 import app.southstar21.extension.shared.settings.Icons;
 import app.southstar21.extension.shared.settings.Motion;
 import java.util.ArrayList;
@@ -389,7 +390,7 @@ final class MenuPages {
         pair.addView(oursTile, new LinearLayout.LayoutParams(dp(68), dp(68)));
         pair.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS);
         header.addView(pair);
-        TextView title = Fluid.text(settingsMenu.activity, name, 28, p.text, Fluid.BOLD);
+        TextView title = Fluid.text(settingsMenu.activity, name, 28, p.text, Fluid.SEMIBOLD);
         title.setLetterSpacing(-0.02f);
         title.setTag("bar_anchor");
         title.setGravity(Gravity.CENTER);
@@ -529,7 +530,7 @@ final class MenuPages {
 
         if (installed) {
             list.addView(settingsMenu.sectionHeader(null));
-            TextView open = Fluid.text(settingsMenu.activity, "Open " + name + " settings", 16, p.text, Fluid.BOLD);
+            TextView open = Fluid.text(settingsMenu.activity, "Open " + name + " settings", 17, p.text, Fluid.REGULAR);
             open.setGravity(Gravity.CENTER);
             open.setMinHeight(dp(54));
             open.setCompoundDrawablesRelativeWithIntrinsicBounds(null, null,
@@ -587,7 +588,7 @@ final class MenuPages {
         words.setOrientation(LinearLayout.VERTICAL);
         LinearLayout nameRow = new LinearLayout(settingsMenu.activity);
         nameRow.setGravity(Gravity.CENTER_VERTICAL);
-        nameRow.addView(Fluid.text(settingsMenu.activity, o.topic, 16, p.text, Fluid.BOLD));
+        nameRow.addView(Fluid.text(settingsMenu.activity, o.topic, 17, p.text, Fluid.REGULAR));
         if (o.crash) {
             TextView crash = Fluid.betaBadge(settingsMenu.activity, p);
             crash.setText("Crashes");
@@ -672,7 +673,7 @@ final class MenuPages {
         top.addView(tile, new LinearLayout.LayoutParams(dp(34), dp(34)));
         LinearLayout words = new LinearLayout(settingsMenu.activity);
         words.setOrientation(LinearLayout.VERTICAL);
-        TextView theirs = Fluid.text(settingsMenu.activity, k.theirs, 16, p.text, Fluid.BOLD);
+        TextView theirs = Fluid.text(settingsMenu.activity, k.theirs, 17, p.text, Fluid.REGULAR);
         words.addView(theirs);
         TextView ours = Fluid.text(settingsMenu.activity, k.ours, 13, p.sub, Typeface.DEFAULT);
         ours.setCompoundDrawablesRelativeWithIntrinsicBounds(
@@ -683,7 +684,7 @@ final class MenuPages {
         LinearLayout.LayoutParams wordsLp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
         wordsLp.setMarginStart(dp(12));
         top.addView(words, wordsLp);
-        ImageView chev = settingsMenu.chevron();
+        ImageView chev = settingsMenu.disclosure();
         top.addView(chev);
         row.addView(top);
 
@@ -776,19 +777,31 @@ final class MenuPages {
         offHint.setVisibility(patch.enabled.get() ? View.GONE : View.VISIBLE);
         ImageView tile = new ImageView(settingsMenu.activity);
         tile.setImageDrawable(PatchIcons.tile(patch, settingsMenu.density, 34));
-        View[] master = new View[1];
         settingsMenu.helpPatch = patch;
-        master[0] = settingsMenu.rowKit.switchRow(patch.enabled, patch.title, patch.stateWord(), enabled -> {
+        // The patch's own switch as the On bar, with its colored icon (which flies in from the
+        // home row), its state word and its "?". A long press opens its menu like any row's.
+        BooleanSetting enabledSetting = patch.enabled;
+        SpringSwitch toggle = new SpringSwitch(settingsMenu.activity, settingsMenu.dark, settingsMenu.pal().accent);
+        toggle.setChecked(enabledSetting.get(), false);
+        toggle.setContentDescription(patch.title);
+        toggle.setListener(enabled -> {
+            enabledSetting.set(enabled);
+            settingsMenu.trackChange(enabledSetting, !enabled, enabled);
+            settingsMenu.refreshDots(enabledSetting);
             settingsMenu.updateMasterWord();
             settingsMenu.setEnabled(dependent, enabled);
             settingsMenu.refreshApplies();
             if (enabled) Motion.collapse(offHint);
             else Motion.expand(offHint);
-        }, tile, 34, 0, true);
-        settingsMenu.masterRow = master[0];
+        });
+        LinearLayout main = Fluid.onBar(settingsMenu.activity, settingsMenu.pal(), toggle, tile, 34);
+        if (!TextUtils.isEmpty(enabledSetting.help)) {
+            Fluid.onBarExtra(main, settingsMenu.helpButton(patch.title, enabledSetting));
+        }
+        settingsMenu.attachLongPress(main, enabledSetting);
+        settingsMenu.masterRow = main;
         settingsMenu.masterPatch = patch;
-        LinearLayout main = settingsMenu.cardView();
-        main.addView(master[0]);
+        settingsMenu.updateMasterWord();
         LinearLayout.LayoutParams mainLp = matchWrap();
         mainLp.topMargin = dp(12);
         list.addView(main, mainLp);
@@ -819,7 +832,7 @@ final class MenuPages {
             View space = settingsMenu.sectionHeader(null);
             list.addView(space);
             LinearLayout customize = settingsMenu.cardView();
-            customize.addView(settingsMenu.rowKit.navigationRow(patch.glyph, patch.color, page.title, page.summary,
+            customize.addView(settingsMenu.rowKit.navigationRow(page.title, page.summary,
                     "", () -> settingsMenu.push(() -> buildCustomizePage(patch, page), true)));
             list.addView(customize);
             dependent.add(space);
@@ -891,7 +904,7 @@ final class MenuPages {
     /** A row of "Something wrong?": a line icon, words, a count pill if asked for, and a chevron. */
     private View footerRow(String icon, String title, String summary, TextView[] pill, Runnable onClick) {
         Fluid.Palette p = settingsMenu.pal();
-        LinearLayout row = settingsMenu.settingRow(settingsMenu.lineIcon(icon), 22, 0);
+        LinearLayout row = settingsMenu.settingRow(null, 22, 0);
         row.setMinimumHeight(dp(62));
         row.addView(settingsMenu.labels(title, summary, false), new LinearLayout.LayoutParams(0,
                 ViewGroup.LayoutParams.WRAP_CONTENT, 1f));

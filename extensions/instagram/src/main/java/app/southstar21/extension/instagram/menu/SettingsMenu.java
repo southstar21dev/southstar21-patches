@@ -238,6 +238,15 @@ public final class SettingsMenu {
 
     private SettingsMenu(Activity activity) {
         this.activity = activity;
+        // The menu's switches and sliders follow the bar: glass with the Liquid Glass bar, solid
+        // with the solid one (or without the bar's patch).
+        Fluid.setControlStyle(() -> app.southstar21.extension.instagram.liquidglass.LiquidGlassNavBarPatch.isIncluded()
+                && !app.southstar21.extension.instagram.liquidglass.LiquidGlassNavBarPatch.solidChosen());
+        // And their color is the user's: Look's accent while Look is on, else the menu's blue.
+        android.content.Context appContext = activity.getApplicationContext();
+        Fluid.setAccentSource(() -> app.southstar21.extension.instagram.look.LookPatch.isIncluded()
+                && app.southstar21.extension.instagram.look.LookPatch.SETTINGS.enabled.get()
+                ? app.southstar21.extension.instagram.look.LookSettings.read(appContext).accent : 0);
         this.density = activity.getResources().getDisplayMetrics().density;
         int mode = activity.getResources().getConfiguration().uiMode & Configuration.UI_MODE_NIGHT_MASK;
         this.dark = mode == Configuration.UI_MODE_NIGHT_YES;
@@ -367,6 +376,8 @@ public final class SettingsMenu {
             PatchSettings patch = startOnPatch;
             push(() -> pageBuilders.buildPatchPage(patch), false);
         }
+        // The first page's rows arrive one by one as the menu grows open, like any page opened later.
+        cascadeTopPage(OPEN_MS / 4);
         root.setAlpha(0f);
         // Recreated under it (a new system theme): the menu goes with its activity, not leaked.
         BottomSheet.dismissWithActivity(activity, dialog);
@@ -686,6 +697,8 @@ public final class SettingsMenu {
             stash(previous, keep);
         }
         if (!animate || previous == null) return;
+        // The rows follow the page in, one by one (only on a forward open, never on back or a rebuild).
+        if (reveal == null) cascadeTopPage(PUSH_MS / 5);
         if (from != null) flyIconAfterLayout(view, from, view.findViewWithTag("shared_icon"));
 
         float width = pages.getWidth() > 0 ? pages.getWidth() : activity.getResources().getDisplayMetrics().widthPixels;
@@ -696,6 +709,16 @@ public final class SettingsMenu {
                 .withEndAction(this::animationDone).start();
         previous.animate().translationX(-slide() * width * 0.3f).alpha(0.6f).setDuration(PUSH_MS).setInterpolator(ease())
                 .withEndAction(() -> stash(previous, keep)).start();
+    }
+
+    /** Lets the rows of the page on top arrive one by one ({@link Motion#cascade}), {@code delayMs} from now. */
+    private void cascadeTopPage(long delayMs) {
+        if (pages.getChildCount() == 0) return;
+        View top = pages.getChildAt(pages.getChildCount() - 1);
+        ScrollView scroll = top instanceof ViewGroup ? findScroll((ViewGroup) top) : null;
+        if (scroll != null && scroll.getChildAt(0) instanceof ViewGroup) {
+            Motion.cascade((ViewGroup) scroll.getChildAt(0), delayMs);
+        }
     }
 
     /** Which way a page slides in from: 1 from the right, -1 from the left when laid out right to left. */
@@ -1167,17 +1190,15 @@ public final class SettingsMenu {
     }
 
     /**
-     * A round button for the top of a page, on its glass band: a see-through fill with a bright
-     * edge, and a thin line icon ({@link PatchIcons#line}) such as "back", "close", "help" or "search".
+     * A button for the top of a page, with a thin line icon ({@link PatchIcons#line}) such as
+     * "back", "close", "help" or "search". Back and close are round pieces of glass on the page's
+     * glass band; the page's other actions are their plain icon.
      */
     View topButton(String kind, String description, Runnable action) {
         Fluid.Palette p = pal();
         FrameLayout b = new FrameLayout(activity);
-        GradientDrawable bg = new GradientDrawable();
-        bg.setShape(GradientDrawable.OVAL);
-        bg.setColor(p.glassFill);
-        bg.setStroke(Math.max(1, dp(1)), p.glassRim);
-        b.setBackground(bg);
+        if ("back".equals(kind) || "close".equals(kind)) Fluid.floatingDisc(activity, p, b);
+        else b.setBackground(Fluid.pressWash(activity, p, true));
         ImageView icon = new ImageView(activity);
         icon.setImageDrawable(PatchIcons.line(kind, p.icon, density, 22, 2f));
         b.addView(icon, new FrameLayout.LayoutParams(dp(22), dp(22), Gravity.CENTER));
@@ -1286,14 +1307,16 @@ public final class SettingsMenu {
             fieldLp.setMarginEnd(right > 0 ? dp(right + 8) : 0);
             bar.addView(barField, fieldLp);
         } else if (barTitle != null) {
-            barTitleView = Fluid.text(activity, barTitle, 17, p.text, Fluid.BOLD);
+            // Small, at the start right after the back button.
+            barTitleView = Fluid.text(activity, barTitle, 20, p.text, Fluid.SEMIBOLD);
             barTitleView.setSingleLine(true);
             barTitleView.setEllipsize(TextUtils.TruncateAt.END);
-            barTitleView.setGravity(Gravity.CENTER);
+            barTitleView.setGravity(Gravity.START | Gravity.CENTER_VERTICAL);
             barTitleView.setAlpha(0f);
             FrameLayout.LayoutParams titleLp = new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
-                    ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.CENTER);
-            titleLp.leftMargin = titleLp.rightMargin = dp(Math.max(44, right) + 12);
+                    ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.START | Gravity.CENTER_VERTICAL);
+            titleLp.setMarginStart(dp(44 + 12));
+            titleLp.setMarginEnd(dp(right + 12));
             bar.addView(barTitleView, titleLp);
         }
         page.addView(bar, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(48), Gravity.TOP));
@@ -1342,7 +1365,7 @@ public final class SettingsMenu {
         int searchable = searchIndex().size();
         if (searchable > 0) {
             View search = searchPill("Search " + searchable + (searchable == 1 ? " setting" : " settings"));
-            LinearLayout.LayoutParams searchLp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(48));
+            LinearLayout.LayoutParams searchLp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(52));
             searchLp.topMargin = dp(14);
             list.addView(search, searchLp);
         }
@@ -1509,7 +1532,7 @@ public final class SettingsMenu {
     LinearLayout homeCard() {
         LinearLayout card = new LinearLayout(activity);
         card.setOrientation(LinearLayout.VERTICAL);
-        card.setBackground(Fluid.card(activity, pal(), 24));
+        card.setBackground(Fluid.card(activity, pal(), Fluid.CARD_RADIUS));
         card.setClipToOutline(true);
         card.setPadding(0, dp(4), 0, dp(4));
         return card;
@@ -1522,16 +1545,16 @@ public final class SettingsMenu {
             space.setLayoutParams(new LinearLayout.LayoutParams(1, dp(20)));
             return space;
         }
-        TextView t = Fluid.text(activity, title, 14, pal().sub, Fluid.MEDIUM);
-        // The list is inset 16dp already: 32dp from the screen's edge, like the cards' text.
-        t.setPadding(dp(16), dp(22), dp(16), dp(10));
+        TextView t = Fluid.text(activity, title, 14, pal().sub, Fluid.SEMIBOLD);
+        // The list is inset 16dp already: 30dp from the screen's edge.
+        t.setPadding(dp(14), dp(24), dp(14), dp(8));
         return t;
     }
 
     View homeFootnote(String value) {
         TextView t = Fluid.text(activity, value, 13, pal().sub, Typeface.DEFAULT);
         t.setLineSpacing(0f, 1.2f);
-        t.setPadding(dp(16), dp(10), dp(16), 0);
+        t.setPadding(dp(14), dp(10), dp(14), 0);
         return t;
     }
 
@@ -1541,8 +1564,8 @@ public final class SettingsMenu {
         line.setBackgroundColor(pal().div);
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
                 Dims.hairline(density));
-        lp.setMarginStart(dp(pastTile ? 64 : 56));
-        lp.setMarginEnd(dp(20));
+        lp.setMarginStart(dp(64));
+        lp.setMarginEnd(dp(22));
         line.setLayoutParams(lp);
         return line;
     }
@@ -1557,8 +1580,9 @@ public final class SettingsMenu {
     }
 
     /**
-     * A row of the home: a patch's colored tile (or a thin line icon), its name and a line under it,
-     * a value and a chevron. Its icon flies into the page it opens.
+     * A row of the home: a patch's colored tile (or a thin line icon on a soft round backing), its
+     * name in plain words, and under it its value in the accent or else a grey line. Its tile flies
+     * into the page it opens.
      */
     private View homeRow(android.graphics.drawable.Drawable iconDrawable, boolean tile, String title, String sub,
                          String value, int titleColor, boolean chevron, Runnable onClick) {
@@ -1574,25 +1598,34 @@ public final class SettingsMenu {
         Fluid.Palette p = pal();
         LinearLayout row = new LinearLayout(activity);
         row.setGravity(Gravity.CENTER_VERTICAL);
-        row.setMinimumHeight(dp(chevron || sub != null ? 62 : 56));
-        row.setPaddingRelative(dp(tile ? 16 : 20), dp(8), dp(18), dp(8));
+        row.setMinimumHeight(dp(62));
+        row.setPaddingRelative(dp(16), dp(10), dp(20), dp(10));
 
         ImageView icon = new ImageView(activity);
         icon.setImageDrawable(iconDrawable);
-        // Only a patch's tile flies to and from its page's header.
-        if (tile) icon.setTag("row_icon:" + title);
-        int size = tile ? 34 : 22;
-        row.addView(icon, new LinearLayout.LayoutParams(dp(size), dp(size)));
+        if (tile) {
+            // Only a patch's tile flies to and from its page's header.
+            icon.setTag("row_icon:" + title);
+            row.addView(icon, new LinearLayout.LayoutParams(dp(34), dp(34)));
+        } else {
+            row.addView(Fluid.iconWell(activity, p, iconDrawable, 34, 18), new LinearLayout.LayoutParams(dp(34), dp(34)));
+        }
 
         LinearLayout words = new LinearLayout(activity);
         words.setOrientation(LinearLayout.VERTICAL);
-        TextView name = Fluid.text(activity, title, 16, titleColor, Fluid.BOLD);
+        TextView name = Fluid.text(activity, title, 17, titleColor, Fluid.REGULAR);
         name.setSingleLine(true);
         name.setEllipsize(TextUtils.TruncateAt.END);
         View head = beta ? withBetaBadge(name) : name;
         words.addView(stopped ? withStoppedDot(head) : head);
-        if (!TextUtils.isEmpty(sub)) {
-            TextView line = Fluid.text(activity, sub, 13, p.sub, Typeface.DEFAULT);
+        // Rows that open something show no arrow: the whole row is the button.
+        if (!TextUtils.isEmpty(value)) {
+            TextView v = Fluid.value(activity, value, p);
+            v.setSingleLine(true);
+            v.setEllipsize(TextUtils.TruncateAt.END);
+            words.addView(v);
+        } else if (!TextUtils.isEmpty(sub)) {
+            TextView line = Fluid.text(activity, sub, 14, p.sub, Typeface.DEFAULT);
             line.setSingleLine(true);
             line.setEllipsize(TextUtils.TruncateAt.END);
             line.setPadding(0, dp(3), 0, 0);
@@ -1602,31 +1635,8 @@ public final class SettingsMenu {
         wordsLp.setMarginStart(dp(14));
         row.addView(words, wordsLp);
 
-        if (!TextUtils.isEmpty(value)) {
-            TextView v = Fluid.text(activity, value, 14, p.sub, Typeface.DEFAULT);
-            if (value.length() > 6) {
-                // A longer word ("Nothing picked") wraps beside the name instead of squeezing it.
-                v.setMaxWidth(dp(66));
-                v.setMaxLines(2);
-                v.setGravity(Gravity.END);
-            } else {
-                v.setSingleLine(true);
-            }
-            LinearLayout.LayoutParams valueLp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT,
-                    ViewGroup.LayoutParams.WRAP_CONTENT);
-            valueLp.setMarginStart(dp(10));
-            row.addView(v, valueLp);
-        }
-        if (chevron) {
-            ImageView chev = new ImageView(activity);
-            chev.setImageDrawable(PatchIcons.line("chev", dark ? SystemColors.CHEVRON_ON_DARK : p.off, density, 16, 2.4f));
-            LinearLayout.LayoutParams chevLp = new LinearLayout.LayoutParams(dp(16), dp(16));
-            chevLp.setMarginStart(dp(10));
-            row.addView(chev, chevLp);
-        }
-
         row.setBackground(rowHighlight());
-        dipOnPress(row, icon, 0.92f);
+        if (tile) dipOnPress(row, icon, 0.92f);
         row.setOnClickListener(v -> {
             if (animating) return;
             sharedIcon = tile ? icon : null;
@@ -1643,10 +1653,11 @@ public final class SettingsMenu {
         pill.setGravity(Gravity.CENTER_VERTICAL);
         GradientDrawable shape = new GradientDrawable();
         shape.setColor(p.card);
-        shape.setCornerRadius(dp(24));
+        shape.setCornerRadius(dp(26));
+        // The same bright edge as the cards.
         shape.setStroke(Math.max(1, dp(1)), p.rim);
         pill.setBackground(shape);
-        pill.setPadding(dp(18), 0, dp(18), 0);
+        pill.setPadding(dp(20), 0, dp(20), 0);
         ImageView glass = new ImageView(activity);
         glass.setImageDrawable(PatchIcons.line("search", p.sub, density, 20, 2.2f));
         pill.addView(glass, new LinearLayout.LayoutParams(dp(20), dp(20)));
@@ -1692,10 +1703,15 @@ public final class SettingsMenu {
                 if (checked) Motion.expand(child);
                 else Motion.collapse(child);
             }
-        }, lineIcon(LineIcons.forSetting(setting)), 22, indent, true);
+        }, null, 22, indent, true);
     }
 
     /** Rebuilds the visible page in place, e.g. after a reset. */
+    /** The page on top, or null. */
+    View topPage() {
+        return pages.getChildCount() > 0 ? pages.getChildAt(pages.getChildCount() - 1) : null;
+    }
+
     void replaceTop() {
         Page page = stack.peek();
         if (page == null) return;
@@ -1765,7 +1781,7 @@ public final class SettingsMenu {
         LinearLayout labels = new LinearLayout(activity);
         labels.setOrientation(LinearLayout.VERTICAL);
         labels.setPaddingRelative(dp(14), 0, 0, 0);
-        restartTitle = Fluid.text(activity, "Restart required", 15, kit.text, Fluid.BOLD);
+        restartTitle = Fluid.text(activity, "Restart required", 15, kit.text, Fluid.SEMIBOLD);
         restartTitle.setSingleLine(true);
         restartTitle.setEllipsize(TextUtils.TruncateAt.END);
         labels.addView(restartTitle);
@@ -1862,11 +1878,11 @@ public final class SettingsMenu {
 
     // region Building blocks
 
-    /** A solid rounded card with a thin light edge, for a group of rows. */
+    /** A solid card with big round corners, for a group of rows. */
     LinearLayout cardView() {
         LinearLayout cardView = new LinearLayout(activity);
         cardView.setOrientation(LinearLayout.VERTICAL);
-        cardView.setBackground(Fluid.card(activity, pal(), 24));
+        cardView.setBackground(Fluid.card(activity, pal(), Fluid.CARD_RADIUS));
         cardView.setPadding(0, dp(4), 0, dp(4));
         cardView.setClipToOutline(true);
         return cardView;
@@ -1879,8 +1895,8 @@ public final class SettingsMenu {
             space.setLayoutParams(new LinearLayout.LayoutParams(1, dp(20)));
             return space;
         }
-        TextView header = Fluid.text(activity, title, 14, pal().sub, Fluid.MEDIUM);
-        header.setPadding(dp(16), dp(22), dp(16), dp(10));
+        TextView header = Fluid.text(activity, title, 14, pal().sub, Fluid.SEMIBOLD);
+        header.setPadding(dp(14), dp(24), dp(14), dp(8));
         return header;
     }
 
@@ -1892,11 +1908,11 @@ public final class SettingsMenu {
     TextView footnote(String value) {
         TextView footer = Fluid.text(activity, value, 13, pal().sub, Typeface.DEFAULT);
         footer.setLineSpacing(0, 1.2f);
-        footer.setPadding(dp(16), dp(10), dp(16), 0);
+        footer.setPadding(dp(14), dp(10), dp(14), 0);
         return footer;
     }
 
-    /** The page's big bold title on the left, with a line under it. */
+    /** The page's large title on the left, with room above it and a line under it. */
     View bigTitle(String title, String sub) {
         return bigTitle(title, sub, false);
     }
@@ -1906,14 +1922,14 @@ public final class SettingsMenu {
         Fluid.Palette p = pal();
         LinearLayout box = new LinearLayout(activity);
         box.setOrientation(LinearLayout.VERTICAL);
-        box.setPadding(dp(8), dp(4), dp(8), dp(6));
+        box.setPadding(dp(12), dp(Fluid.TITLE_ROOM), dp(12), dp(10));
         TextView name = Fluid.title(activity, title, p);
         name.setTag("bar_anchor");
         box.addView(beta ? withBetaBadge(name) : name);
         if (!TextUtils.isEmpty(sub)) {
-            TextView line = Fluid.text(activity, sub, 14, p.sub, Typeface.DEFAULT);
+            TextView line = Fluid.text(activity, sub, 15, p.sub, Typeface.DEFAULT);
             line.setLineSpacing(0, 1.2f);
-            line.setPadding(0, dp(8), 0, 0);
+            line.setPadding(0, dp(10), 0, 0);
             box.addView(line);
         }
         return box;
@@ -1964,38 +1980,26 @@ public final class SettingsMenu {
         LinearLayout row = new LinearLayout(activity);
         row.setGravity(Gravity.CENTER_VERTICAL);
         row.setMinimumHeight(minHeight);
-        row.setPaddingRelative(dp(16), dp(8), dp(18), dp(8));
+        row.setPaddingRelative(dp(16), dp(10), dp(20), dp(10));
         return row;
     }
 
     /**
-     * A setting's row: its icon (a thin line icon, or a patch's tile), then whatever's added after
-     * it: the words and a control at the end.
+     * A setting's row: a patch's tile when it has one (rows inside a page have no icon), then
+     * whatever's added after it: the words and a control at the end.
      */
     LinearLayout settingRow(View lead, int leadDp, int indent) {
         LinearLayout row = new LinearLayout(activity);
         row.setGravity(Gravity.CENTER_VERTICAL);
         row.setMinimumHeight(dp(62));
-        row.setPaddingRelative(dp((leadDp > 22 ? 16 : 20) + indent), dp(8), dp(18), dp(8));
+        row.setPaddingRelative(dp((leadDp > 22 ? 16 : 18) + indent), dp(10), dp(20), dp(10));
         if (lead != null) {
             LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(dp(leadDp), dp(leadDp));
-            lp.setMarginEnd(dp(14));
+            lp.setMarginEnd(dp(16));
             row.addView(lead, lp);
         }
         row.setBackground(ripple());
         return row;
-    }
-
-    /** A thin line icon in the text color, for a row. */
-    ImageView lineIcon(String kind) {
-        return lineIcon(kind, pal().icon);
-    }
-
-    ImageView lineIcon(String kind, int color) {
-        ImageView icon = new ImageView(activity);
-        icon.setImageDrawable(LineIcons.drawable(activity, kind, color, 22));
-        icon.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
-        return icon;
     }
 
     View iconView(Icons.Glyph glyph, int color, int sizeDp) {
@@ -2005,13 +2009,24 @@ public final class SettingsMenu {
         return icon;
     }
 
-    ImageView chevron() {
+    /** An arrow that turns as a row folds open or shut: kept, as it shows which way the row is. */
+    ImageView disclosure() {
         ImageView chev = new ImageView(activity);
-        chev.setImageDrawable(PatchIcons.line("chev", dark ? SystemColors.CHEVRON_ON_DARK : pal().off, density, 16, 2.4f));
+        chev.setImageDrawable(PatchIcons.line("chev", pal().sub, density, 16, 2.4f));
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(dp(16), dp(16));
         lp.setMarginStart(dp(10));
         chev.setLayoutParams(lp);
         return chev;
+    }
+
+    /**
+     * What used to be a row's chevron. Rows that open a page show no arrow now, as in the system's own
+     * settings: the whole row is the button. Kept as an empty view so rows lay out as before.
+     */
+    View chevron() {
+        View none = new View(activity);
+        none.setVisibility(View.GONE);
+        return none;
     }
 
     static LinearLayout.LayoutParams matchWrap() {
@@ -2033,7 +2048,8 @@ public final class SettingsMenu {
         Fluid.Palette p = pal();
         LinearLayout labels = new LinearLayout(activity);
         labels.setOrientation(LinearLayout.VERTICAL);
-        TextView name = Fluid.text(activity, title, 16, p.text, Fluid.BOLD);
+        TextView name = Fluid.text(activity, title, 17, p.text, Fluid.REGULAR);
+        name.setLineSpacing(0, 1.1f);
         if (setting != null) {
             // The dot and the "?" keep their room; a long name wraps in what is left of the row.
             LinearLayout titleRow = new LinearLayout(activity) {
@@ -2064,7 +2080,7 @@ public final class SettingsMenu {
             labels.addView(name);
         }
         if (!TextUtils.isEmpty(summary)) {
-            TextView s = Fluid.text(activity, summary, 13, p.sub, Typeface.DEFAULT);
+            TextView s = Fluid.text(activity, summary, 14, p.sub, Typeface.DEFAULT);
             s.setTag("row_sub");
             s.setLineSpacing(0, 1.15f);
             s.setPaddingRelative(0, dp(3), dp(4), 0);
@@ -2092,13 +2108,14 @@ public final class SettingsMenu {
         return dot;
     }
 
-    /** The patch page's own switch row, which says Off, On or Nothing picked. */
+    /** The patch page's own switch (its On bar), which says Off, On or Nothing picked. */
     View masterRow;
     PatchSettings masterPatch;
 
     void updateMasterWord() {
-        if (masterRow == null || masterPatch == null || !masterRow.isAttachedToWindow()) return;
-        View sub = masterRow.findViewWithTag("row_sub");
+        if (masterRow == null || masterPatch == null) return;
+        View sub = masterRow.findViewWithTag(Fluid.ON_BAR_STATE);
+        if (sub == null) sub = masterRow.findViewWithTag("row_sub");
         if (sub instanceof TextView) ((TextView) sub).setText(masterPatch.stateWord());
     }
 
@@ -2179,14 +2196,18 @@ public final class SettingsMenu {
         return null;
     }
 
-    /** A line between rows, from {@code leftDp} in (where the row's words start) to 20 from the right. */
+    /**
+     * A line between rows, inset 22 from both sides; past a row's icon ({@code leftDp} of 40 or
+     * more) it starts where the row's words start.
+     */
     View dividerView(int leftDp) {
         View line = new View(activity);
         line.setBackgroundColor(pal().div);
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
                 Dims.hairline(density));
-        lp.setMarginStart(dp(leftDp));
-        lp.setMarginEnd(dp(20));
+        // Rows inside a page have no icon now, so their words start at 18.
+        lp.setMarginStart(dp(leftDp >= 40 ? 18 : 22));
+        lp.setMarginEnd(dp(22));
         line.setLayoutParams(lp);
         return line;
     }

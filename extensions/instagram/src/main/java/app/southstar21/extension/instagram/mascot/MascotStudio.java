@@ -1088,7 +1088,7 @@ final class MascotStudio extends StudioBase {
         box.setOrientation(LinearLayout.VERTICAL);
         box.setPadding(dp(16), dp(8), dp(16), dp(6));
         ValueSlider slider = new ValueSlider(activity, p, s, v -> format(s, v),
-                LineIcons.drawable(activity, LineIcons.forSetting(s), p.text, 19), new ValueSlider.Listener() {
+                null, new ValueSlider.Listener() {
             @Override
             public void moved(int value) {
                 put(s, value);

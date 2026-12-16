@@ -567,7 +567,7 @@ final class GlassStudio extends StudioBase {
     private LinearLayout.LayoutParams sliderLp() {
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.WRAP_CONTENT);
-        lp.setMargins(dp(16), dp(6), dp(16), dp(6));
+        lp.setMargins(dp(22), dp(6), dp(22), dp(6));
         return lp;
     }
 

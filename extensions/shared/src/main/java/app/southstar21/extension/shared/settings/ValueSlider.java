@@ -25,8 +25,8 @@ import android.widget.LinearLayout;
 import android.widget.TextView;
 
 /**
- * A number setting's row in the menu: a thick {@link Fluid.PillSlider} with its icon and name
- * inside and its value at the end, and under it the two ends with the default between them.
+ * A number setting's row in the menu: a {@link Fluid.PillSlider}, its icon, name and value on a
+ * line over its track, and under it the two ends with the default between them.
  * <ul>
  *   <li>Drag or tap along it to set it; close to the default it snaps onto it.</li>
  *   <li>Tap the value to type one, in place.</li>
@@ -147,8 +147,10 @@ public final class ValueSlider extends LinearLayout {
                 return super.performAccessibilityAction(host, action, args);
             }
         });
+        // As tall as the slider says, which depends on the control style: never a fixed height
+        // that a change of style would leave too short.
         box.addView(slider, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
-                ViewGroup.LayoutParams.MATCH_PARENT));
+                ViewGroup.LayoutParams.WRAP_CONTENT));
 
         // The value being typed: an accent pill over the slider's value.
         editor = new LinearLayout(context);
@@ -157,6 +159,7 @@ public final class ValueSlider extends LinearLayout {
         editor.setGravity(Gravity.CENTER_VERTICAL);
         editor.setBackground(Fluid.pill(p.accent));
         editor.setPadding(dp(12), 0, dp(12), 0);
+        editor.setElevation(dp(2));
         field = new EditText(context);
         field.setBackground(null);
         field.setPadding(0, 0, 0, 0);
@@ -200,9 +203,11 @@ public final class ValueSlider extends LinearLayout {
                 ? s.unit() : " " + s.unit();
         if (!unit.isEmpty()) editor.addView(Fluid.text(context, unit, 15, Color.WHITE, Fluid.BOLD));
         editor.setVisibility(View.GONE);
+        // Over the value, at the end of the line of words above the track.
         FrameLayout.LayoutParams editorLp = new FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dp(34),
-                Gravity.END | Gravity.CENTER_VERTICAL);
-        editorLp.setMarginEnd(dp(5));
+                Gravity.END | Gravity.TOP);
+        editorLp.setMarginEnd(dp(-6));
+        editorLp.topMargin = dp((Fluid.PillSlider.WORDS_DP - 34) / 2f);
         box.addView(editor, editorLp);
         field.addTextChangedListener(new android.text.TextWatcher() {
             @Override
@@ -247,12 +252,13 @@ public final class ValueSlider extends LinearLayout {
             editor.animate().cancel();
             editor.setVisibility(View.GONE);
         });
-        addView(box, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(44)));
+        addView(box, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT));
 
         // Its ends, and the default between them: a tap on it goes back to it.
         LinearLayout ends = new LinearLayout(context);
         ends.setGravity(Gravity.CENTER_VERTICAL);
-        ends.setPadding(dp(14), dp(2), dp(14), 0);
+        ends.setPadding(0, 0, 0, 0);
         TextView lo = Fluid.text(context, format.format(s.min()), 11, p.sub, Fluid.MEDIUM);
         lo.setSingleLine(true);
         ends.addView(lo, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
@@ -340,7 +346,7 @@ public final class ValueSlider extends LinearLayout {
                         && e.getEventTime() - downAt < ViewConfiguration.getLongPressTimeout();
                 // The value sits at the end of the slider: on its left when laid out right to left.
                 float fromStart = Dims.isRtl(box) ? box.getWidth() - e.getX() : e.getX();
-                if (tap && fromStart > box.getWidth() - dp(76)) {
+                if (tap && fromStart > box.getWidth() - dp(76) && e.getY() < dp(Fluid.PillSlider.WORDS_DP + 4)) {
                     MotionEvent cancel = MotionEvent.obtain(e);
                     cancel.setAction(MotionEvent.ACTION_CANCEL);
                     slider.dispatchTouchEvent(cancel);

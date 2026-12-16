@@ -632,7 +632,7 @@ final class LookStudio extends StudioBase {
         });
         FrameLayout.LayoutParams sliderLp = new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.WRAP_CONTENT);
-        sliderLp.setMargins(dp(16), dp(10), dp(16), dp(4));
+        sliderLp.setMargins(dp(22), dp(10), dp(22), dp(4));
         tintReveal = new Reveal(tintSlider, sliderLp, dp(14), tinted());
         backgrounds.addView(tintReveal.box, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
                 tintReveal.startHeight()));
@@ -658,7 +658,7 @@ final class LookStudio extends StudioBase {
         cornerSample = new CornerSample();
         LinearLayout.LayoutParams sampleLp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
                 dp(112));
-        sampleLp.setMargins(dp(16), dp(10), dp(16), dp(4));
+        sampleLp.setMargins(dp(22), dp(10), dp(22), dp(4));
         shapes.addView(cornerSample, sampleLp);
         postCornerSlider = new Fluid.PillSlider(activity, p, LookSettings.POST_CORNERS.title,
                 LookSettings.POST_CORNERS.min, LookSettings.POST_CORNERS.max, v(LookSettings.POST_CORNERS));
@@ -696,7 +696,7 @@ final class LookStudio extends StudioBase {
         glowSliders.setOrientation(LinearLayout.VERTICAL);
         LinearLayout.LayoutParams pillLp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.WRAP_CONTENT);
-        pillLp.setMargins(dp(16), dp(10), dp(16), dp(4));
+        pillLp.setMargins(dp(22), dp(10), dp(22), dp(4));
         glowSliders.addView(strengthSlider, pillLp);
         glowSliders.addView(spreadSlider, pillLp);
         // Reels and chats only light up with the glow on: hidden with the sliders while it is off.
@@ -1095,7 +1095,7 @@ final class LookStudio extends StudioBase {
         });
         FrameLayout.LayoutParams fieldLp = new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.WRAP_CONTENT);
-        fieldLp.setMargins(dp(16), dp(10), dp(16), dp(4));
+        fieldLp.setMargins(dp(22), dp(10), dp(22), dp(4));
         headerReveal = new Reveal(headerField, fieldLp, dp(14), headerTextCounts() && b(LookPatch.SETTINGS.enabled));
         card.addView(headerReveal.box, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
                 headerReveal.startHeight()));
@@ -1179,7 +1179,7 @@ final class LookStudio extends StudioBase {
         FrameLayout row = new FrameLayout(activity);
         FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.WRAP_CONTENT);
-        lp.setMargins(dp(16), dp(10), dp(16), dp(4));
+        lp.setMargins(dp(22), dp(10), dp(22), dp(4));
         row.addView(slider, lp);
         rows.put(s, row);
         return row;
