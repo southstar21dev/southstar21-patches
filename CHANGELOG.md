@@ -1,3 +1,11 @@
+## [1.8.0-dev.5](https://github.com/southstar21dev/southstar21-patches/compare/v1.8.0-dev.4...v1.8.0-dev.5) (2026-12-16)
+
+### ✨ New Features
+
+* **Instagram - Settings menu:** A new look for the settings menu, with glass switches and sliders ([d295eb6](https://github.com/southstar21dev/southstar21-patches/commit/d295eb634aa4456f90441925a8acee9b03e930f1))
+* **Instagram:** Support Instagram 459.0.0.47.68 ([c08118b](https://github.com/southstar21dev/southstar21-patches/commit/c08118b2e61cf6cd6308bf29aba69cf4dd82f8e5))
+* **YouTube Music - Settings menu:** The settings menu gets the new look, with glass switches and sliders ([1f78a0e](https://github.com/southstar21dev/southstar21-patches/commit/1f78a0e87acc2c8b5f2555b8ae7055106462e6c3))
+
 ## [1.8.0-dev.4](https://github.com/southstar21dev/southstar21-patches/compare/v1.8.0-dev.3...v1.8.0-dev.4) (2026-12-12)
 
 ### 🐛 Bug Fixes

@@ -1,6 +1,6 @@
 {
   "NOTE": "Do NOT manually edit this file. This file is automatically updated when semantic release (release.yml) runs. Manually editing this file can break your releases and break third party tools that use this file.",
-  "version": "1.8.0-dev.4",
+  "version": "1.8.0-dev.5",
   "patches": [
     {
       "name": "Bypass signature check",
@@ -18,7 +18,7 @@
           "formFactor": "MOBILE",
           "targets": [
             {
-              "version": "457.0.0.55.73",
+              "version": "459.0.0.47.68",
               "versionCodes": null,
               "isExperimental": false,
               "minSdk": null,
@@ -52,7 +52,7 @@
           "formFactor": "MOBILE",
           "targets": [
             {
-              "version": "457.0.0.55.73",
+              "version": "459.0.0.47.68",
               "versionCodes": null,
               "isExperimental": false,
               "minSdk": null,
@@ -86,7 +86,7 @@
           "formFactor": "MOBILE",
           "targets": [
             {
-              "version": "457.0.0.55.73",
+              "version": "459.0.0.47.68",
               "versionCodes": null,
               "isExperimental": false,
               "minSdk": null,
@@ -120,7 +120,7 @@
           "formFactor": "MOBILE",
           "targets": [
             {
-              "version": "457.0.0.55.73",
+              "version": "459.0.0.47.68",
               "versionCodes": null,
               "isExperimental": false,
               "minSdk": null,
@@ -262,7 +262,7 @@
           "formFactor": "MOBILE",
           "targets": [
             {
-              "version": "457.0.0.55.73",
+              "version": "459.0.0.47.68",
               "versionCodes": null,
               "isExperimental": false,
               "minSdk": null,
@@ -296,7 +296,7 @@
           "formFactor": "MOBILE",
           "targets": [
             {
-              "version": "457.0.0.55.73",
+              "version": "459.0.0.47.68",
               "versionCodes": null,
               "isExperimental": false,
               "minSdk": null,
@@ -357,7 +357,7 @@
           "formFactor": "MOBILE",
           "targets": [
             {
-              "version": "457.0.0.55.73",
+              "version": "459.0.0.47.68",
               "versionCodes": null,
               "isExperimental": false,
               "minSdk": null,
@@ -519,7 +519,7 @@
           "formFactor": "MOBILE",
           "targets": [
             {
-              "version": "457.0.0.55.73",
+              "version": "459.0.0.47.68",
               "versionCodes": null,
               "isExperimental": false,
               "minSdk": null,
@@ -553,7 +553,7 @@
           "formFactor": "MOBILE",
           "targets": [
             {
-              "version": "457.0.0.55.73",
+              "version": "459.0.0.47.68",
               "versionCodes": null,
               "isExperimental": false,
               "minSdk": null,
@@ -641,7 +641,7 @@
           "formFactor": "MOBILE",
           "targets": [
             {
-              "version": "457.0.0.55.73",
+              "version": "459.0.0.47.68",
               "versionCodes": null,
               "isExperimental": false,
               "minSdk": null,
@@ -675,7 +675,7 @@
           "formFactor": "MOBILE",
           "targets": [
             {
-              "version": "457.0.0.55.73",
+              "version": "459.0.0.47.68",
               "versionCodes": null,
               "isExperimental": false,
               "minSdk": null,
