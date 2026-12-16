@@ -66,7 +66,7 @@ final class MenuRestart {
         LinearLayout labels = new LinearLayout(activity);
         labels.setOrientation(LinearLayout.VERTICAL);
         labels.setPaddingRelative(dp(14), 0, 0, 0);
-        restartTitle = Fluid.text(activity, "Restart required", 15, kit.text, Fluid.BOLD);
+        restartTitle = Fluid.text(activity, "Restart required", 15, kit.text, Fluid.SEMIBOLD);
         restartTitle.setSingleLine(true);
         restartTitle.setEllipsize(TextUtils.TruncateAt.END);
         labels.addView(restartTitle);

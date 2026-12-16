@@ -197,7 +197,7 @@ final class GarageParts {
         LinearLayout row = new LinearLayout(garage.activity);
         row.setGravity(Gravity.CENTER_VERTICAL);
         SliderBox slider = new SliderBox(part, s);
-        row.addView(slider, new LinearLayout.LayoutParams(0, dp(44), 1f));
+        row.addView(slider, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
         LinearLayout.LayoutParams playLp = new LinearLayout.LayoutParams(dp(44), dp(44));
         playLp.setMarginStart(dp(8));
         row.addView(playButton(part, s), playLp);
@@ -319,7 +319,7 @@ final class GarageParts {
                 }
             });
             addView(slider, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
-                    ViewGroup.LayoutParams.MATCH_PARENT));
+                    ViewGroup.LayoutParams.WRAP_CONTENT));
 
             // The value being typed: an accent pill over the slider's value.
             editor = new LinearLayout(garage.activity);
@@ -370,9 +370,11 @@ final class GarageParts {
             TextView unit = Fluid.text(garage.activity, "%".equals(s.unit) ? "%" : " " + s.unit, 15, Color.WHITE, Fluid.BOLD);
             editor.addView(unit);
             editor.setVisibility(View.GONE);
+            // Over the value, at the end of the line of words above the track.
             FrameLayout.LayoutParams editorLp = new FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dp(34),
-                    Gravity.END | Gravity.CENTER_VERTICAL);
-            editorLp.setMarginEnd(dp(5));
+                    Gravity.END | Gravity.TOP);
+            editorLp.setMarginEnd(dp(-6));
+            editorLp.topMargin = dp((Fluid.PillSlider.WORDS_DP - 34) / 2f);
             addView(editor, editorLp);
 
             Runnable commit = () -> {
@@ -476,7 +478,7 @@ final class GarageParts {
                             && e.getEventTime() - downAt < android.view.ViewConfiguration.getLongPressTimeout();
                     // The value is at the end: on the left when laid out right to left.
                     float fromStart = Dims.isRtl(this) ? getWidth() - e.getX() : e.getX();
-                    if (tap && fromStart > getWidth() - dp(76)) {
+                    if (tap && fromStart > getWidth() - dp(76) && e.getY() < dp(Fluid.PillSlider.WORDS_DP + 4)) {
                         // On the value: type one, instead of setting the slider to the far end.
                         MotionEvent cancel = MotionEvent.obtain(e);
                         cancel.setAction(MotionEvent.ACTION_CANCEL);

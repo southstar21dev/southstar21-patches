@@ -302,7 +302,7 @@ final class MenuSearch {
         LinearLayout labels = new LinearLayout(menu.activity);
         labels.setOrientation(LinearLayout.VERTICAL);
         String shownTitle = s == hit.patch.enabled ? hit.patch.title : s.title;
-        TextView title = Fluid.text(menu.activity, shownTitle, 16, p.text, Fluid.BOLD);
+        TextView title = Fluid.text(menu.activity, shownTitle, 17, p.text, Fluid.REGULAR);
         title.setText(highlight(shownTitle, q));
         labels.addView(title);
         String where = hit.studio ? hit.patch.studioTitle + (hit.group != null ? ", " + hit.group : "")

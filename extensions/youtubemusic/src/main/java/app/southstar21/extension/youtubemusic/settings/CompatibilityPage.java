@@ -116,7 +116,7 @@ final class CompatibilityPage {
 
         LinearLayout words = new LinearLayout(activity);
         words.setOrientation(LinearLayout.VERTICAL);
-        TextView name = Fluid.text(activity, clash.setting, 16, p.text, Fluid.BOLD);
+        TextView name = Fluid.text(activity, clash.setting, 17, p.text, Fluid.REGULAR);
         words.addView(name);
         words.addView(line(activity, clash.path(), 13, p.sub, 4));
         words.addView(line(activity, "With " + clash.ours, 13, p.sub, 2));

@@ -73,6 +73,7 @@ final class PreviewCards {
             row.addView(card, lp);
         }
         column.addView(row);
+        column.addView(comingSoonCard(activity, ui, dark));
 
         TextView note = new TextView(activity);
         note.setText(solid
@@ -88,6 +89,45 @@ final class PreviewCards {
         column.addView(note);
         if (!solid) column.addView(garageCard(activity, ui, refresh));
         return column;
+    }
+
+    /**
+     * A third style that isn't here yet: Material 3 Expressive, as a quiet card marked Coming soon
+     * that can't be picked. A tap only says so.
+     */
+    private static View comingSoonCard(Activity activity, Chrome ui, boolean dark) {
+        Fluid.Palette p = new Fluid.Palette(dark);
+        LinearLayout card = new LinearLayout(activity);
+        card.setGravity(android.view.Gravity.CENTER_VERTICAL);
+        card.setMinimumHeight(ui.dp(60));
+        card.setPaddingRelative(ui.dp(20), ui.dp(10), ui.dp(16), ui.dp(10));
+        card.setBackground(Fluid.card(activity, p, Fluid.CARD_RADIUS));
+        LinearLayout words = new LinearLayout(activity);
+        words.setOrientation(LinearLayout.VERTICAL);
+        TextView name = Fluid.text(activity, "Material 3 Expressive", 17, p.text, Fluid.REGULAR);
+        name.setAlpha(0.6f);
+        words.addView(name);
+        TextView sub = Fluid.text(activity, "Bold shapes and springy motion, for the bar and the menu", 14, p.sub,
+                android.graphics.Typeface.DEFAULT);
+        sub.setPadding(0, ui.dp(3), 0, 0);
+        sub.setAlpha(0.8f);
+        words.addView(sub);
+        card.addView(words, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        TextView soon = Fluid.text(activity, "Coming soon", 12, p.accentInk, Fluid.SEMIBOLD);
+        soon.setPadding(ui.dp(10), ui.dp(5), ui.dp(10), ui.dp(5));
+        soon.setBackground(Fluid.pill(p.accentTint));
+        LinearLayout.LayoutParams soonLp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT);
+        soonLp.setMarginStart(ui.dp(10));
+        card.addView(soon, soonLp);
+        card.setContentDescription("Material 3 Expressive style, coming soon");
+        card.setOnClickListener(v -> android.widget.Toast.makeText(activity,
+                "Material 3 Expressive is coming soon", android.widget.Toast.LENGTH_SHORT).show());
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT);
+        lp.topMargin = ui.dp(10);
+        card.setLayoutParams(lp);
+        return card;
     }
 
     /**

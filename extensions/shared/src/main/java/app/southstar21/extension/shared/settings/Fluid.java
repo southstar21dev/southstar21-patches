@@ -48,9 +48,11 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * The menu's building blocks: a big bold title, solid rounded cards with a thin light
- * edge, thick pill sliders with their label inside, segmented controls, round glass buttons and
- * a floating glass bar, all of which give a little when pressed and spring back.
+ * The menu's building blocks: a large title with room above it, solid cards with big round
+ * corners on a light grey page (black in the dark), rows with plain names and their value in the
+ * accent under them, an On bar for a part's own switch, thin sliders with a round thumb,
+ * segmented controls, a floating back button and a floating glass bar. Presses only dip a little
+ * and ease back.
  * <p>
  * It's built to cost no more than the app's own glass bar: cards and controls
  * are flat fills, and the only blur is in {@link Glass}, which re-records what's behind it when
@@ -62,60 +64,170 @@ public final class Fluid {
 
     public static final Typeface BOLD = Typeface.create("sans-serif", Typeface.BOLD);
     public static final Typeface MEDIUM = Typeface.create("sans-serif-medium", Typeface.NORMAL);
+    /** Between medium and bold: page titles, the On bar, chosen tabs. Medium before Android 9. */
+    public static final Typeface SEMIBOLD = Build.VERSION.SDK_INT >= 28
+            ? Typeface.create(Typeface.DEFAULT, 600, false) : MEDIUM;
+    /** A row's name: plain, the size does the work. */
+    public static final Typeface REGULAR = Typeface.create("sans-serif", Typeface.NORMAL);
+
+    /** Corner radius of the cards that hold rows, in dp. */
+    public static final float CARD_RADIUS = 26;
+
+    // region Control style
+
+    /**
+     * Whether switches and sliders are glass: a white capsule thumb that turns to a clear lens of
+     * glass while it's held, as on iOS 26. Otherwise they're solid: a round thumb on a plain track.
+     * Each app says which, once: Instagram follows its bar's style, YouTube Music's bar is always
+     * glass. Read whenever a control draws, so a change shows on the next frame.
+     */
+    public static boolean glassControls() {
+        java.util.function.BooleanSupplier s = controlStyle;
+        try {
+            return s != null && s.getAsBoolean();
+        } catch (Throwable t) {
+            return false;
+        }
+    }
+
+    private static volatile java.util.function.BooleanSupplier controlStyle;
+
+    /**
+     * The user's own color for the menu's accent (switches, sliders, values, the On bar), or 0 for
+     * the menu's blue. Each app says where it comes from, once; read whenever a palette is made.
+     */
+    public static void setAccentSource(java.util.function.IntSupplier source) {
+        accentSource = source;
+    }
+
+    private static volatile java.util.function.IntSupplier accentSource;
+
+    static int userAccent() {
+        java.util.function.IntSupplier s = accentSource;
+        try {
+            return s != null ? s.getAsInt() : 0;
+        } catch (Throwable t) {
+            return 0;
+        }
+    }
+
+    /** Sets what decides {@link #glassControls()}; true from it means glass. */
+    public static void setControlStyle(java.util.function.BooleanSupplier glass) {
+        controlStyle = glass;
+    }
+
+    // endregion
 
     // region Palette
 
     /** The colors of one theme, light or dark. */
     public static final class Palette {
         public final boolean dark;
-        public final int bg, card, text, sub, track, off, idle, seg, segSel, div, accent, icon, tick,
+        public final int bg, card, text, sub, track, off, idle, seg, segSel, div, icon, tick,
                 rim, glassFill, glassRim, scrim, warn;
+        /** The accent: the user's color when the app has one ({@link #setAccentSource}), else blue. */
+        public final int accent;
         /** Red for what can't be taken back: Delete, Discard, Reset all. */
         public final int danger;
-        /** The accent as words: a lighter tint on dark cards, where the accent itself reads dim. */
+        /** The accent as words: a darker tint on light cards and a lighter one on dark cards, so it reads as text. */
         public final int accentInk;
+        /** A soft wash of the accent: the On bar behind a part's own switch while it's on. */
+        public final int accentTint;
+        /** The chosen choice of a segmented control, and the words on it. */
+        public final int segPill, segPillText;
+        /** A line icon's soft round backing in a row. */
+        public final int iconWell;
 
         public Palette(boolean dark) {
             this.dark = dark;
-            accent = 0xFF4F5BD5;
-            accentInk = dark ? 0xFF9BA3F5 : accent;
+            int user = userAccent();
             warn = 0xFFE8590C;
             danger = dark ? 0xFFFF6B6E : 0xFFE5484D;
             if (dark) {
                 bg = Color.BLACK;
                 card = 0xFF1C1C21;
-                text = 0xFFF4F4F8;
-                sub = 0xFFA9A9B4;
-                track = SystemColors.TRACK_DARK;
-                off = SystemColors.OFF_DARK;
+                text = 0xFFF2F2F4;
+                sub = 0xFF9C9CA3;
+                track = 0xFF3A3A3F;
+                off = 0xFF85858C;
                 idle = 0x14FFFFFF;
-                seg = SystemColors.TRACK_DARK;
+                seg = 0xFF26262A;
                 segSel = 0xFF34343C;
-                div = 0x12FFFFFF;
-                icon = 0xFFF4F4F8;
+                div = 0x1AFFFFFF;
+                icon = 0xFFF2F2F4;
                 tick = 0x59FFFFFF;
                 rim = 0x12FFFFFF;
                 glassFill = 0x1FFFFFFF;
                 glassRim = 0x29FFFFFF;
                 scrim = 0x99000000;
+                segPill = 0xFFF2F2F4;
+                segPillText = Color.BLACK;
+                iconWell = 0xFF26262A;
             } else {
                 bg = 0xFFEDEEF2;
                 card = 0xFFF9F9FB;
-                text = SystemColors.INK_ON_LIGHT;
-                sub = 0xFF5C5C66;
-                track = SystemColors.TRACK_LIGHT;
-                off = 0xFFCFCFD6;
-                idle = 0x1F78788C;
-                seg = SystemColors.TRACK_LIGHT;
+                text = 0xFF111114;
+                sub = 0xFF6E6E74;
+                track = 0xFFE4E4E8;
+                off = 0xFFA9A9B0;
+                idle = 0x14000000;
+                seg = 0xFFEFEFF2;
                 segSel = Color.WHITE;
-                div = 0x0F000000;
-                icon = SystemColors.INK_ON_LIGHT;
+                div = 0xFFECECEF;
+                icon = 0xFF111114;
                 tick = 0x38000000;
                 rim = 0xE6FFFFFF;
                 glassFill = 0x8CFFFFFF;
                 glassRim = 0xBFFFFFFF;
-                scrim = 0x520A0C18;
+                scrim = 0x52000000;
+                segPill = 0xFF111114;
+                segPillText = Color.WHITE;
+                iconWell = 0xFFF0F0F3;
             }
+            if (user != 0) {
+                // The user's own color, kept readable: strong enough behind a white thumb and white
+                // words, and as words a shade that reads on the card.
+                accent = fillShade(user | 0xFF000000, dark);
+                accentInk = inkShade(user | 0xFF000000, card, dark);
+                accentTint = ColorMath.mix(card, accent, dark ? 0.24f : 0.13f);
+            } else {
+                accent = dark ? 0xFF4C8DFF : 0xFF3E7BFA;
+                accentInk = dark ? 0xFF7FAEFF : 0xFF2A64E0;
+                accentTint = dark ? 0xFF15233D : 0xFFE6EEFF;
+            }
+        }
+
+        /** {@code c} moved toward black (light) or white (dark) until white on it, or it on black, has contrast. */
+        private static int fillShade(int c, boolean dark) {
+            int out = c;
+            for (int i = 1; i <= 20; i++) {
+                if (dark ? contrast(out, Color.BLACK) >= 3.0 : contrast(Color.WHITE, out) >= 2.6) break;
+                out = ColorMath.mix(c, dark ? Color.WHITE : Color.BLACK, i * 0.05f);
+            }
+            return out;
+        }
+
+        /** {@code c} moved toward black (light) or white (dark) until it reads as words on {@code card}. */
+        private static int inkShade(int c, int card, boolean dark) {
+            int out = c;
+            for (int i = 1; i <= 20; i++) {
+                if (contrast(out, card) >= 4.5) break;
+                out = ColorMath.mix(c, dark ? Color.WHITE : Color.BLACK, i * 0.05f);
+            }
+            return out;
+        }
+
+        private static double luminance(int c) {
+            double[] ch = {Color.red(c) / 255.0, Color.green(c) / 255.0, Color.blue(c) / 255.0};
+            for (int i = 0; i < 3; i++) {
+                ch[i] = ch[i] <= 0.03928 ? ch[i] / 12.92 : Math.pow((ch[i] + 0.055) / 1.055, 2.4);
+            }
+            return 0.2126 * ch[0] + 0.7152 * ch[1] + 0.0722 * ch[2];
+        }
+
+        private static double contrast(int a, int b) {
+            double la = luminance(a), lb = luminance(b);
+            return (Math.max(la, lb) + 0.05) / (Math.min(la, lb) + 0.05);
         }
 
         /** Follows the system's dark theme, like the rest of the menu. */
@@ -198,27 +310,131 @@ public final class Fluid {
         return t;
     }
 
-    /** The page's big bold title, aligned to the start. */
+    /** How much room the big title gets above it, under the page's top buttons, in dp. */
+    public static final int TITLE_ROOM = 44;
+
+    /** The page's big title, aligned to the start: large and semibold, with room above it. */
     public static TextView title(Context context, CharSequence s, Palette p) {
-        TextView t = text(context, s, 32, p.text, BOLD);
-        t.setLetterSpacing(-0.015f);
+        TextView t = text(context, s, 34, p.text, SEMIBOLD);
+        t.setLetterSpacing(-0.01f);
+        t.setLineSpacing(0, 1.05f);
         return t;
     }
 
-    /** A small grey heading over a card. */
+    /** A small grey category name over a card. */
     public static TextView heading(Context context, CharSequence s, Palette p) {
-        TextView t = text(context, s, 14, p.sub, MEDIUM);
-        t.setPadding(dp(context, 32), dp(context, 22), dp(context, 32), dp(context, 10));
+        TextView t = text(context, s, 14, p.sub, SEMIBOLD);
+        t.setPadding(dp(context, 30), dp(context, 24), dp(context, 30), dp(context, 8));
         return t;
     }
 
-    /** A solid card: rounded, with a thin light edge. A plain shape, no shadow or blur. */
+    /**
+     * A card: a soft, near-white fill (near black in the dark) with a thin bright edge that makes it
+     * read as a pane of glass, and large round corners. A plain shape, no shadow or blur. Radii of
+     * 20 dp and up all become {@link #CARD_RADIUS}, so every card in the menu has the same corners;
+     * smaller ones (chips, tiles) keep theirs.
+     */
     public static GradientDrawable card(Context context, Palette p, float radiusDp) {
         GradientDrawable d = new GradientDrawable();
         d.setColor(p.card);
-        d.setCornerRadius(dp(context, radiusDp));
-        d.setStroke(Math.max(1, dp(context, 1)), p.rim);
+        d.setCornerRadius(dp(context, radiusDp >= 20 ? CARD_RADIUS : radiusDp));
+        if (p.rim != 0) d.setStroke(Math.max(1, dp(context, 1)), p.rim);
         return d;
+    }
+
+    /** A setting's current value under its name: in the accent, as words. */
+    public static TextView value(Context context, CharSequence s, Palette p) {
+        TextView t = text(context, s, 14, p.accentInk, Typeface.DEFAULT);
+        t.setLineSpacing(0, 1.15f);
+        t.setPadding(0, dp(context, 3), 0, 0);
+        return t;
+    }
+
+    /**
+     * A thin line icon on a soft round backing, the way rows that open something show their icon.
+     * {@code icon} is drawn at {@code iconDp} in the middle of a {@code sizeDp} disc.
+     */
+    public static FrameLayout iconWell(Context context, Palette p, Drawable icon, float sizeDp, float iconDp) {
+        FrameLayout well = new FrameLayout(context);
+        GradientDrawable disc = new GradientDrawable();
+        disc.setShape(GradientDrawable.OVAL);
+        disc.setColor(p.iconWell);
+        well.setBackground(disc);
+        android.widget.ImageView i = new android.widget.ImageView(context);
+        i.setImageDrawable(icon);
+        i.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+        well.addView(i, new FrameLayout.LayoutParams(dp(context, iconDp), dp(context, iconDp), Gravity.CENTER));
+        well.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+        well.setMinimumWidth(dp(context, sizeDp));
+        well.setMinimumHeight(dp(context, sizeDp));
+        return well;
+    }
+
+    /**
+     * A part's own switch as a wide bar: "On" or "Off" in large words on a pill that takes a wash
+     * of the accent while it's on, the switch at its end. A tap anywhere on the bar flips it, and the
+     * bar follows the switch however it's flipped. Goes at the top of the part's page.
+     */
+    public static LinearLayout onBar(Context context, Palette p, SpringSwitch sw) {
+        return onBar(context, p, sw, null, 0);
+    }
+
+    /**
+     * The On bar with {@code lead} (a part's colored tile, {@code leadDp} across) before the words.
+     * Words added after them with {@link #onBarExtra} (a "?") sit right after "On".
+     */
+    public static LinearLayout onBar(Context context, Palette p, SpringSwitch sw, View lead, float leadDp) {
+        LinearLayout bar = new LinearLayout(context);
+        bar.setGravity(Gravity.CENTER_VERTICAL);
+        bar.setMinimumHeight(dp(context, 62));
+        bar.setPaddingRelative(dp(context, lead != null ? 16 : 26), dp(context, 8), dp(context, 22), dp(context, 8));
+        GradientDrawable bg = pill(sw.isChecked() ? p.accentTint : p.card);
+        if (p.rim != 0) bg.setStroke(Math.max(1, dp(context, 1)), p.rim);
+        bar.setBackground(bg);
+        if (lead != null) {
+            LinearLayout.LayoutParams leadLp = new LinearLayout.LayoutParams(dp(context, leadDp), dp(context, leadDp));
+            leadLp.setMarginEnd(dp(context, 14));
+            bar.addView(lead, leadLp);
+        }
+        LinearLayout words = new LinearLayout(context);
+        words.setGravity(Gravity.CENTER_VERTICAL);
+        words.setTag("on_bar_words");
+        TextView state = text(context, sw.isChecked() ? "On" : "Off", 18, p.text, SEMIBOLD);
+        state.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+        // A page can put its own word here after a flip (e.g. "Nothing picked"): see onBarState.
+        state.setTag(ON_BAR_STATE);
+        words.addView(state);
+        bar.addView(words, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+
+        LinearLayout.LayoutParams swLp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT);
+        swLp.setMarginStart(dp(context, 12));
+        bar.addView(sw, swLp);
+        int[] shown = {sw.isChecked() ? 1 : 0};
+        sw.setBackdrop(sw.isChecked() ? p.accentTint : p.card);
+        sw.watch(on -> {
+            sw.setBackdrop(on ? p.accentTint : p.card);
+            state.setText(on ? "On" : "Off");
+            int from = shown[0] == 1 ? p.accentTint : p.card, to = on ? p.accentTint : p.card;
+            shown[0] = on ? 1 : 0;
+            if (from == to) return;
+            ValueAnimator fade = ValueAnimator.ofFloat(0f, 1f);
+            fade.setDuration(Motion.SHORT);
+            fade.setInterpolator(Motion.EASE);
+            fade.addUpdateListener(a -> bg.setColor(ColorMath.mix(from, to, (float) a.getAnimatedValue())));
+            fade.start();
+        });
+        bar.setOnClickListener(v -> sw.toggle());
+        return bar;
+    }
+
+    /** The tag of an {@link #onBar}'s "On" or "Off", for a page that words its state its own way. */
+    public static final String ON_BAR_STATE = "on_bar_state";
+
+    /** Adds {@code extra} (a small "?" button) right after an {@link #onBar}'s "On" or "Off". */
+    public static void onBarExtra(LinearLayout bar, View extra) {
+        View words = bar.findViewWithTag("on_bar_words");
+        if (words instanceof LinearLayout) ((LinearLayout) words).addView(extra);
     }
 
     /** The color of the "Beta" badge. */
@@ -496,16 +712,16 @@ public final class Fluid {
     }
 
     /**
-     * A round button for the top of a page: a light, see-through fill and a bright edge, meant to
-     * sit on a {@link Glass} band, which does the blurring for all of them at once.
+     * A button for the top of a page. Back is a round piece of glass (see {@link #floatingDisc});
+     * every other action is its plain icon, as page tools are.
      */
     public static View roundButton(Context context, Palette p, Icon kind, String description, Runnable action) {
         FrameLayout b = new FrameLayout(context);
-        GradientDrawable bg = new GradientDrawable();
-        bg.setShape(GradientDrawable.OVAL);
-        bg.setColor(p.glassFill);
-        bg.setStroke(Math.max(1, dp(context, 1)), p.glassRim);
-        b.setBackground(bg);
+        if (kind == Icon.BACK) {
+            floatingDisc(context, p, b);
+        } else {
+            b.setBackground(pressWash(context, p, true));
+        }
         android.widget.ImageView i = new android.widget.ImageView(context);
         i.setImageDrawable(icon(context, kind, p.icon, 22));
         b.addView(i, new FrameLayout.LayoutParams(dp(context, 22), dp(context, 22), Gravity.CENTER));
@@ -520,6 +736,30 @@ public final class Fluid {
         // 44dp across: touches just around it count too.
         reach(b);
         return b;
+    }
+
+    /**
+     * Makes {@code b} the back (or close) button: a round piece of glass, a light see-through fill
+     * with a bright edge, sitting on the page's {@link Glass} band, which does the blurring for it.
+     */
+    public static void floatingDisc(Context context, Palette p, View b) {
+        GradientDrawable bg = new GradientDrawable();
+        bg.setShape(GradientDrawable.OVAL);
+        bg.setColor(p.glassFill);
+        bg.setStroke(Math.max(1, dp(context, 1)), p.glassRim);
+        b.setBackground(bg);
+    }
+
+    /** A soft round wash while pressed, for a plain icon button; nothing at rest. */
+    public static Drawable pressWash(Context context, Palette p, boolean round) {
+        GradientDrawable on = new GradientDrawable();
+        if (round) on.setShape(GradientDrawable.OVAL);
+        on.setColor(p.idle);
+        android.graphics.drawable.StateListDrawable wash = new android.graphics.drawable.StateListDrawable();
+        wash.addState(new int[]{android.R.attr.state_pressed}, on);
+        wash.addState(new int[]{}, new android.graphics.drawable.ColorDrawable(Color.TRANSPARENT));
+        wash.setExitFadeDuration(200);
+        return wash;
     }
 
     /**
@@ -546,10 +786,10 @@ public final class Fluid {
     // region Pill slider
 
     /**
-     * A thick pill slider: the filled part is the accent, its name sits inside on
-     * the start and its value on the end (right to left, it all mirrors). A tap near the end of the
-     * fill and sideways drags set it; vertical drags are left to the page's scrolling. An optional
-     * line through it marks the app's own (or the default) value.
+     * A slider: its name on a line at the start with its value in the accent at the end, and under
+     * them a thin track, filled in the accent up to a round white thumb (right to left, it all
+     * mirrors). A tap near the thumb and sideways drags set it; vertical drags are left to the page's
+     * scrolling. An optional tick across the track marks the app's own (or the default) value.
      */
     public static final class PillSlider extends View {
         public interface Listener {
@@ -571,16 +811,23 @@ public final class Fluid {
         private Runnable onRelease;
         /** A line icon before the label, or null; drawn in the label's color. */
         private Drawable icon;
-        private android.graphics.ColorFilter iconOnTrack, iconOnFill;
+        private android.graphics.ColorFilter iconOnTrack;
         private final Paint trackPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
         private final Paint fillPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
         private final Paint textPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final Paint valuePaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final Paint thumbPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
         private final Paint notchPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
         private final RectF rect = new RectF();
-        private final Path pillPath = new Path();
+        /** The glass style's thumb, and what's under it. */
+        private final GlassKnob glassKnob;
+        private final GlassKnob.Track under = new GlassKnob.Track();
         private final int slop;
         private float downX, downY;
         private boolean dragging, decided;
+        /** Glass style: 0 a white thumb, 1 a clear lens (held; a little past 1 as it springs). */
+        private float lens;
+        private ValueAnimator lensAnim;
 
         public PillSlider(Context context, Palette p, String label, int min, int max, int value) {
             super(context);
@@ -592,11 +839,38 @@ public final class Fluid {
             this.value = clamp(value);
             trackPaint.setColor(p.track);
             fillPaint.setColor(p.accent);
-            textPaint.setTypeface(BOLD);
+            textPaint.setTypeface(REGULAR);
+            valuePaint.setTypeface(SEMIBOLD);
+            valuePaint.setColor(p.accentInk);
+            thumbPaint.setColor(Color.WHITE);
+            // A soft shadow under the thumb; drawn on the GPU from Android 9, before it needs a software layer.
+            thumbPaint.setShadowLayer(3 * density, 0, density, p.dark ? 0x66000000 : 0x40000000);
+            if (Build.VERSION.SDK_INT < 28) setLayerType(LAYER_TYPE_SOFTWARE, null);
             notchPaint.setColor(p.tick);
+            glassKnob = new GlassKnob(density);
+            // Like iOS's, it draws the fill's end forward a little as it passes over it.
+            glassKnob.setMagnify(1.18f);
             slop = ViewConfiguration.get(context).getScaledTouchSlop();
             setFocusable(true);
             setClickable(true);
+        }
+
+        /** Glass style: the thumb clears to a lens while held, and back to white after. */
+        private void setLens(boolean held) {
+            float target = held ? 1f : 0f;
+            if (lensAnim != null) lensAnim.cancel();
+            if (!glassControls() || lens == target) {
+                lens = target;
+                return;
+            }
+            lensAnim = ValueAnimator.ofFloat(lens, target);
+            lensAnim.setDuration(held ? GlassKnob.SWELL_IN_MS : GlassKnob.SWELL_OUT_MS);
+            lensAnim.setInterpolator(GlassKnob.SWELL);
+            lensAnim.addUpdateListener(a -> {
+                lens = (float) a.getAnimatedValue();
+                invalidate();
+            });
+            lensAnim.start();
         }
 
         public void setListener(Listener listener) {
@@ -623,26 +897,53 @@ public final class Fluid {
             invalidate();
         }
 
-        /**
-         * Puts a line icon before the label, inside the pill: in the text color on the track and
-         * white where the fill covers it, like the words. Null for none.
-         */
+        /** Puts a line icon before the name, in the text color. Null for none. */
         public void setIcon(Drawable icon) {
             this.icon = icon;
             iconOnTrack = new android.graphics.PorterDuffColorFilter(p.text, PorterDuff.Mode.SRC_IN);
-            iconOnFill = new android.graphics.PorterDuffColorFilter(Color.WHITE, PorterDuff.Mode.SRC_IN);
             invalidate();
         }
 
-        /** Where the label starts: after the icon, when there is one. */
         /** {@code v} sp in pixels: the words follow the font size the user picked. */
         private float sp(float v) {
             return TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, v, getResources().getDisplayMetrics());
         }
 
+        /** Where the name starts: after the icon, when there is one. */
         private float labelStart() {
-            return (icon != null ? 16 + 19 + 8 : 16) * density;
+            return icon != null ? (19 + 10) * density : 0f;
         }
+
+        /** The slider's height: its name and value on a line, then the track. */
+        public static final int HEIGHT_DP = 64;
+
+        /**
+         * Its height as drawn now. The glass one is worked out from its knob ({@link GlassKnob}):
+         * room under the track for the swelled lens and its shadow, and above it for the lens, which
+         * may come a little over the bottom of the line of words.
+         */
+        public static int heightDp() {
+            if (!glassControls()) return HEIGHT_DP;
+            return (int) Math.ceil(WORDS_DP - 8 + GlassKnob.reachUp(LENS_H) + GlassKnob.reachDown(LENS_H));
+        }
+        /** How tall the line of words at the top is: a tap there on the value types one. */
+        public static final int WORDS_DP = 26;
+
+        /**
+         * How far in from either side the thumb's center stops: the track runs between those. The
+         * glass thumb leaves room for its lens, which is wider than the thumb.
+         */
+        private float knob() {
+            // Glass: the swelled lens and its shadow stay inside the slider at either end.
+            return (glassControls() ? GlassKnob.reachX(LENS_W) : 12) * density;
+        }
+
+        private float trackY() {
+            return getHeight() - (glassControls() ? GlassKnob.reachDown(LENS_H) : 18) * density;
+        }
+
+        private static final float THUMB_W = GlassKnob.THUMB_W, THUMB_H = GlassKnob.THUMB_H;
+        private static final float LENS_W = GlassKnob.SLIDER_LENS_W, LENS_H = GlassKnob.SLIDER_LENS_H;
 
         public int value() {
             return value;
@@ -665,79 +966,103 @@ public final class Fluid {
 
         @Override
         protected void onMeasure(int widthSpec, int heightSpec) {
-            setMeasuredDimension(MeasureSpec.getSize(widthSpec), Dims.dp(density, 44));
+            measuredGlass = glassControls();
+            setMeasuredDimension(MeasureSpec.getSize(widthSpec), Dims.dp(density, heightDp()));
         }
 
         private float fraction(int v) {
             return max == min ? 0f : (v - min) / (float) (max - min);
         }
 
-        @Override
-        protected void onDraw(Canvas canvas) {
-            float w = getWidth(), h = getHeight(), r = h / 2f;
-            rect.set(0, 0, w, h);
-            canvas.drawRoundRect(rect, r, r, trackPaint);
-            boolean rtl = Dims.isRtl(this);
-            pillPath.reset();
-            pillPath.addRoundRect(rect, r, r, Path.Direction.CW);
-            int clip = canvas.save();
-            canvas.clipPath(pillPath);
-            // The fill ends in a straight edge, cut to the pill's round ends.
-            float fill = fraction(value) * w;
-            canvas.drawRect(rtl ? w - fill : 0, 0, rtl ? w : fill, h, fillPaint);
-            // At either end the pill's own end marks stock: a line there would only be a sliver
-            // poking out of the round end.
-            if (stock != Integer.MIN_VALUE && stock > min && stock < max) {
-                // A line where the fill's edge sits at stock, kept clear of the words.
-                float edge = 6 * density;
-                float x = Math.max(edge, Math.min(w - edge, fraction(stock) * w));
-                notchPaint.setColor(x < fill ? 0x73FFFFFF : p.tick);
-                float half = 0.75f * density;
-                textPaint.setTextSize(sp(15));
-                float labelEnd = labelStart() + textPaint.measureText(label);
-                textPaint.setTextSize(sp(14));
-                float valueStart = w - 16 * density - textPaint.measureText(valueText());
-                float gap = 6 * density;
-                boolean onWords = x > 16 * density - gap && x < labelEnd + gap || x > valueStart - gap;
-                // Measured from the start; drawn from the right when mirrored.
-                float drawX = rtl ? w - x : x;
-                if (onWords) {
-                    float textHalf = sp(10);
-                    canvas.drawRect(drawX - half, 0, drawX + half, h / 2f - textHalf, notchPaint);
-                    canvas.drawRect(drawX - half, h / 2f + textHalf, drawX + half, h, notchPaint);
-                } else {
-                    canvas.drawRect(drawX - half, 0, drawX + half, h, notchPaint);
-                }
-            }
-            canvas.restoreToCount(clip);
-            // The words in the page's colors, then again in white on the filled part only, so
-            // a word the fill's edge crosses changes color right at the edge.
-            drawWords(canvas, w, h, p.text, p.sub);
-            int save = canvas.save();
-            canvas.clipRect(rtl ? w - fill : 0, 0, rtl ? w : fill, h);
-            drawWords(canvas, w, h, Color.WHITE, Color.WHITE);
-            canvas.restoreToCount(save);
+        /** Where on the track {@code v} sits, measured from the start edge. */
+        private float knobAt(float f) {
+            float r = knob();
+            return r + f * Math.max(1f, getWidth() - 2 * r);
         }
 
-        private void drawWords(Canvas canvas, float w, float h, int labelColor, int valueColor) {
-            textPaint.setTextSize(sp(15));
-            float base = h / 2f - (textPaint.descent() + textPaint.ascent()) / 2f;
-            textPaint.setColor(labelColor);
+        /** The style it was last measured for: drawn in another, it would not fit its room. */
+        private boolean measuredGlass;
+
+        @Override
+        protected void onDraw(Canvas canvas) {
+            if (glassControls() != measuredGlass) {
+                // The style changed since it was laid out: lay it out again at its new height.
+                requestLayout();
+                return;
+            }
+            float w = getWidth(), r = knob(), y = trackY();
             boolean rtl = Dims.isRtl(this);
+            boolean glass = glassControls();
+            // Glass: a thin track like iOS's.
+            float half = (glass ? 2.25f : 3f) * density;
+            // Glass: iOS's quiet grey track. Both fill with the accent, the user's color.
+            trackPaint.setColor(glass ? GlassKnob.sliderGrey(p.dark) : p.track);
+            fillPaint.setColor(p.accent);
+            // The track, then its filled part up to the thumb.
+            rect.set(r - half, y - half, w - r + half, y + half);
+            canvas.drawRoundRect(rect, half, half, trackPaint);
+            float at = knobAt(fraction(value));
+            float x = rtl ? w - at : at;
+            if (rtl) rect.set(x, y - half, w - r + half, y + half);
+            else rect.set(r - half, y - half, x, y + half);
+            canvas.drawRoundRect(rect, half, half, fillPaint);
+            // The app's own (or the default) value: a short tick across the track.
+            if (stock != Integer.MIN_VALUE && stock > min && stock < max) {
+                float sx = knobAt(fraction(stock));
+                if (rtl) sx = w - sx;
+                boolean covered = rtl ? sx > x : sx < x;
+                notchPaint.setColor(covered ? 0x99FFFFFF : p.tick);
+                float tw = 0.9f * density, th = 6 * density;
+                canvas.drawRect(sx - tw, y - th, sx + tw, y + th, notchPaint);
+            }
+            if (glass) drawGlassThumb(canvas, x, y, r, half, w, rtl);
+            else canvas.drawCircle(x, y, r, thumbPaint);
+            drawWords(canvas, w);
+        }
+
+        /** The glass thumb ({@link GlassKnob}): a white capsule, swelling into a lens while dragged. */
+        private void drawGlassThumb(Canvas canvas, float x, float y, float r, float half, float w, boolean rtl) {
+            under.left = r - half;
+            under.right = w - r + half;
+            under.centerY = y;
+            under.half = half;
+            under.track = trackPaint.getColor();
+            under.fill = fillPaint.getColor();
+            // The lens works left to right: mirrored, it shows the track without its fill's edge.
+            under.fillX = rtl ? -1e6f : x;
+            if (rtl) under.track = fillPaint.getColor();
+            under.bg = p.card;
+            float halfW = (THUMB_W + (LENS_W - THUMB_W) * lens) * density / 2f;
+            float halfH = (THUMB_H + (LENS_H - THUMB_H) * lens) * density / 2f;
+            glassKnob.draw(canvas, x, y, halfW, halfH, lens, under, p.dark);
+        }
+
+        private void drawWords(Canvas canvas, float w) {
+            boolean rtl = Dims.isRtl(this);
+            float lineMid = WORDS_DP * density / 2f;
             if (icon != null) {
-                int size = Dims.dp(density, 19), left = Dims.dp(density, 16);
-                if (rtl) left = Math.round(w) - left - size;
-                int top = Math.round((h - size) / 2f);
+                int size = Dims.dp(density, 19);
+                int left = rtl ? Math.round(w) - size : 0;
+                int top = Math.round(lineMid - size / 2f);
                 icon.setBounds(left, top, left + size, top + size);
-                icon.setColorFilter(labelColor == Color.WHITE ? iconOnFill : iconOnTrack);
+                icon.setColorFilter(iconOnTrack);
                 icon.draw(canvas);
             }
-            canvas.drawText(label, rtl ? w - labelStart() - textPaint.measureText(label) : labelStart(), base, textPaint);
+            textPaint.setTypeface(REGULAR);
+            textPaint.setTextSize(sp(17));
+            textPaint.setColor(p.text);
+            float base = lineMid - (textPaint.descent() + textPaint.ascent()) / 2f;
             String vt = valueText();
-            textPaint.setTextSize(sp(14));
-            float vw = textPaint.measureText(vt);
-            textPaint.setColor(valueColor);
-            canvas.drawText(vt, rtl ? 16 * density : w - 16 * density - vw, base, textPaint);
+            Paint vp = valuePaint;
+            vp.setTextSize(sp(14));
+            float vw = vp.measureText(vt);
+            // The name gives way to the value: cut with an ellipsis if they'd meet.
+            float room = w - labelStart() - vw - 12 * density;
+            String shown = room > 0 ? TextUtils.ellipsize(label, new android.text.TextPaint(textPaint), room,
+                    TextUtils.TruncateAt.END).toString() : "";
+            canvas.drawText(shown, rtl ? w - labelStart() - textPaint.measureText(shown) : labelStart(), base, textPaint);
+            float vBase = lineMid - (vp.descent() + vp.ascent()) / 2f;
+            canvas.drawText(vt, rtl ? 0 : w - vw, vBase, vp);
         }
 
         @SuppressLint("ClickableViewAccessibility")
@@ -750,14 +1075,19 @@ public final class Fluid {
                     downY = e.getY();
                     dragging = false;
                     decided = false;
+                    if (nearKnob(downX)) setLens(true);
                     return true;
                 case MotionEvent.ACTION_MOVE:
                     if (!decided) {
                         float dx = Math.abs(e.getX() - downX), dy = Math.abs(e.getY() - downY);
                         if (dx < slop && dy < slop) return true;
                         decided = true;
-                        if (dy > dx) return false;
+                        if (dy > dx) {
+                            setLens(false);
+                            return false;
+                        }
                         dragging = true;
+                        setLens(true);
                         ViewParent parent = getParent();
                         if (parent != null) parent.requestDisallowInterceptTouchEvent(true);
                     }
@@ -770,6 +1100,7 @@ public final class Fluid {
                     // fall through
                 case MotionEvent.ACTION_CANCEL:
                     dragging = false;
+                    setLens(false);
                     if (onRelease != null) onRelease.run();
                     return true;
                 default:
@@ -784,13 +1115,13 @@ public final class Fluid {
 
         /** Whether {@code x} is within the knob's width and a small margin of where the fill ends. */
         private boolean nearKnob(float x) {
-            float reach = getHeight() / 2f + 8 * density;
-            return Math.abs(fromStart(x) - fraction(value) * getWidth()) <= reach;
+            float reach = knob() + 14 * density;
+            return Math.abs(fromStart(x) - knobAt(fraction(value))) <= reach;
         }
 
         private void setFromX(float x) {
-            float h = getHeight();
-            float f = (fromStart(x) - h / 2f) / Math.max(1f, getWidth() - h);
+            float r = knob();
+            float f = (fromStart(x) - r) / Math.max(1f, getWidth() - 2 * r);
             int v = clamp(Math.round(min + Math.max(0f, Math.min(1f, f)) * (max - min)));
             if (v == value) return;
             value = v;
@@ -836,7 +1167,8 @@ public final class Fluid {
     // region Segmented control
 
     /**
-     * A row of choices in a grey pill, the chosen one on a white (or lighter) pill that glides.
+     * A row of choices in a grey pill, the chosen one on a dark pill (light in the dark) with white
+     * words, which glides.
      * Chosen -1 shows no pill until one is tapped; {@link #accent} puts the pill in the accent.
      */
     public static final class Segmented extends View {
@@ -878,8 +1210,6 @@ public final class Fluid {
             textPaint.setTextAlign(Paint.Align.CENTER);
             setClickable(true);
             setFocusable(true);
-            // The pill's shadow needs a software layer only before Android 9 (see SpringSwitch).
-            if (!p.dark && android.os.Build.VERSION.SDK_INT < 28) setLayerType(LAYER_TYPE_SOFTWARE, null);
         }
 
         public void setListener(Listener listener) {
@@ -957,11 +1287,9 @@ public final class Fluid {
                 // The first choice sits at the start: on the right when laid out right to left.
                 if (Dims.isRtl(this)) left = w - left - cell;
                 rect.set(left, pad, left + cell, h - pad);
-                paint.setColor(accent ? p.accent : p.segSel);
-                if (!p.dark && !accent) paint.setShadowLayer(3 * density, 0, density, 0x1F000000);
+                paint.setColor(accent ? p.accent : p.segPill);
                 float r = rect.height() / 2f;
                 canvas.drawRoundRect(rect, r, r, paint);
-                paint.clearShadowLayer();
             }
             // The words follow the font size the user picked. One that would run past its tab
             // at a large size shrinks to fit it.
@@ -970,8 +1298,8 @@ public final class Fluid {
             int lit = dragging ? hovered : chosen;
             for (int i = 0; i < labels.length; i++) {
                 boolean sel = i == lit;
-                textPaint.setTypeface(sel ? BOLD : MEDIUM);
-                textPaint.setColor(sel ? (accent ? Color.WHITE : p.text) : p.sub);
+                textPaint.setTypeface(sel ? SEMIBOLD : REGULAR);
+                textPaint.setColor(sel ? (accent ? Color.WHITE : p.segPillText) : p.text);
                 textPaint.setTextSize(size);
                 float wide = textPaint.measureText(labels[i]);
                 if (wide > room && room > 0) textPaint.setTextSize(size * room / wide);
@@ -1218,20 +1546,21 @@ public final class Fluid {
     // region Rows
 
     /**
-     * A row for a card: a name, an optional line under it, and a switch at the end. Tapping the
-     * row flips the switch.
+     * A row for a card: a name in plain words, an optional grey line under it, and a switch at the
+     * end. Tapping the row flips the switch.
      */
     public static LinearLayout switchRow(Context context, Palette p, String name, String sub, SpringSwitch sw) {
         LinearLayout row = new LinearLayout(context);
         row.setOrientation(LinearLayout.HORIZONTAL);
         row.setGravity(Gravity.CENTER_VERTICAL);
-        row.setPaddingRelative(dp(context, 20), dp(context, 12), dp(context, 16), dp(context, 12));
-        row.setMinimumHeight(dp(context, 56));
+        row.setPaddingRelative(dp(context, 22), dp(context, 14), dp(context, 20), dp(context, 14));
+        row.setMinimumHeight(dp(context, 60));
         LinearLayout words = new LinearLayout(context);
         words.setOrientation(LinearLayout.VERTICAL);
-        TextView n = text(context, name, 16, p.text, BOLD);
+        TextView n = text(context, name, 17, p.text, REGULAR);
+        n.setLineSpacing(0, 1.1f);
         words.addView(n);
-        TextView s = text(context, sub == null ? "" : sub, 13, p.sub, Typeface.DEFAULT);
+        TextView s = text(context, sub == null ? "" : sub, 14, p.sub, Typeface.DEFAULT);
         s.setPadding(0, dp(context, 3), 0, 0);
         s.setVisibility(TextUtils.isEmpty(sub) ? GONE : VISIBLE);
         s.setLineSpacing(0, 1.15f);
