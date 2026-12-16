@@ -77,7 +77,7 @@ final class MenuHome {
         int searchable = MenuSearch.settingCount(MenuSearch.searchIndex());
         if (searchable > 0) {
             View search = searchPill("Search " + searchable + " settings");
-            LinearLayout.LayoutParams searchLp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(48));
+            LinearLayout.LayoutParams searchLp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(52));
             searchLp.topMargin = dp(14);
             list.addView(search, searchLp);
         }
@@ -99,8 +99,9 @@ final class MenuHome {
             for (int i = 0; i < patches.size(); i++) {
                 PatchSettings patch = patches.get(i);
                 if (i > 0) patchCard.addView(homeDivider(true));
+                // Just its name, with how much of it is on under it in the accent.
                 patchCard.addView(homeRow(PatchIcons.tile(patch.glyph, patch.color, density, 34), true, patch.title,
-                        SettingsMenu.shortDescription(patch.description), patch.statusText(), p.text, true, () -> openPatch(patch)));
+                        null, patch.statusText(), p.text, true, () -> openPatch(patch)));
             }
             list.addView(patchCard);
             list.addView(homeFootnote(on + " of " + patches.size() + (patches.size() == 1 ? " patch" : " patches")
@@ -168,7 +169,7 @@ final class MenuHome {
     LinearLayout homeCard() {
         LinearLayout card = new LinearLayout(activity);
         card.setOrientation(LinearLayout.VERTICAL);
-        card.setBackground(Fluid.card(activity, pal(), 24));
+        card.setBackground(Fluid.card(activity, pal(), Fluid.CARD_RADIUS));
         card.setClipToOutline(true);
         card.setPadding(0, dp(4), 0, dp(4));
         return card;
@@ -181,16 +182,16 @@ final class MenuHome {
             space.setLayoutParams(new LinearLayout.LayoutParams(1, dp(SettingsMenu.UNTITLED_GAP_DP)));
             return space;
         }
-        TextView t = Fluid.text(activity, title, 14, pal().sub, Fluid.MEDIUM);
-        // The list is inset 16dp already: 32dp from the screen's edge, like the cards' text.
-        t.setPadding(dp(16), dp(22), dp(16), dp(10));
+        TextView t = Fluid.text(activity, title, 14, pal().sub, Fluid.SEMIBOLD);
+        // The list is inset 16dp already: 30dp from the screen's edge.
+        t.setPadding(dp(14), dp(24), dp(14), dp(8));
         return t;
     }
 
     View homeFootnote(String value) {
         TextView t = Fluid.text(activity, value, 13, pal().sub, Typeface.DEFAULT);
         t.setLineSpacing(0f, SettingsMenu.FOOTNOTE_SPACING);
-        t.setPadding(dp(16), dp(10), dp(16), 0);
+        t.setPadding(dp(14), dp(10), dp(14), 0);
         return t;
     }
 
@@ -200,39 +201,48 @@ final class MenuHome {
         line.setBackgroundColor(pal().div);
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
                 Dims.hairline(density));
-        lp.setMarginStart(dp(pastTile ? 64 : 56));
-        lp.setMarginEnd(dp(20));
+        lp.setMarginStart(dp(64));
+        lp.setMarginEnd(dp(22));
         line.setLayoutParams(lp);
         return line;
     }
 
     /**
-     * A row of the home: a patch's colored tile (or a thin line icon), its name and a line under it,
-     * a value and a chevron. Its icon flies into the page it opens.
+     * A row of the home: a patch's colored tile (or a thin line icon on a soft round backing), its
+     * name in plain words, a grey line under it or its value in the accent. Its tile flies into the
+     * page it opens.
      */
     private View homeRow(android.graphics.drawable.Drawable iconDrawable, boolean tile, String title, String sub,
                          String value, int titleColor, boolean chevron, Runnable onClick) {
         Fluid.Palette p = pal();
         LinearLayout row = new LinearLayout(activity);
         row.setGravity(Gravity.CENTER_VERTICAL);
-        row.setMinimumHeight(dp(chevron || sub != null ? 62 : 56));
-        row.setPaddingRelative(dp(tile ? 16 : 20), dp(8), dp(18), dp(8));
+        row.setMinimumHeight(dp(62));
+        row.setPaddingRelative(dp(16), dp(10), dp(20), dp(10));
 
         ImageView icon = new ImageView(activity);
         icon.setImageDrawable(iconDrawable);
-        // Only a patch's tile flies to and from its page's header.
-        if (tile) icon.setTag("row_icon:" + title);
-        int size = tile ? 34 : 22;
-        row.addView(icon, new LinearLayout.LayoutParams(dp(size), dp(size)));
+        if (tile) {
+            // Only a patch's tile flies to and from its page's header.
+            icon.setTag("row_icon:" + title);
+            row.addView(icon, new LinearLayout.LayoutParams(dp(34), dp(34)));
+        } else {
+            row.addView(Fluid.iconWell(activity, p, iconDrawable, 34, 18), new LinearLayout.LayoutParams(dp(34), dp(34)));
+        }
 
         LinearLayout words = new LinearLayout(activity);
         words.setOrientation(LinearLayout.VERTICAL);
-        TextView name = Fluid.text(activity, title, 16, titleColor, Fluid.BOLD);
+        TextView name = Fluid.text(activity, title, 17, titleColor, Fluid.REGULAR);
         name.setSingleLine(true);
         name.setEllipsize(TextUtils.TruncateAt.END);
         words.addView(name);
-        if (!TextUtils.isEmpty(sub)) {
-            TextView line = Fluid.text(activity, sub, 13, p.sub, Typeface.DEFAULT);
+        if (!TextUtils.isEmpty(value)) {
+            TextView v = Fluid.value(activity, value, p);
+            v.setSingleLine(true);
+            v.setEllipsize(TextUtils.TruncateAt.END);
+            words.addView(v);
+        } else if (!TextUtils.isEmpty(sub)) {
+            TextView line = Fluid.text(activity, sub, 14, p.sub, Typeface.DEFAULT);
             line.setSingleLine(true);
             line.setEllipsize(TextUtils.TruncateAt.END);
             line.setPadding(0, dp(3), 0, 0);
@@ -242,18 +252,8 @@ final class MenuHome {
         wordsLp.setMarginStart(dp(14));
         row.addView(words, wordsLp);
 
-        if (!TextUtils.isEmpty(value)) {
-            TextView v = Fluid.text(activity, value, 14, p.sub, Typeface.DEFAULT);
-            v.setSingleLine(true);
-            LinearLayout.LayoutParams valueLp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT,
-                    ViewGroup.LayoutParams.WRAP_CONTENT);
-            valueLp.setMarginStart(dp(10));
-            row.addView(v, valueLp);
-        }
-        if (chevron) row.addView(menu.chevron());
-
         row.setBackground(menu.ripple());
-        SettingsMenu.dipOnPress(row, icon, SettingsMenu.PRESS_ICON);
+        if (tile) SettingsMenu.dipOnPress(row, icon, SettingsMenu.PRESS_ICON);
         row.setOnClickListener(v -> {
             if (menu.animating) return;
             menu.sharedIcon = tile ? icon : null;
@@ -270,10 +270,11 @@ final class MenuHome {
         pill.setGravity(Gravity.CENTER_VERTICAL);
         GradientDrawable shape = new GradientDrawable();
         shape.setColor(p.card);
-        shape.setCornerRadius(dp(24));
+        shape.setCornerRadius(dp(26));
+        // The same bright edge as the cards.
         shape.setStroke(Math.max(1, dp(1)), p.rim);
         pill.setBackground(shape);
-        pill.setPadding(dp(18), 0, dp(18), 0);
+        pill.setPadding(dp(20), 0, dp(20), 0);
         ImageView glass = new ImageView(activity);
         glass.setImageDrawable(PatchIcons.line("search", p.sub, density, 20, 2.2f));
         pill.addView(glass, new LinearLayout.LayoutParams(dp(20), dp(20)));

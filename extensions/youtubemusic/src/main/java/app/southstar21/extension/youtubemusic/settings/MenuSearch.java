@@ -287,7 +287,7 @@ final class MenuSearch {
 
         LinearLayout labels = new LinearLayout(activity);
         labels.setOrientation(LinearLayout.VERTICAL);
-        TextView title = Fluid.text(activity, hit.title, 16, p.text, Fluid.BOLD);
+        TextView title = Fluid.text(activity, hit.title, 17, p.text, Fluid.REGULAR);
         title.setText(highlight(hit.title, q));
         labels.addView(title);
         // The group, unless the title already says it ("Fade" over "Fade in" adds nothing): then the patch.

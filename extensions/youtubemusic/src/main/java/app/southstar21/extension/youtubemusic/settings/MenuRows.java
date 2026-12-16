@@ -46,24 +46,19 @@ final class MenuRows {
 
     /** A setting shown with its value only, for a kind without a plain row of its own. */
     View valueRow(Setting setting, int indent) {
-        LinearLayout row = menu.settingRow(menu.lineIcon(LineIcons.forSetting(setting)), 22, indent);
-        row.addView(menu.labels(setting.title, setting.summary, false, setting),
-                new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        LinearLayout row = menu.settingRow(null, 22, indent);
+        LinearLayout labels = menu.labels(setting.title, setting.summary, false, setting);
         String value = setting.valueText();
-        if (value != null) {
-            TextView v = Fluid.text(activity, value, 14, pal().sub, Typeface.DEFAULT);
-            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT,
-                    ViewGroup.LayoutParams.WRAP_CONTENT);
-            lp.setMarginStart(dp(10));
-            row.addView(v, lp);
-        }
+        // Its value in the accent, right under its name.
+        if (value != null) labels.addView(Fluid.value(activity, value, pal()), 1);
+        row.addView(labels, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
         menu.attachLongPress(row, setting);
         return row;
     }
 
     /** A switch with its line icon, name and line under it. */
     View switchRow(BooleanSetting setting) {
-        return switchRow(setting, setting.title, setting.summary, null, menu.lineIcon(LineIcons.forSetting(setting)), 22, 0,
+        return switchRow(setting, setting.title, setting.summary, null, null, 22, 0,
                 true);
     }
 
@@ -126,9 +121,9 @@ final class MenuRows {
         Fluid.Palette p = pal();
         LinearLayout row = new LinearLayout(activity);
         row.setOrientation(LinearLayout.VERTICAL);
-        row.setPaddingRelative(dp(16 + indent), dp(8), dp(16), dp(8));
+        row.setPaddingRelative(dp(18 + indent), dp(10), dp(20), dp(10));
         ValueSlider slider = new ValueSlider(activity, p, setting, setting::format,
-                LineIcons.drawable(activity, LineIcons.forSetting(setting), p.text, 19), new ValueSlider.Listener() {
+                null, new ValueSlider.Listener() {
             @Override
             public void moved(int value) {
                 // A live one is stored as it moves, so what's drawn from it (a swatch) follows.
@@ -154,16 +149,17 @@ final class MenuRows {
             LinearLayout line = new LinearLayout(activity);
             line.addView(slider, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
             View help = menu.helpButton(setting.title, setting);
-            LinearLayout.LayoutParams helpLp = new LinearLayout.LayoutParams(dp(40), dp(44));
+            // Level with the slider's name, on its line of words.
+            LinearLayout.LayoutParams helpLp = new LinearLayout.LayoutParams(dp(40), dp(Fluid.PillSlider.WORDS_DP));
             helpLp.setMarginStart(dp(2));
             help.setLayoutParams(helpLp);
             line.addView(help);
             row.addView(line, SettingsMenu.matchWrap());
         }
         if (!TextUtils.isEmpty(setting.summary)) {
-            TextView about = Fluid.text(activity, setting.summary, 13, p.sub, Typeface.DEFAULT);
+            TextView about = Fluid.text(activity, setting.summary, 14, p.sub, Typeface.DEFAULT);
             about.setLineSpacing(0, 1.15f);
-            about.setPadding(dp(14), dp(4), dp(14), 0);
+            about.setPadding(0, dp(6), 0, 0);
             row.addView(about);
         }
         menu.attachLongPress(row, setting);
@@ -180,20 +176,20 @@ final class MenuRows {
         LinearLayout row = new LinearLayout(activity);
         row.setOrientation(LinearLayout.VERTICAL);
         row.setPadding(0, 0, 0, dp(12));
-        LinearLayout head = menu.settingRow(menu.lineIcon(LineIcons.forSetting(setting)), 22, indent);
+        LinearLayout head = menu.settingRow(null, 22, indent);
         head.setMinimumHeight(dp(52));
         head.setBackground(null);
-        head.addView(menu.labels(setting.title, setting.summary, false, setting),
-                new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
-        TextView chosen = Fluid.text(activity, setting.valueText(), 14, p.sub, Typeface.DEFAULT);
-        LinearLayout.LayoutParams chosenLp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT,
-                ViewGroup.LayoutParams.WRAP_CONTENT);
-        chosenLp.setMarginStart(dp(10));
-        head.addView(chosen, chosenLp);
+        LinearLayout labels = menu.labels(setting.title, setting.summary, false, setting);
+        // The chosen option's name in the accent, right under the setting's name.
+        TextView chosen = Fluid.value(activity, setting.valueText(), p);
+        labels.addView(chosen, 1);
+        head.addView(labels, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
         row.addView(head);
 
         if (setting.colors == null && setting.labels.length <= 5) {
             Fluid.Segmented segmented = new Fluid.Segmented(activity, p, setting.labels, setting.get(), 40, 14);
+            // The control says which one is chosen: not again in words under the name.
+            chosen.setVisibility(View.GONE);
             segmented.setListener(index -> {
                 Object before = setting.value();
                 setting.set(index, activity);
@@ -204,8 +200,8 @@ final class MenuRows {
             });
             LinearLayout.LayoutParams segLp = SettingsMenu.matchWrap();
             segLp.setMargins(0, dp(2), 0, 0);
-            segLp.setMarginStart(dp(16 + indent));
-            segLp.setMarginEnd(dp(16));
+            segLp.setMarginStart(dp(20 + indent));
+            segLp.setMarginEnd(dp(20));
             row.addView(segmented, segLp);
             menu.attachLongPress(head, setting);
             return row;
@@ -219,11 +215,11 @@ final class MenuRows {
 
         LinearLayout options = new LinearLayout(activity);
         options.setGravity(Gravity.CENTER_VERTICAL);
-        options.setPaddingRelative(dp(50 + indent), 0, dp(16), 0);
+        options.setPaddingRelative(dp(18 + 34 + 16 + indent), 0, dp(20), 0);
         List<View> chips = new ArrayList<>();
         for (int i = 0; i < setting.labels.length; i++) {
             final int index = i;
-            TextView chip = Fluid.text(activity, setting.labels[i], 14, p.text, Fluid.MEDIUM);
+            TextView chip = Fluid.text(activity, setting.labels[i], 14, p.text, Fluid.REGULAR);
             chip.setPadding(dp(14), dp(8), dp(14), dp(8));
             LinearLayout.LayoutParams chipLp = new LinearLayout.LayoutParams(
                     ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
@@ -375,8 +371,8 @@ final class MenuRows {
             if (chip instanceof Swatch) {
                 ((Swatch) chip).setChosen(on);
             } else {
-                chip.setBackground(Fluid.pill(on ? p.accent : p.idle));
-                ((TextView) chip).setTextColor(on ? Color.WHITE : p.text);
+                chip.setBackground(Fluid.pill(on ? p.segPill : p.seg));
+                ((TextView) chip).setTextColor(on ? p.segPillText : p.text);
             }
         }
     }

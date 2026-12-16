@@ -12,6 +12,7 @@ import android.widget.TextView;
 
 import app.southstar21.extension.shared.settings.Fluid;
 import app.southstar21.extension.shared.settings.Motion;
+import app.southstar21.extension.shared.settings.SpringSwitch;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -65,20 +66,29 @@ final class MenuPatchPages {
             // A page with only that switch has the page's own "?" at the top for what the patch does:
             // a second one beside the name would open the same thing.
             boolean soleSwitchHelp = patch.settings().size() > 1 || TextUtils.isEmpty(patch.aboutWhat);
-            // The patch's own switch, with its colored icon and its "?"; the rest greys out while
-            // it's off. A long press opens its menu, like any other row's, and doesn't flip it.
-            View[] master = new View[1];
-            master[0] = menu.rows.switchRow(patch.master, patch.title, patch.master.get() ? "On" : "Off", enabled -> {
-                View sub = master[0].findViewWithTag("row_sub");
-                if (sub instanceof TextView) ((TextView) sub).setText(enabled ? "On" : "Off");
+            // The patch's own switch, as the On bar with its colored icon (and its "?"); the rest
+            // greys out while it's off. A long press opens its menu, like any other row's.
+            BooleanSetting masterSetting = patch.master;
+            SpringSwitch toggle = new SpringSwitch(activity, menu.dark, pal().accent);
+            toggle.setChecked(masterSetting.get(), false);
+            toggle.setContentDescription(patch.title);
+            toggle.setListener(enabled -> {
+                masterSetting.set(enabled, activity);
+                menu.restart.trackChange(masterSetting, !enabled, enabled);
+                menu.refreshDots(masterSetting);
+                refreshBound();
                 pageOn = enabled;
                 menu.setEnabled(dependent, enabled);
                 if (enabled) Motion.collapse(hint);
                 else Motion.expand(hint);
-            }, tile, 34, 0, false, soleSwitchHelp);
-            menu.attachLongPress(master[0], patch.master);
-            master[0].setTag("setting:" + patch.master.key);
-            main.addView(master[0]);
+            });
+            LinearLayout bar = Fluid.onBar(activity, pal(), toggle, tile, 34);
+            if (soleSwitchHelp && !TextUtils.isEmpty(masterSetting.help)) {
+                Fluid.onBarExtra(bar, menu.helpButton(patch.title, masterSetting));
+            }
+            menu.attachLongPress(bar, masterSetting);
+            bar.setTag("setting:" + masterSetting.key);
+            main = bar;
         } else {
             // No switch of its own: its icon and how much of it is on, kept up to date.
             LinearLayout row = menu.settingRow(tile, 34, 0);
@@ -89,6 +99,8 @@ final class MenuPatchPages {
             View sub = words.findViewWithTag("row_sub");
             if (sub instanceof TextView) {
                 TextView status = (TextView) sub;
+                // How much of it is on, in the accent like every value.
+                status.setTextColor(pal().accentInk);
                 pageRefresh.add(() -> status.setText(patch.statusText()));
             }
         }
@@ -290,7 +302,7 @@ final class MenuPatchPages {
                     if (checked) Motion.expand(child);
                     else Motion.collapse(child);
                 }
-            }, menu.lineIcon(LineIcons.forSetting(setting)), 22, indent, true);
+            }, null, 22, indent, true);
         }
         return menu.rows.valueRow(setting, indent);
     }

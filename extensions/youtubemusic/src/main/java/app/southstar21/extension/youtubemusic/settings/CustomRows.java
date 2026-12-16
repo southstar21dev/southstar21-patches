@@ -60,7 +60,7 @@ final class CustomRows {
         row.setOrientation(LinearLayout.VERTICAL);
         row.setPadding(0, 0, 0, menu.dp(16));
 
-        LinearLayout head = menu.settingRow(menu.lineIcon(LineIcons.forSetting(setting)), 22, 0);
+        LinearLayout head = menu.settingRow(null, 22, 0);
         head.setMinimumHeight(menu.dp(52));
         head.setBackground(null);
         head.addView(menu.labels(setting.title, null, false, setting),
@@ -132,13 +132,13 @@ final class CustomRows {
 
             LinearLayout top = new LinearLayout(getContext());
             top.setGravity(Gravity.CENTER_VERTICAL);
-            top.addView(menu.lineIcon(icon), new LayoutParams(menu.dp(24), menu.dp(24)));
+            top.addView(menu.plainLineIcon(icon), new LayoutParams(menu.dp(24), menu.dp(24)));
             top.addView(new View(getContext()), new LayoutParams(0, 1, 1f));
             tick = new Tick(menu);
             top.addView(tick, new LayoutParams(menu.dp(22), menu.dp(22)));
             addView(top, SettingsMenu.matchWrap());
 
-            TextView title = Fluid.text(getContext(), name, 16, p.text, Fluid.BOLD);
+            TextView title = Fluid.text(getContext(), name, 16, p.text, Fluid.SEMIBOLD);
             title.setPadding(0, menu.dp(14), 0, 0);
             addView(title);
             TextView sub = Fluid.text(getContext(), line, 13, p.sub, Typeface.DEFAULT);
@@ -517,7 +517,7 @@ final class CustomRows {
         row.setOrientation(LinearLayout.VERTICAL);
         row.setPadding(0, 0, 0, menu.dp(4));
 
-        LinearLayout head = menu.settingRow(menu.lineIcon(LineIcons.forSetting(setting)), 22, 0);
+        LinearLayout head = menu.settingRow(null, 22, 0);
         head.setBackground(null);
         LinearLayout labels = menu.labels(setting.title, orderWords(), true, setting);
         head.addView(labels, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
@@ -649,9 +649,9 @@ final class CustomRows {
             LinearLayout row = new LinearLayout(getContext());
             row.setGravity(Gravity.CENTER_VERTICAL);
             row.setPaddingRelative(menu.dp(20), 0, menu.dp(8), 0);
-            row.addView(menu.lineIcon(known >= 0 ? BUTTON_ICONS[known] : "buttons"),
+            row.addView(menu.plainLineIcon(known >= 0 ? BUTTON_ICONS[known] : "buttons"),
                     new LinearLayout.LayoutParams(menu.dp(22), menu.dp(22)));
-            TextView title = Fluid.text(getContext(), name, 16, p.text, Fluid.BOLD);
+            TextView title = Fluid.text(getContext(), name, 17, p.text, Fluid.REGULAR);
             title.setSingleLine(true);
             title.setEllipsize(TextUtils.TruncateAt.END);
             LinearLayout.LayoutParams titleLp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
