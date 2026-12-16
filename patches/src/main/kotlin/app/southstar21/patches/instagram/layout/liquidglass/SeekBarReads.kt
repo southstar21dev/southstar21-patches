@@ -19,14 +19,14 @@ internal const val SEEK_BAR_CLASS =
     "Lapp/southstar21/extension/instagram/liquidglass/ReelSeekBarConfig;"
 
 /**
- * The server setting (ig_android_iv_video_scrubber) behind the seek bar under a reel, on 457: the
+ * The server setting (ig_android_iv_video_scrubber) behind the seek bar under a reel, on 459: the
  * shortest ordinary reel that gets one, in seconds, read three times (whether a reel gets the bar,
  * whether its bar is the kind hidden until a hold, and the Reels progress controller's limits),
  * and whether a short reel's bar is that hidden kind, read once. Two of the reads share one read
  * call with the ads' own values, picked in a branch before it.
  */
-internal const val SEEK_MIN_SECONDS_KEY = 0x8208b100291340L
-internal const val SEEK_HIDDEN_KEY = 0x8108b1001031dcL
+internal const val SEEK_MIN_SECONDS_KEY = 0x82088b00291290L
+internal const val SEEK_HIDDEN_KEY = 0x81088b001030edL
 internal const val SEEK_KEY_READS = 4
 
 private val SEEK_KEYS = setOf(SEEK_MIN_SECONDS_KEY, SEEK_HIDDEN_KEY)

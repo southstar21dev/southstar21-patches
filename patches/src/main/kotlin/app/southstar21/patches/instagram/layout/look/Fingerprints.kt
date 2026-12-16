@@ -65,17 +65,20 @@ internal fun isDspMetaBlue(method: Method): Boolean = !isOwnCode(method.defining
 
 internal const val IG_IMAGE_VIEW = "Lcom/instagram/common/ui/widget/imageview/IgImageView;"
 
-/** Where Instagram's image view takes a decoded bitmap on its older loading path. */
+/**
+ * Instagram's image view's own setImageBitmap, where its older loading path puts a decoded bitmap.
+ * 459 folded the private setter in front of it (setBitmapInternal) into a static helper.
+ */
 internal val IgImageViewSetBitmapFingerprint = Fingerprint(
     definingClass = IG_IMAGE_VIEW,
-    name = "setBitmapInternal",
+    name = "setImageBitmap",
     returnType = "V",
     parameters = listOf("Landroid/graphics/Bitmap;"),
 )
 
 /**
  * The image pipeline listener's onFinalImageSet for Instagram's image views: the final picture is
- * on the view. Feed pictures load this way, the bitmap never reaches setBitmapInternal.
+ * on the view. Feed pictures load this way, the bitmap never reaches setImageBitmap.
  */
 internal val VitoFinalImageSetFingerprint = Fingerprint(
     returnType = "V",

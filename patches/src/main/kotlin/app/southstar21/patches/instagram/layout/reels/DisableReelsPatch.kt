@@ -11,8 +11,11 @@ import app.southstar21.patches.instagram.misc.extension.sharedExtensionPatch
 import app.southstar21.patches.instagram.shared.ClipsViewerFragmentOnViewCreatedFingerprint
 import app.southstar21.patches.instagram.shared.Constants.COMPATIBILITY_INSTAGRAM
 import app.southstar21.patches.instagram.shared.FeedItemTypeFingerprint
+import app.southstar21.patches.instagram.shared.MediaProductTypeFingerprint
 import app.southstar21.patches.instagram.shared.ParseFeedItemFingerprint
 import app.southstar21.patches.instagram.shared.feedItemMediaGetter
+import app.southstar21.patches.instagram.shared.mediaClass
+import app.southstar21.util.extensionMethod
 import app.southstar21.util.markExtensionIncluded
 import com.android.tools.smali.dexlib2.AccessFlags
 import com.android.tools.smali.dexlib2.Opcode
@@ -56,6 +59,15 @@ val disableReelsPatch = bytecodePatch(
         stub("feedItemType").method.callThrough(FeedItemTypeFingerprint.originalMethod)
         stub("feedItemMedia").method.callThrough(feedItemMediaGetter())
         stub("productType").method.callThrough(MediaProductTypeFingerprint.originalMethod)
+        // Explore finds posts in its sections by their class, whose name 459 obfuscated.
+        val mediaName = mediaClass().removePrefix("L").removeSuffix(";").replace('/', '.')
+        extensionMethod(EXTENSION_CLASS, "mediaClassName", "Ljava/lang/String;").method.addInstructions(
+            0,
+            """
+                const-string v0, "$mediaName"
+                return-object v0
+            """,
+        )
 
         // Home feed: drop reel items as they're parsed.
         ParseFeedItemFingerprint.method.apply {

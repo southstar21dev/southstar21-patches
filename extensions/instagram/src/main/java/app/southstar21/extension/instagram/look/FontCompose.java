@@ -18,9 +18,9 @@ public final class FontCompose {
         return null;
     }
 
-    /** The cache's key for font resource [id] at [path] in text style [style]. */
+    /** The cache's key for font resource [id] at [path] in text style [style], made the way AndroidX makes it. */
     public static String key(Resources res, String path, int id, int cookie, int style) {
-        return null;
+        return res.getResourcePackageName(id) + '-' + path + '-' + cookie + '-' + id + '-' + style;
     }
 
     public static Object get(Object cache, Object key) {

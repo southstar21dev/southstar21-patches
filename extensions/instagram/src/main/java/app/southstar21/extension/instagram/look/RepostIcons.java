@@ -61,10 +61,10 @@ public final class RepostIcons {
     }
 
     /**
-     * Hook: right after a keyframes drawable is loaded from raw resource {@code rawId} in the
-     * method that picks the repost button's light or dark file.
+     * Tints a keyframes drawable loaded from raw resource {@code rawId} in the method that picks the
+     * repost button's light or dark file.
      */
-    public static void loaded(Context context, int rawId, Object drawable) {
+    private static void loaded(Context context, int rawId, Object drawable) {
         if (!on() || drawable == null || context == null) return;
         try {
             if (ids == null) resolve(context);
@@ -75,6 +75,23 @@ public final class RepostIcons {
         } catch (Throwable t) {
             stop(t);
         }
+    }
+
+    /** The raw id of the file being loaded. */
+    private static int loadingId;
+
+    /** Called where the button's file id is picked, before it is loaded. Main thread only. */
+    @SuppressWarnings("unused")
+    public static void loading(int rawId) {
+        loadingId = rawId;
+    }
+
+    /** Called right after the file is loaded, with the drawable made from the id given to {@link #loading}. */
+    @SuppressWarnings("unused")
+    public static void loadedLast(Context context, Object drawable) {
+        int rawId = loadingId;
+        loadingId = 0;
+        loaded(context, rawId, drawable);
     }
 
     private static synchronized void resolve(Context context) {

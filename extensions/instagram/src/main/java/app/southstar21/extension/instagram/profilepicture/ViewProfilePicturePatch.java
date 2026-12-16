@@ -95,7 +95,7 @@ public final class ViewProfilePicturePatch {
         return null;
     }
 
-    /** User's ImageUrl for the regular, small profile picture. */
+    /** The regular, small profile picture's url. */
     @SuppressWarnings("unused")
     public static Object profilePicUrl(Object user) {
         return null;
@@ -335,6 +335,8 @@ public final class ViewProfilePicturePatch {
     /** Calls getUrl() on a ProfilePicUrlInfo or ImageUrl, both real interface methods. */
     private static String url(Object picture) {
         if (picture == null) return null;
+        // The small picture comes as its url, the full size one as a picture info.
+        if (picture instanceof String) return ((String) picture).isEmpty() ? null : (String) picture;
         try {
             Object url = picture.getClass().getMethod("getUrl").invoke(picture);
             return url instanceof String && !((String) url).isEmpty() ? (String) url : null;

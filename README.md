@@ -15,7 +15,7 @@
   <a href="LICENSE"><img alt="License GPL-3.0" src="https://img.shields.io/badge/License-GPL--3.0-0B0B0F?style=flat&labelColor=30363d"></a>
   <br>
   <!-- APP_BADGES_START -->
-  <img alt="Instagram 457.0.0.55.73" src="https://img.shields.io/badge/457.0.0.55.73-0B0B0F?style=flat&labelColor=30363d&logo=instagram&logoColor=white">
+  <img alt="Instagram 459.0.0.47.68" src="https://img.shields.io/badge/459.0.0.47.68-0B0B0F?style=flat&labelColor=30363d&logo=instagram&logoColor=white">
   <img alt="YouTube Music 9.46.51" src="https://img.shields.io/badge/9.46.51-0B0B0F?style=flat&labelColor=30363d&logo=youtubemusic&logoColor=white">
   <!-- APP_BADGES_END -->
 </p>
@@ -74,7 +74,7 @@
 **[v1.8.0-dev.4](https://github.com/southstar21dev/southstar21-patches/releases/tag/v1.8.0-dev.4)**, 20 patches. Click a patch for its settings and how it works.
 
 <details open>
-<summary><b>Instagram</b>&nbsp;&nbsp;11 patches, 457.0.0.55.73</summary>
+<summary><b>Instagram</b>&nbsp;&nbsp;11 patches, 459.0.0.47.68</summary>
 <br>
 
 | Patch | What it does | Selected |

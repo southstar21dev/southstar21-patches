@@ -1,6 +1,7 @@
 package app.southstar21.patches.instagram.layout.ads
 
 import app.morphe.patcher.extensions.InstructionExtensions.addInstructions
+import app.morphe.patcher.extensions.InstructionExtensions.instructions
 import app.morphe.patcher.patch.bytecodePatch
 import app.southstar21.patches.instagram.misc.extension.callThrough
 import app.southstar21.patches.instagram.misc.extension.extensionStub
@@ -11,6 +12,7 @@ import app.southstar21.patches.instagram.shared.FeedItemTypeFingerprint
 import app.southstar21.patches.instagram.shared.ParseFeedItemFingerprint
 import app.southstar21.util.markExtensionIncluded
 import app.southstar21.util.optionalHook
+import com.android.tools.smali.dexlib2.Opcode
 
 @Suppress("unused")
 val hideAdsPatch = bytecodePatch(
@@ -44,10 +46,16 @@ val hideAdsPatch = bytecodePatch(
 
         // Share sheet: let the group chat button be hidden. Optional, so the ads are still
         // hidden on a build where the share sheet changed.
-        optionalHook("Hide ads", "group chat button") { GroupSendButtonFingerprint.method }?.addInstructions(
-            0,
-            "invoke-static/range { p0 .. p0 }, $EXTENSION_CLASS->onGroupSendButton(Landroid/view/View;)V",
-        )
+        // The button is handed over once it's made; the extension keeps it hidden from then on.
+        optionalHook("Hide ads", "group chat button") { GroupSendButtonFingerprint.method }?.apply {
+            instructions.withIndex().filter { it.value.opcode == Opcode.RETURN_VOID }.map { it.index }
+                .asReversed().forEach { index ->
+                    addInstructions(
+                        index,
+                        "invoke-static/range { p0 .. p0 }, $EXTENSION_CLASS->onGroupSendButton(Landroid/view/View;)V",
+                    )
+                }
+        }
 
         markExtensionIncluded(EXTENSION_CLASS)
     }

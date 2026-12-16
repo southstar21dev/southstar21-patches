@@ -15,10 +15,12 @@ val removeBuildExpiredPopupPatch = bytecodePatch(
     compatibleWith(COMPATIBILITY_INSTAGRAM)
 
     execute {
-        // p10 is the age in days, always report a build that is 1 day old.
-        SnoozeExpirationManagerInitFingerprint.method.addInstruction(
-            0,
-            "const/4 p10, 0x1",
-        )
+        // The int parameter is the age in days: always report a build that is 1 day old. Its
+        // register is p<index + 1>, p0 being the manager itself.
+        SnoozeExpirationManagerInitFingerprint.method.apply {
+            check(parameterTypes.none { it.toString() == "J" || it.toString() == "D" }) { "$name: a wide parameter moves the registers" }
+            val age = parameterTypes.size - 3 + 1
+            addInstruction(0, "const/4 p$age, 0x1")
+        }
     }
 }

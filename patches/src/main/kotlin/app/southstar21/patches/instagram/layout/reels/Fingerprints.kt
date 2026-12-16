@@ -4,7 +4,6 @@ import app.morphe.patcher.Fingerprint
 import app.morphe.patcher.literal
 import app.morphe.patcher.methodCall
 import app.morphe.patcher.patch.PatchException
-import app.southstar21.patches.instagram.shared.MEDIA_CLASS
 import com.android.tools.smali.dexlib2.AccessFlags
 import com.android.tools.smali.dexlib2.Opcode
 import com.android.tools.smali.dexlib2.iface.Method
@@ -15,18 +14,6 @@ internal const val EXTENSION_CLASS =
     "Lapp/southstar21/extension/instagram/reels/DisableReelsPatch;"
 
 private const val VIEW_PAGER_2_CLASS = "Landroidx/viewpager2/widget/ViewPager2;"
-
-// region Home feed
-
-/** Media's ProductType (FEED, CAROUSEL_CONTAINER, CLIPS, ...). */
-internal object MediaProductTypeFingerprint : Fingerprint(
-    definingClass = "Lcom/instagram/feed/media/MediaExtKt;",
-    accessFlags = listOf(AccessFlags.PUBLIC, AccessFlags.STATIC, AccessFlags.FINAL),
-    returnType = "Lcom/instagram/model/mediatype/ProductType;",
-    parameters = listOf(MEDIA_CLASS),
-)
-
-// endregion
 
 /**
  * Parses one section ("DiscoverySection") of the Explore grid.

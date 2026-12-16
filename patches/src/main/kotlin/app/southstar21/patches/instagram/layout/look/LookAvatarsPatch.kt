@@ -36,14 +36,14 @@ private const val CIRCULAR_IMAGE_VIEW = "Lcom/instagram/common/ui/widget/imagevi
 private const val GRADIENT_SPINNER = "Lcom/instagram/ui/widget/gradientspinner/GradientSpinner;"
 
 /** The avatar's border, and its bitmap drawable (round profile pictures from the image pipeline). */
-private val AVATAR_DRAWABLES = listOf("LX/01xV;", "LX/05pQ;")
+private val AVATAR_DRAWABLES = listOf("LX/01nK;", "LX/00R6;")
 
 /**
  * Pictures drawn with drawCircle: the picture drawable of Instagram's facepiles (the two pictures of
  * a collab post's header, mutual friends: picture, border and the gap around it), and the image
  * pipeline's circle rounding (the profile tab's picture).
  */
-private val CIRCLE_DRAWABLES = listOf("LX/08a4;", "LX/05pT;")
+private val CIRCLE_DRAWABLES = listOf("LX/07zf;", "LX/00S2;")
 
 /**
  * The feed post header's picture without a story ring is a plain image under a mask drawable that
@@ -58,26 +58,26 @@ private val MASK_INIT_PARAMETERS = listOf("Landroid/content/Context;", "F", "I",
  * Compose pictures (the DM inbox, the chat's profile card): Compose's circle shape, a static
  * field, used to clip a picture or draw its border, in a function that loads an image by URL.
  */
-private const val COMPOSE_CIRCLE = "LX/05b8;->A00:LX/05bB;"
+private const val COMPOSE_CIRCLE = "LX/08dK;->A00:LX/08dM;"
 
 /** The circle's class and its base: a method that needs them can't take the shape AvatarShapes hands back. */
-private val CORNER_SHAPE_TYPES = setOf("LX/05bB;", "LX/07Tc;")
+private val CORNER_SHAPE_TYPES = setOf("LX/08dM;", "LX/07y8;")
 private val COMPOSE_PICTURE_USES = setOf(
-    "LX/03Rv;->A01(LX/031k;LX/19lz;)LX/031k;",
-    "LX/06JY;->A02(LX/031k;LX/0W4X;LX/19lz;F)LX/031k;",
-    "LX/06JY;->A03(LX/031k;LX/19lz;FJ)LX/031k;",
-    "LX/06JY;->A04(LX/031k;LX/19lz;J)LX/031k;",
+    "LX/08gH;->A01(LX/070k;LX/0dXM;)LX/070k;",
+    "LX/011X;->A02(LX/070k;LX/0LMh;LX/0dXM;F)LX/070k;",
+    "LX/011X;->A03(LX/070k;LX/0dXM;FJ)LX/070k;",
+    "LX/011X;->A04(LX/070k;LX/0dXM;J)LX/070k;",
 )
 
 /** A background drawn in the circle before the same circle clips the picture: look past it. */
 private val COMPOSE_BACKGROUNDS = setOf(
-    "LX/05Hd;->A00(LX/031k;LX/0W4X;LX/19lz;)LX/031k;",
-    "LX/05Hd;->A02(LX/031k;LX/19lz;J)LX/031k;",
+    "LX/08eL;->A00(LX/070k;LX/0LMh;LX/0dXM;)LX/070k;",
+    "LX/08eL;->A02(LX/070k;LX/0dXM;J)LX/070k;",
 )
 
 /** The shape of Instagram's design system profile picture (the chat's profile card), from its style. */
-private const val PICTURE_STYLE_SHAPE = "LX/0Qq7;->DTm()LX/19lz;"
-private const val SHAPE_INTERFACE = "LX/19lz;"
+private const val PICTURE_STYLE_SHAPE = "LX/0KyU;->DH4()LX/0dXM;"
+private const val SHAPE_INTERFACE = "LX/0dXM;"
 private const val PICTURE_SHAPE = "$AVATAR_SHAPES->pictureShape(Ljava/lang/Object;)Ljava/lang/Object;"
 private const val IMAGE_URL = "Lcom/instagram/common/typedurl/ImageUrl;"
 private const val PICTURE_TAG = "igds_profile_picture"
@@ -87,7 +87,7 @@ private const val COMPOSE_SHAPE = "$AVATAR_SHAPES->composeShape(Ljava/lang/Objec
 private const val CHAINING_BUTTON = "Lcom/instagram/follow/chaining/FollowChainingButton;"
 
 /** The base of Instagram's text button styles: each draws its background with one drawRoundRect. */
-private const val BUTTON_STYLE = "LX/058F;"
+private const val BUTTON_STYLE = "LX/05W1;"
 
 /** Follow buttons that are Views of their own and set their background's corner radius in code. */
 private const val FOLLOW_BUTTON_BASE = "Lcom/instagram/user/follow/FollowButtonBase;"
@@ -417,11 +417,11 @@ private fun BytecodePatchContext.hookPictureStyleShapes(): Int {
  * AvatarShapes.composeShape is added next to it, and only calls whose clipped modifier goes straight
  * into a call that loads an image by URL are pointed at the copy.
  */
-private const val CIRCLE_CLIP_OWNER = "LX/089w;"
-private const val CIRCLE_CLIP = "$CIRCLE_CLIP_OWNER->A0N(LX/031k;F)LX/031k;"
+private const val CIRCLE_CLIP_OWNER = "LX/0C6F;"
+private const val CIRCLE_CLIP = "$CIRCLE_CLIP_OWNER->A0g(LX/070k;F)LX/070k;"
 private const val PICTURE_CLIP_NAME = "lookPictureClip"
-private const val PICTURE_CLIP = "$CIRCLE_CLIP_OWNER->$PICTURE_CLIP_NAME(LX/031k;F)LX/031k;"
-private const val MODIFIER = "LX/031k;"
+private const val PICTURE_CLIP = "$CIRCLE_CLIP_OWNER->$PICTURE_CLIP_NAME(LX/070k;F)LX/070k;"
+private const val MODIFIER = "LX/070k;"
 
 /** Adds the picture copy of the circle clip helper; fails unless the helper is size, circle, clip. */
 private fun BytecodePatchContext.addPictureClip() {
