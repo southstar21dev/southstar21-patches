@@ -1,8 +1,9 @@
 package app.southstar21.patches.instagram.layout.liquidglass
 
-import app.morphe.patcher.extensions.InstructionExtensions.addInstructions
+import app.morphe.patcher.extensions.InstructionExtensions.addInstructionsWithLabels
+import app.morphe.patcher.extensions.InstructionExtensions.getInstruction
 import app.morphe.patcher.patch.BytecodePatchContext
-import app.morphe.patcher.util.proxy.mutableTypes.MutableMethod
+import app.morphe.patcher.util.smali.ExternalLabel
 import app.southstar21.patches.instagram.shared.isOwnCode
 import com.android.tools.smali.dexlib2.Opcode
 import com.android.tools.smali.dexlib2.iface.ClassDef
@@ -12,6 +13,8 @@ import com.android.tools.smali.dexlib2.iface.instruction.Instruction
 import com.android.tools.smali.dexlib2.iface.instruction.OffsetInstruction
 import com.android.tools.smali.dexlib2.iface.instruction.OneRegisterInstruction
 import com.android.tools.smali.dexlib2.iface.instruction.ReferenceInstruction
+import com.android.tools.smali.dexlib2.iface.instruction.RegisterRangeInstruction
+import com.android.tools.smali.dexlib2.iface.instruction.TwoRegisterInstruction
 import com.android.tools.smali.dexlib2.iface.instruction.WideLiteralInstruction
 import com.android.tools.smali.dexlib2.iface.reference.MethodReference
 
@@ -20,129 +23,161 @@ internal const val SEEK_BAR_CLASS =
 
 /**
  * The server setting (ig_android_iv_video_scrubber) behind the seek bar under a reel, on 459: the
- * shortest ordinary reel that gets one, in seconds, read three times (whether a reel gets the bar,
+ * shortest ordinary reel that gets one, in seconds, loaded three times (whether a reel gets the bar,
  * whether its bar is the kind hidden until a hold, and the Reels progress controller's limits),
- * and whether a short reel's bar is that hidden kind, read once. Two of the reads share one read
- * call with the ads' own values, picked in a branch before it.
+ * and whether a short reel's bar is that hidden kind, loaded once. Two of the loads share one read
+ * call with other settings (the ads' own values), picked in a branch before it.
  */
 internal const val SEEK_MIN_SECONDS_KEY = 0x82088b00291290L
 internal const val SEEK_HIDDEN_KEY = 0x81088b001030edL
-internal const val SEEK_KEY_READS = 4
+internal const val SEEK_KEY_LOADS = 4
 
-private val SEEK_KEYS = setOf(SEEK_MIN_SECONDS_KEY, SEEK_HIDDEN_KEY)
+/** What each key's read answers, and the extension method its value goes through. */
+private val SEEK_ANSWERS = mapOf(
+    SEEK_MIN_SECONDS_KEY to ("J" to "$SEEK_BAR_CLASS->minSeconds(J)J"),
+    SEEK_HIDDEN_KEY to ("Z" to "$SEEK_BAR_CLASS->hidden(Z)Z"),
+)
+
+private val GOTOS = setOf(Opcode.GOTO, Opcode.GOTO_16, Opcode.GOTO_32)
+private val MOVE_WIDES = setOf(Opcode.MOVE_WIDE, Opcode.MOVE_WIDE_FROM16, Opcode.MOVE_WIDE_16)
+
+/** How many gotos, casts and moves may stand between a key's load and its read. */
+private const val READ_WITHIN = 6
 
 /**
- * Hands every read of the seek bar settings to the extension: just before it, the key read (kept
- * per thread), and right after, the value read, for the one to use instead. A read whose key is
- * neither (the ads' values, any other setting read with the same call) keeps its value.
+ * Hands the value of every read of the seek bar settings to the extension.
  *
- * Nothing is changed unless exactly [expected] reads are found.
+ * Each load of a key gets a read of its own, put straight after the load: a copy of the steps
+ * that took the key to its read (the cast, a move of the key, the call), then the extension with
+ * the value, then a jump past the original read. The original read stays as it was for every
+ * other way into it (the ads' values, loaded in a branch and read in the same place), and nothing
+ * comes between a key's load and its read but what Instagram had there. Other patch bundles
+ * (HushGram's Keep a seek bar on Reels) look for exactly that shape from the same loads: a call
+ * of ours in between made them refuse to patch.
+ *
+ * Nothing is changed unless exactly [expected] loads are found, each with its read in reach.
  */
 internal fun BytecodePatchContext.hookSeekBarReads(expected: Int) {
     val hits = mutableListOf<Pair<ClassDef, Method>>()
     classDefForEach { classDef ->
         if (isOwnCode(classDef.type)) return@classDefForEach
         classDef.methods.forEach { method ->
-            val loads = method.implementation?.instructions?.any { ins ->
-                ins.opcode == Opcode.CONST_WIDE && (ins as WideLiteralInstruction).wideLiteral in SEEK_KEYS
-            } == true
-            if (loads) hits += classDef to method
+            if (method.implementation?.instructions?.any { it.isSeekKey() } == true) hits += classDef to method
         }
     }
-    val found = hits.sumOf { (_, method) -> method.seekReads().size }
-    check(found == expected) { "$found of $expected seek bar setting reads found" }
-    for ((classDef, method) in hits) {
+    val reads = hits.map { (classDef, method) -> Triple(classDef, method, method.seekKeyReads()) }
+    val found = reads.sumOf { it.third.size }
+    check(found == expected) { "$found of $expected seek bar setting loads found" }
+    for ((classDef, method, methodReads) in reads) {
         val mutable = mutableClassDefBy(classDef).methods.first {
             it.name == method.name && it.returnType == method.returnType &&
                 it.parameterTypes.map { p -> p.toString() } == method.parameterTypes.map { p -> p.toString() }
         }
-        mutable.hookSeekReads()
+        // Worked out on the method as found, then written last first, so no write moves another's
+        // place. The instruction after each read is taken before anything is written.
+        val writes = methodReads.map { read -> read to mutable.getInstruction(read.resultAt + 1) }
+        writes.sortedByDescending { it.first.loadAt }.forEach { (read, after) ->
+            val moveResult = if (read.wide) "move-result-wide" else "move-result"
+            val last = if (read.wide) read.result + 1 else read.result
+            mutable.addInstructionsWithLabels(
+                read.loadAt + 1,
+                """
+                    ${read.steps.joinToString("\n")}
+                    $moveResult v${read.result}
+                    invoke-static/range { v${read.result} .. v$last }, ${read.hook}
+                    $moveResult v${read.result}
+                    goto/32 :after_seek_read
+                """,
+                ExternalLabel("after_seek_read", after),
+            )
+        }
     }
 }
 
-private fun Instruction.loadsWide(register: Int) = opcode in WIDE_CONSTS && (this as OneRegisterInstruction).registerA == register
-
-private fun Instruction.isSeekKey() = opcode == Opcode.CONST_WIDE && (this as WideLiteralInstruction).wideLiteral in SEEK_KEYS
-
-private val WIDE_CONSTS = setOf(Opcode.CONST_WIDE, Opcode.CONST_WIDE_16, Opcode.CONST_WIDE_32, Opcode.CONST_WIDE_HIGH16)
-private val ENDS = setOf(Opcode.GOTO, Opcode.GOTO_16, Opcode.GOTO_32, Opcode.RETURN, Opcode.RETURN_WIDE, Opcode.RETURN_OBJECT, Opcode.RETURN_VOID, Opcode.THROW)
+private fun Instruction.isSeekKey() = opcode == Opcode.CONST_WIDE && (this as WideLiteralInstruction).wideLiteral in SEEK_ANSWERS
 
 /**
- * Whether a seek bar key loaded into [register] reaches the read at [read]: loaded on the way
- * there with nothing loaded over it, or loaded just before a goto that lands on the way there
- * (Instagram picks the ads' key or the reel's in a branch, then reads either in one place).
+ * A key's load and the read it feeds: the steps that take the key there (as smali, to be copied),
+ * the read's move-result, the register it fills, whether that's a long, and the extension method
+ * for the value.
  */
-private fun reachedBySeekKey(instructions: List<Instruction>, read: Int, register: Int): Boolean {
-    for (i in read - 1 downTo 0) {
-        val ins = instructions[i]
-        if (ins.loadsWide(register)) {
-            if (ins.isSeekKey()) return true
-            break
+private class SeekKeyRead(
+    val loadAt: Int,
+    val steps: List<String>,
+    val resultAt: Int,
+    val result: Int,
+    val wide: Boolean,
+    val hook: String,
+)
+
+private fun Method.seekKeyReads(): List<SeekKeyRead> {
+    val code = implementation!!.instructions.toList()
+    val addresses = IntArray(code.size + 1)
+    code.forEachIndexed { i, ins -> addresses[i + 1] = addresses[i] + ins.codeUnits }
+    return code.indices.filter { code[it].isSeekKey() }.map { loadAt -> seekKeyRead(code, addresses, loadAt) }
+}
+
+private fun Method.seekKeyRead(code: List<Instruction>, addresses: IntArray, loadAt: Int): SeekKeyRead {
+    val key = (code[loadAt] as WideLiteralInstruction).wideLiteral
+    val (answer, hook) = SEEK_ANSWERS.getValue(key)
+    val where = "$definingClass->$name loads ${key.toString(16)}"
+    var register = (code[loadAt] as OneRegisterInstruction).registerA
+    val steps = mutableListOf<String>()
+    var at = loadAt + 1
+    var walked = 0
+    while (true) {
+        check(++walked <= READ_WITHIN) { "$where with no read of it in reach" }
+        val ins = code.getOrNull(at) ?: error("$where and runs off the method")
+        when (ins.opcode) {
+            in GOTOS -> {
+                val target = addresses[at] + (ins as OffsetInstruction).codeOffset
+                at = addresses.indexOf(target)
+                check(at in code.indices) { "$where and jumps out of the method" }
+                continue
+            }
+
+            Opcode.CHECK_CAST -> {
+                val cast = (ins as OneRegisterInstruction).registerA
+                check(cast != register && cast != register + 1) { "$where and casts the key's register" }
+                steps += "check-cast v$cast, ${(ins as ReferenceInstruction).reference}"
+            }
+
+            in MOVE_WIDES -> {
+                val move = ins as TwoRegisterInstruction
+                check(move.registerB == register) { "$where and moves another register before reading it" }
+                steps += "${smaliName(ins.opcode)} v${move.registerA}, v${move.registerB}"
+                register = move.registerA
+            }
+
+            else -> break
         }
-        if (ins.opcode in ENDS) break
+        at++
     }
-    val addresses = IntArray(instructions.size + 1)
-    instructions.forEachIndexed { i, ins -> addresses[i + 1] = addresses[i] + ins.codeUnits }
-    for (c in 0 until instructions.size - 1) {
-        val load = instructions[c]
-        val jump = instructions[c + 1]
-        if (!load.isSeekKey() || (load as OneRegisterInstruction).registerA != register) continue
-        if (jump.opcode !in setOf(Opcode.GOTO, Opcode.GOTO_16, Opcode.GOTO_32)) continue
-        val target = addresses.indexOf(addresses[c + 1] + (jump as OffsetInstruction).codeOffset)
-        if (target < 0 || target > read) continue
-        if ((target until read).none { instructions[it].loadsWide(register) }) return true
+    val call = code[at]
+    val ref = (call as? ReferenceInstruction)?.reference as? MethodReference ?: error("$where with no call after it")
+    val arguments = when (call) {
+        is RegisterRangeInstruction -> (call.startRegister until call.startRegister + call.registerCount).toList()
+
+        is FiveRegisterInstruction -> listOf(call.registerC, call.registerD, call.registerE, call.registerF, call.registerG)
+            .take(call.registerCount)
+
+        else -> emptyList()
     }
-    return false
+    check(arguments.takeLast(2) == listOf(register, register + 1) && ref.parameterTypes.lastOrNull()?.toString() == "J") {
+        "$where and then calls ${ref.definingClass}->${ref.name} without it last"
+    }
+    check(ref.returnType == answer) { "$where for ${ref.name}, which answers ${ref.returnType}, not $answer" }
+    steps += when (call) {
+        is RegisterRangeInstruction -> "${smaliName(call.opcode)} { v${arguments.first()} .. v${arguments.last()} }, $ref"
+        else -> "${smaliName(call.opcode)} { ${arguments.joinToString { "v$it" }} }, $ref"
+    }
+    val wide = answer == "J"
+    val resultAt = at + 1
+    val moveResult = code.getOrNull(resultAt)
+    check(moveResult?.opcode == (if (wide) Opcode.MOVE_RESULT_WIDE else Opcode.MOVE_RESULT)) { "$where and drops the answer" }
+    check(resultAt + 1 < code.size) { "$where and ends right after the read" }
+    return SeekKeyRead(loadAt, steps, resultAt, (moveResult as OneRegisterInstruction).registerA, wide, hook)
 }
 
-/** A read: where its call is, the key's first register, its result's register and whether that is a long. */
-private data class SeekRead(val index: Int, val key: Int, val result: Int, val wide: Boolean)
-
-private fun Method.seekReads(): List<SeekRead> {
-    val instructions = implementation!!.instructions.toList()
-    // Reads that take one of those registers as their only long and give back a long or a
-    // boolean, right taken by a move-result.
-    val reads = instructions.withIndex().mapNotNull { (index, ins) ->
-        if (ins.opcode != Opcode.INVOKE_INTERFACE && ins.opcode != Opcode.INVOKE_STATIC) return@mapNotNull null
-        val ref = (ins as ReferenceInstruction).reference as MethodReference
-        if (ref.returnType != "J" && ref.returnType != "Z") return@mapNotNull null
-        val params = ref.parameterTypes.map { it.toString() }
-        if (params.count { it == "J" } != 1) return@mapNotNull null
-        val call = ins as FiveRegisterInstruction
-        val registers = listOf(call.registerC, call.registerD, call.registerE, call.registerF, call.registerG)
-        // The long's place among the registers: after the instance (for an interface call) and
-        // whatever comes before it, a long taking two.
-        var at = if (ins.opcode == Opcode.INVOKE_INTERFACE) 1 else 0
-        for (p in params) {
-            if (p == "J") break
-            at += if (p == "D") 2 else 1
-        }
-        val key = registers[at]
-        if (!reachedBySeekKey(instructions, index, key)) return@mapNotNull null
-        val next = instructions.getOrNull(index + 1) ?: return@mapNotNull null
-        val wide = ref.returnType == "J"
-        if (next.opcode != (if (wide) Opcode.MOVE_RESULT_WIDE else Opcode.MOVE_RESULT)) return@mapNotNull null
-        SeekRead(index, key, (next as OneRegisterInstruction).registerA, wide)
-    }
-    return reads
-}
-
-private fun MutableMethod.hookSeekReads() {
-    seekReads().asReversed().forEach { (index, key, register, wide) ->
-        addInstructions(
-            index + 2,
-            if (wide) {
-                """
-                    invoke-static/range { v$register .. v${register + 1} }, $SEEK_BAR_CLASS->answer(J)J
-                    move-result-wide v$register
-                """
-            } else {
-                """
-                    invoke-static/range { v$register .. v$register }, $SEEK_BAR_CLASS->answer(Z)Z
-                    move-result v$register
-                """
-            },
-        )
-        addInstructions(index, "invoke-static/range { v$key .. v${key + 1} }, $SEEK_BAR_CLASS->ask(J)V")
-    }
-}
+/** The opcode as smali writes it ("invoke-interface/range"), from dexlib's own name for it. */
+private fun smaliName(opcode: Opcode): String = opcode.name
