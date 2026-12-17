@@ -131,18 +131,7 @@ val liquidGlassNavBarPatch = bytecodePatch(
         // a server setting. Its reads go through the extension, which can keep a bar under every
         // reel. Optional: without it Instagram decides, as before.
         optionalHook(PATCH_NAME, "seek bar on every reel") {
-            // The keys first: until they're set the extension answers nothing differently.
-            listOf(SeekMinSecondsKeyFingerprint to SEEK_MIN_SECONDS_KEY, SeekHiddenKeyFingerprint to SEEK_HIDDEN_KEY)
-                .forEach { (fingerprint, key) ->
-                    fingerprint.method.addInstructions(
-                        0,
-                        """
-                            const-wide v0, 0x${java.lang.Long.toHexString(key)}L
-                            return-wide v0
-                        """,
-                    )
-                }
-            hookSeekBarReads(SEEK_KEY_READS)
+            hookSeekBarReads(SEEK_KEY_LOADS)
         }
 
         // Instagram puts the margin above the navigation bar back on its main containers at
