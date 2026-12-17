@@ -113,6 +113,19 @@ public final class Pages {
         }
     }
 
+    /** After a crash: a new report about it, about {@code patch} if it points at one, agreeing first if needed. */
+    public void reportCrash(String patch) {
+        try {
+            if (!Api.consented()) {
+                sheets.agreeBugs(() -> bugs.openCrashForm(patch));
+                return;
+            }
+            bugs.openCrashForm(patch);
+        } catch (Throwable t) {
+            android.util.Log.e(app.southstar21.extension.instagram.InstagramHooks.TAG, "Crash report failed to open", t);
+        }
+    }
+
     /**
      * From the menu's Community row: the notice and the privacy policy until they're agreed to
      * (or what changed, if an older policy was), then the gallery.

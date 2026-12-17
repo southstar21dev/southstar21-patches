@@ -28,6 +28,7 @@ import java.util.List;
 import java.util.Map;
 import app.southstar21.extension.instagram.compat.Compatibility;
 import app.southstar21.extension.instagram.compat.Overlaps;
+import app.southstar21.extension.instagram.Crashes;
 import app.southstar21.extension.instagram.Health;
 import app.southstar21.extension.instagram.InstagramHooks;
 import app.southstar21.extension.instagram.PatchRegistry;
@@ -117,6 +118,15 @@ final class MenuPages {
         communityPages().reportBug(patch);
     }
 
+    /** A new report about a crash (see Pages#reportCrash), about {@code patch} or none. */
+    void reportCrash(String patch) {
+        if (!app.southstar21.extension.instagram.community.Community.canReport()) {
+            app.southstar21.extension.instagram.community.Community.openNewIssue(settingsMenu.activity);
+            return;
+        }
+        communityPages().reportCrash(patch);
+    }
+
     private app.southstar21.extension.instagram.community.Pages communityPages() {
         if (communityPages == null) {
             communityPages = app.southstar21.extension.instagram.community.Community.pages(settingsMenu.activity,
@@ -144,6 +154,16 @@ final class MenuPages {
                         @Override
                         public LinearLayout list() {
                             return settingsMenu.pageList();
+                        }
+
+                        @Override
+                        public void crashLogs() {
+                            settingsMenu.push(settingsMenu.crashLogs::buildList, true);
+                        }
+
+                        @Override
+                        public String crashLogsStatus() {
+                            return CrashLogs.status(settingsMenu.activity);
                         }
                     });
         }

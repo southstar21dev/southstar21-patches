@@ -49,6 +49,9 @@ import app.southstar21.extension.shared.settings.Icons;
 import app.southstar21.extension.instagram.ui.PatchIcons;
 import app.southstar21.extension.instagram.settings.PatchSettings;
 import app.southstar21.extension.shared.settings.SpringSwitch;
+import app.southstar21.extension.instagram.ui.StoppedNote;
+import app.southstar21.extension.instagram.Health;
+import app.southstar21.extension.instagram.Crashes;
 
 /**
  * Bug reports in the settings menu (row K of the boards): Report a bug with your reports, the
@@ -215,6 +218,17 @@ final class BugPages {
                 ? "It lists the reports from this install and from your account. The issues stay on GitHub."
                 : "Without an account, this list belongs to this install. Clearing Instagram's data empties it "
                 + "here; the issues stay on GitHub."));
+
+        // Instagram's crashes, each with its log: what a report about a crash is made from.
+        list.addView(ui.heading("Crash logs", null, null));
+        LinearLayout crashes = ui.card();
+        LinearLayout crashRow = ui.iconRow("warning", ui.text1, "Crash logs", ui.text1, host.crashLogsStatus(),
+                ui.chevron());
+        crashRow.setOnClickListener(v -> host.crashLogs());
+        crashes.addView(crashRow);
+        list.addView(crashes);
+        list.addView(ui.footer("When Instagram closes unexpectedly, where it crashed is kept on this phone. Open a "
+                + "crash to read its log or report it."));
 
         list.addView(ui.heading("Privacy", null, null));
         LinearLayout privacy = ui.card();
@@ -883,6 +897,24 @@ final class BugPages {
         host.push(() -> guarded(this::formPage, "New report"));
     }
 
+    /** The title a report from a crash starts with. */
+    static final String CRASH_TITLE = "Instagram closed unexpectedly";
+
+    /**
+     * A new report about a crash, from the crash banner or Health: the patch it points at ("Unknown
+     * patch" when nothing does) and a title already in, the crash sent with it.
+     */
+    void openCrashForm(String patch) {
+        if (form == null) form = newForm();
+        form.patch = patch != null ? patch : NOT_SURE;
+        form.patchError = null;
+        if (form.title == null || form.title.trim().isEmpty()) form.title = CRASH_TITLE;
+        form.stoppedOn = true;
+        form.fromReports = false;
+        form.patchError = form.titleError = form.whatError = form.othersError = null;
+        host.push(() -> guarded(this::formPage, "New report"));
+    }
+
     private Form newForm() {
         // The screenshots of a form that was left behind (the menu closed) go now.
         Attachments.forgetLeftOver(ui.activity.getApplicationContext());
@@ -916,6 +948,19 @@ final class BugPages {
         f.stopped = safe(Diagnostics::stopped, new ArrayList<>());
         LinearLayout list = ui.list();
         list.addView(ui.title("New report", null));
+
+        // A crash going with it: said up front, as it's what the report is often about.
+        List<Health.Failure> crashes = safe(Crashes::recent, new ArrayList<>());
+        if (!crashes.isEmpty()) {
+            LinearLayout crash = ui.card();
+            boolean clock24 = android.text.format.DateFormat.is24HourFormat(ui.activity);
+            String when = StoppedNote.when(crashes.get(0).time, System.currentTimeMillis(), clock24);
+            crash.addView(ui.infoRow("warning", ui.text1, crashes.size() == 1 ? "Crash attached"
+                    : crashes.size() + " crashes attached", ui.text1, "Instagram closed " + when
+                    + (crashes.size() > 1 ? " (the latest)" : "") + ". Where it crashed goes with this report, under "
+                    + "What stopped working. Switch that off below to leave it out.", null));
+            list.addView(crash, topMargin(12));
+        }
 
         // The patch it's about, then what happened, then the other patch sets, if any.
         LinearLayout fields = ui.card();

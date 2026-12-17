@@ -23,6 +23,7 @@ import app.southstar21.extension.instagram.menu.ProfileSettingsButton;
 import app.southstar21.extension.shared.settings.RestartSplash;
 import app.southstar21.extension.instagram.settings.Settings;
 import app.southstar21.extension.instagram.menu.SettingsMenu;
+import app.southstar21.extension.instagram.menu.CrashNote;
 import app.southstar21.extension.instagram.menu.WhatsNew;
 import app.southstar21.extension.instagram.ui.Restart;
 
@@ -52,6 +53,8 @@ public final class InstagramHooks {
         try {
             if (!(Settings.applicationOrNull() instanceof Application)) return;
             Application app = (Application) Settings.applicationOrNull();
+            // Crashes from here on are written down for a report (see Crashes).
+            Crashes.install(app);
             // What stopped working last session, for a bug report sent now; off the main thread.
             Background.run(() -> Health.load(app));
             app.registerActivityLifecycleCallbacks(new BeforeFirstFrame(app, activity));
@@ -140,6 +143,8 @@ public final class InstagramHooks {
             Compatibility.onFocus(activity);
             // Once: thanks on the first launch, or what's new after an update.
             WhatsNew.onLaunch(activity);
+            // Once: if Instagram crashed since the last launch, a banner offers to report it.
+            CrashNote.onLaunch(activity);
             // Back where it was, if the screen was rebuilt with the menu open.
             SettingsMenu.resume(activity);
         } catch (Throwable t) {

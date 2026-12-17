@@ -17,6 +17,7 @@ import java.util.regex.Pattern;
 
 import app.southstar21.extension.instagram.PatchRegistry;
 import app.southstar21.extension.instagram.BuildConfig;
+import app.southstar21.extension.instagram.Crashes;
 import app.southstar21.extension.instagram.Health;
 import app.southstar21.extension.instagram.compat.Compatibility;
 import app.southstar21.extension.instagram.settings.BooleanSetting;
@@ -269,6 +270,8 @@ final class Diagnostics {
 
     /** Frames of ours a report carries per feature, after the one it was thrown at. */
     static final int REPORT_FRAMES = 6;
+    /** Frames a crash carries: where it crashed in Instagram, then ours. */
+    static final int CRASH_FRAMES = 10;
     static final int MAX_SAFE_MESSAGE = 100;
     /** A code name in quotes, as Java's own messages quote them: 'int android.view.View.getWidth()'. */
     private static final Pattern CODE_NAME = Pattern.compile(
@@ -304,6 +307,8 @@ final class Diagnostics {
         List<Stopped> out = new ArrayList<>();
         try {
             for (Health.Failure f : Health.snapshot()) out.add(stopped(f));
+            // And Instagram's crashes of the last day: the reason a report is sent, often.
+            for (Health.Failure f : Crashes.recent()) out.add(stopped(f));
         } catch (Throwable ignored) {
             // What was read so far.
         }
@@ -312,8 +317,20 @@ final class Diagnostics {
 
     static Stopped stopped(Health.Failure f) {
         String safe = safeMessage(f.message);
-        return new Stopped(f.feature, f.patch, f.typeLine() + (safe != null ? ": " + safe : ""),
-                topFrames(f.frames), f.lastSession);
+        // A crash keeps the frames where it happened, Instagram's too: they're what says why.
+        List<String> frames = Crashes.isCrash(f) ? crashFrames(f.frames) : topFrames(f.frames);
+        return new Stopped(f.feature, f.patch, f.typeLine() + (safe != null ? ": " + safe : ""), frames,
+                f.lastSession);
+    }
+
+    /** A crash's frames as kept (see Crashes#keep), without the gaps, at most {@link #CRASH_FRAMES}. */
+    static List<String> crashFrames(List<String> frames) {
+        List<String> out = new ArrayList<>();
+        for (int i = 0; frames != null && i < frames.size() && out.size() < CRASH_FRAMES; i++) {
+            String frame = frames.get(i);
+            if (frame != null && !"...".equals(frame)) out.add(frame);
+        }
+        return out;
     }
 
     /** Where it was thrown, then our frames under it: the ones that say which of our code it was. */
