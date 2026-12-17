@@ -412,6 +412,7 @@ final class ReelsBlur {
                     strip.update(page, video, height, plain);
                 }
             }
+            padPlain((ViewGroup) page, video == null ? liftHeight : 0);
             int hintRoom = liftHint(page, page.getHeight() - liftHeight);
             lift(page, page.getHeight() - liftHeight, seekRoom(page, hintRoom));
             glassSeek(page, video, glassSeek);
@@ -1061,6 +1062,32 @@ final class ReelsBlur {
         clipAtBar(scrubberHost);
     }
 
+    /** Pages that aren't reels, given room for the bar at their bottom (see {@link #padPlain}). */
+    private final WeakHashMap<View, Integer> plainPages = new WeakHashMap<>();
+
+    /**
+     * A page in the Reels pager that isn't a reel (the "Suggested for you" accounts) has no
+     * video to show behind the bar, and nothing of it is lifted the way a reel's caption is: its
+     * last row ("Suggested for you", "See all") sat under the pill. It gets the bar's room as
+     * bottom padding, so Instagram lays it out above the bar as it does without the patch. A
+     * page that is a reel again (pages are recycled) gets its padding back.
+     *
+     * @param room the bar's room at the bottom of the page (px), 0 for none
+     */
+    private void padPlain(ViewGroup page, int room) {
+        room = Math.max(0, Math.min(room, page.getHeight() / 3));
+        Integer own = plainPages.get(page);
+        if (room == 0 && own == null) return;
+        if (own == null) own = page.getPaddingBottom();
+        int want = Math.max(own, room);
+        if (page.getPaddingBottom() != want) {
+            page.setPadding(page.getPaddingLeft(), page.getPaddingTop(), page.getPaddingRight(), want);
+            relaid = true;
+        }
+        if (room > 0) plainPages.put(page, own);
+        else plainPages.remove(page);
+    }
+
     /** Overlays scrolled to lift their "2x speed" row (see {@link #liftHint}). */
     private final WeakHashMap<ViewGroup, Boolean> hintOverlays = new WeakHashMap<>();
     /** The overlays' other children, moved back down by the scroll, with the offset they had. */
@@ -1518,6 +1545,11 @@ final class ReelsBlur {
                 if (v != null) v.setScrollY(0);
             }
             lifted.clear();
+            for (java.util.Map.Entry<View, Integer> e : plainPages.entrySet()) {
+                View v = e.getKey();
+                if (v != null) v.setPadding(v.getPaddingLeft(), v.getPaddingTop(), v.getPaddingRight(), e.getValue());
+            }
+            plainPages.clear();
         });
         attempt(() -> {
             for (ViewGroup g : new ArrayList<>(hintOverlays.keySet())) {
