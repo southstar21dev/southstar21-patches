@@ -412,6 +412,7 @@ final class ReelsBlur {
                     strip.update(page, video, height, plain);
                 }
             }
+            padPlain((ViewGroup) page, video == null ? liftHeight : 0);
             int hintRoom = liftHint(page, page.getHeight() - liftHeight);
             lift(page, page.getHeight() - liftHeight, seekRoom(page, hintRoom));
             glassSeek(page, video, glassSeek);
@@ -1061,8 +1062,36 @@ final class ReelsBlur {
         clipAtBar(scrubberHost);
     }
 
-    /** The "2x speed" hints moved up (see {@link #liftHint}). */
-    private final WeakHashMap<View, Boolean> hints = new WeakHashMap<>();
+    /** Pages that aren't reels, given room for the bar at their bottom (see {@link #padPlain}). */
+    private final WeakHashMap<View, Integer> plainPages = new WeakHashMap<>();
+
+    /**
+     * A page in the Reels pager that isn't a reel (the "Suggested for you" accounts) has no
+     * video to show behind the bar, and nothing of it is lifted the way a reel's caption is: its
+     * last row ("Suggested for you", "See all") sat under the pill. It gets the bar's room as
+     * bottom padding, so Instagram lays it out above the bar as it does without the patch. A
+     * page that is a reel again (pages are recycled) gets its padding back.
+     *
+     * @param room the bar's room at the bottom of the page (px), 0 for none
+     */
+    private void padPlain(ViewGroup page, int room) {
+        room = Math.max(0, Math.min(room, page.getHeight() / 3));
+        Integer own = plainPages.get(page);
+        if (room == 0 && own == null) return;
+        if (own == null) own = page.getPaddingBottom();
+        int want = Math.max(own, room);
+        if (page.getPaddingBottom() != want) {
+            page.setPadding(page.getPaddingLeft(), page.getPaddingTop(), page.getPaddingRight(), want);
+            relaid = true;
+        }
+        if (room > 0) plainPages.put(page, own);
+        else plainPages.remove(page);
+    }
+
+    /** Overlays scrolled to lift their "2x speed" row (see {@link #liftHint}). */
+    private final WeakHashMap<ViewGroup, Boolean> hintOverlays = new WeakHashMap<>();
+    /** The overlays' other children, moved back down by the scroll, with the offset they had. */
+    private final WeakHashMap<View, Float> heldDown = new WeakHashMap<>();
     /** The tallest the hint's row can be, and the furthest from the reel's bottom it sits. */
     private static final float HINT_MAX_DP = 40f, HINT_BOTTOM_DP = 80f;
 
@@ -1071,12 +1100,16 @@ final class ReelsBlur {
      * width row along the bottom of the reel's overlay, right where its own tab bar would end. With
      * the reel behind the floating bar, that row sat under the pill. It is moved up to end at
      * {@code top} (page coordinates), as the caption is; the seek bar moves up out of its way (see
-     * {@link #seekRoom}), keeping Instagram's order. Only the row moves: the overlay also holds the
-     * play button in the middle and the translated stickers.
+     * {@link #seekRoom}), keeping Instagram's order.
      *
-     * <p>Moved with a translation (the row is a few lines of text, not scrolled rows Litho animates;
-     * see {@link #lift}), worked out from its layout position, never from where it shows, so the
-     * move can't feed on itself.
+     * <p>The overlay is scrolled, not the row translated: Litho animates the row's text as it
+     * changes ("Release to lock 2x speed", "Slide down for normal speed") by its position relative
+     * to the Litho view, which counts a translation but not a scroll, so a translated row pushed
+     * the new text back down out of the row and only the lock showed. The row itself can't be
+     * scrolled, as its text would leave its bounds. The overlay's other children (the play button
+     * in the middle, the translated stickers over the video) are moved back down by as much, so
+     * only the row moves. Worked out from the row's layout position, never from where it shows,
+     * so the move can't feed on itself.
      *
      * @return the room the shown row needs above it (its height and a gap), 0 when none shows
      */
@@ -1095,18 +1128,52 @@ final class ReelsBlur {
         int room = 0;
         int maxHeight = Dims.dp(density, HINT_MAX_DP);
         int maxGap = Dims.dp(density, HINT_BOTTOM_DP);
+        View hint = null;
         for (int i = 0; i < overlay.getChildCount(); i++) {
             View row = overlay.getChildAt(i);
-            boolean hint = row.getWidth() == width && row.getHeight() > 0 && row.getHeight() <= maxHeight
-                    && height - row.getBottom() <= maxGap;
-            if (!hint) continue;
-            float want = Math.min(0f, top - (offset + row.getBottom()));
+            if (row.getWidth() != width || row.getHeight() <= 0 || row.getHeight() > maxHeight
+                    || height - row.getBottom() > maxGap) {
+                continue;
+            }
+            hint = row;
             if (row.isShown() && row.getAlpha() > 0f) room = Math.max(room, row.getHeight() + Dims.dp(density, 6f));
-            if (want == 0f && !hints.containsKey(row)) continue;
-            if (row.getTranslationY() != want) row.setTranslationY(want);
-            hints.put(row, Boolean.TRUE);
+            break;
+        }
+        int want = hint == null ? 0 : Math.max(0, offset + hint.getBottom() - top);
+        if (want == 0) {
+            // Instagram lays the row out at no height once the speed is locked or let go.
+            if (hintOverlays.remove(overlay) != null) unliftHint(overlay);
+            return room;
+        }
+        if (overlay.getScrollY() != want) overlay.setScrollY(want);
+        hintOverlays.put(overlay, Boolean.TRUE);
+        for (int i = 0; i < overlay.getChildCount(); i++) {
+            View child = overlay.getChildAt(i);
+            Float own = heldDown.get(child);
+            if (child == hint) {
+                if (own != null) {
+                    child.setTranslationY(own);
+                    heldDown.remove(child);
+                }
+                continue;
+            }
+            if (own == null) {
+                own = child.getTranslationY();
+                heldDown.put(child, own);
+            }
+            if (child.getTranslationY() != own + want) child.setTranslationY(own + want);
         }
         return room;
+    }
+
+    /** Puts {@code overlay} and its children back where Instagram has them. */
+    private void unliftHint(ViewGroup overlay) {
+        if (overlay.getScrollY() != 0) overlay.setScrollY(0);
+        for (int i = 0; i < overlay.getChildCount(); i++) {
+            View child = overlay.getChildAt(i);
+            Float own = heldDown.remove(child);
+            if (own != null) child.setTranslationY(own);
+        }
     }
 
     /** Per page: the room the seek bar makes now (px), and when that was last stepped (uptime ms). */
@@ -1478,12 +1545,18 @@ final class ReelsBlur {
                 if (v != null) v.setScrollY(0);
             }
             lifted.clear();
+            for (java.util.Map.Entry<View, Integer> e : plainPages.entrySet()) {
+                View v = e.getKey();
+                if (v != null) v.setPadding(v.getPaddingLeft(), v.getPaddingTop(), v.getPaddingRight(), e.getValue());
+            }
+            plainPages.clear();
         });
         attempt(() -> {
-            for (View v : hints.keySet()) {
-                if (v != null) v.setTranslationY(0f);
+            for (ViewGroup g : new ArrayList<>(hintOverlays.keySet())) {
+                if (g != null) unliftHint(g);
             }
-            hints.clear();
+            hintOverlays.clear();
+            heldDown.clear();
             seekRooms.clear();
         });
         attempt(() -> {
