@@ -7,6 +7,7 @@ import app.southstar21.patches.instagram.misc.extension.callThrough
 import app.southstar21.patches.instagram.misc.extension.extensionStub
 import app.southstar21.patches.instagram.misc.extension.sharedExtensionPatch
 import app.southstar21.patches.instagram.shared.Constants.COMPATIBILITY_INSTAGRAM
+import app.southstar21.util.extensionMethod
 import app.southstar21.util.markExtensionIncluded
 
 @Suppress("unused")
@@ -21,21 +22,22 @@ val viewProfilePicturePatch = bytecodePatch(
     dependsOn(sharedExtensionPatch)
 
     execute {
-        // Let the extension read the profile's user and its picture urls.
+        // Let the extension read the profile's user and its picture urls. The field's key comes in
+        // as the stub's second parameter: the stub has no register of its own to put it in (d8
+        // reuses the parameter's register for its "return null"), and one written over the user
+        // made Instagram crash as the picture opened.
         val user = userClass()
         val fieldGetter = UserFieldGetterFingerprint.originalMethod
-        fun readsField(stub: String, field: String) = extensionStub(EXTENSION_CLASS, stub).method.addInstructions(
-            0,
-            """
-                check-cast p0, $user
-                const v0, ${field.hashCode()}
-                invoke-virtual { p0, v0 }, $fieldGetter
-                move-result-object v0
-                return-object v0
-            """,
-        )
-        readsField("hdProfilePicInfo", "hd_profile_pic_url_info")
-        readsField("profilePicUrl", "profile_pic_url")
+        extensionMethod(EXTENSION_CLASS, "userField", "Ljava/lang/Object;", listOf("Ljava/lang/Object;", "I"))
+            .method.addInstructions(
+                0,
+                """
+                    check-cast p0, $user
+                    invoke-virtual { p0, p1 }, $fieldGetter
+                    move-result-object p0
+                    return-object p0
+                """,
+            )
         extensionStub(EXTENSION_CLASS, "tabControllerUser").method
             .callThrough(TabControllerUserFingerprint.originalMethod)
 

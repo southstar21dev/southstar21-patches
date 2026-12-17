@@ -89,16 +89,20 @@ public final class ViewProfilePicturePatch {
 
     // The methods below are overwritten by the patch to call Instagram's obfuscated getters.
 
-    /** User's ProfilePicUrlInfo for the full size picture, or null if it wasn't loaded. */
+    /** One of User's fields, by the hash code of its name (User's own getter for all of them). */
     @SuppressWarnings("unused")
-    public static Object hdProfilePicInfo(Object user) {
+    public static Object userField(Object user, int key) {
         return null;
     }
 
+    /** User's ProfilePicUrlInfo for the full size picture, or null if it wasn't loaded. */
+    private static Object hdProfilePicInfo(Object user) {
+        return userField(user, "hd_profile_pic_url_info".hashCode());
+    }
+
     /** The regular, small profile picture's url. */
-    @SuppressWarnings("unused")
-    public static Object profilePicUrl(Object user) {
-        return null;
+    private static Object profilePicUrl(Object user) {
+        return userField(user, "profile_pic_url".hashCode());
     }
 
     /** UserDetailTabController's current user. */
