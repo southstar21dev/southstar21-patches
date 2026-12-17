@@ -1,3 +1,13 @@
+## [1.8.0-dev.6](https://github.com/southstar21dev/southstar21-patches/compare/v1.8.0-dev.5...v1.8.0-dev.6) (2026-12-17)
+
+### 🐛 Bug Fixes
+
+* **Instagram - Compatibility:** Update the HushGram list for 0.0.26 ([ff83b70](https://github.com/southstar21dev/southstar21-patches/commit/ff83b70ebb6cf2056900e87a30ac0b5c63bce1ad))
+* **Instagram - Reels glass:** Suggestions in Reels sit above the bar ([#108](https://github.com/southstar21dev/southstar21-patches/issues/108)) ([417c53a](https://github.com/southstar21dev/southstar21-patches/commit/417c53a2d747456d8863a0405755b4227c619329))
+* **Instagram - Reels glass:** The 2x speed hint keeps its text while locking and unlocking ([#107](https://github.com/southstar21dev/southstar21-patches/issues/107)) ([99f6813](https://github.com/southstar21dev/southstar21-patches/commit/99f681332ff4978ce20778a610a6c3a318113fec))
+* **Instagram - Seek bar on every reel:** HushGram's Keep a seek bar on Reels patches next to ours again ([be7f5e2](https://github.com/southstar21dev/southstar21-patches/commit/be7f5e20d7fb4ff6882300ac26abdb909a58976a))
+* **Instagram - View profile picture:** Opening a profile picture no longer crashes Instagram 459 ([e22bf01](https://github.com/southstar21dev/southstar21-patches/commit/e22bf01ae075ccc58d167445dda29c9c36db0024))
+
 ## [1.8.0-dev.5](https://github.com/southstar21dev/southstar21-patches/compare/v1.8.0-dev.4...v1.8.0-dev.5) (2026-12-16)
 
 ### ✨ New Features
