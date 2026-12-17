@@ -223,6 +223,22 @@ public final class SettingsMenu {
 
     private PatchSettings startOnPatch;
 
+    /**
+     * Opens the menu on a new report about a crash, about the patch titled {@code patch} (null:
+     * none it points at), with the patch list behind it. For the crash banner: a crash on the
+     * Profile tab takes the menu's own button with it.
+     */
+    public static void showBugReport(Activity activity, String patch) {
+        Settings.init(activity);
+        SettingsMenu menu = new SettingsMenu(activity);
+        menu.startOnReport = true;
+        menu.reportPatch = patch;
+        menu.open(false);
+    }
+
+    private boolean startOnReport;
+    private String reportPatch;
+
     /** Opens the menu on the Compatibility page, with the patch list behind it. */
     public static void showCompatibility(Activity activity) {
         Settings.init(activity);
@@ -235,6 +251,7 @@ public final class SettingsMenu {
     final MenuSearch searchPage = new MenuSearch(this);
     final MenuSheets sheets = new MenuSheets(this);
     final MenuUndo undoStack = new MenuUndo(this);
+    final CrashLogs crashLogs = new CrashLogs(this);
 
     private SettingsMenu(Activity activity) {
         this.activity = activity;
@@ -375,6 +392,14 @@ public final class SettingsMenu {
         if (startOnPatch != null) {
             PatchSettings patch = startOnPatch;
             push(() -> pageBuilders.buildPatchPage(patch), false);
+        }
+        if (startOnReport) {
+            // Once the menu is up, as a tap on Report a bug would: a page built before the menu's
+            // window has its insets sits under the status bar.
+            String patch = reportPatch;
+            root.postDelayed(() -> {
+                if (!closed) pageBuilders.reportCrash(patch);
+            }, OPEN_MS);
         }
         // The first page's rows arrive one by one as the menu grows open, like any page opened later.
         cascadeTopPage(OPEN_MS / 4);
@@ -1382,6 +1407,9 @@ public final class SettingsMenu {
                 true, false, app.southstar21.extension.instagram.community.Community.canReport()
                         ? "No account needed. You can follow it here once it's on GitHub."
                         : "Opens an issue form on GitHub.", null, p.text, true, pageBuilders::openBugReports));
+        // Here, with or without the Community patch: the crashes and their logs.
+        community.addView(homeDivider(true));
+        community.addView(crashLogsRow());
         list.addView(community);
 
         List<PatchSettings> patches = PatchRegistry.includedPatches();
@@ -1469,6 +1497,13 @@ public final class SettingsMenu {
             }
         }
         return row;
+    }
+
+    /** Home's Crash logs row, under Report a bug: how many are kept, and when the latest was. */
+    View crashLogsRow() {
+        Fluid.Palette p = pal();
+        return homeRow(PatchIcons.tile(Icons.Glyph.WARNING, SystemColors.ORANGE, density, 34), true, "Crash logs",
+                CrashLogs.status(activity), null, p.text, true, () -> push(crashLogs::buildList, true));
     }
 
     /** The App card's restart row, on Home and in search. */
