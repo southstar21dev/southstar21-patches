@@ -1,3 +1,9 @@
+## [1.8.0-dev.7](https://github.com/southstar21dev/southstar21-patches/compare/v1.8.0-dev.6...v1.8.0-dev.7) (2026-12-17)
+
+### ✨ New Features
+
+* **Instagram - Community:** Crash reports: a banner after a crash, crash logs, and the crash in bug reports ([1b80e6b](https://github.com/southstar21dev/southstar21-patches/commit/1b80e6b4c2f7bfe09e35860063c9e63a1bf0bbea)), closes [#115](https://github.com/southstar21dev/southstar21-patches/issues/115)
+
 ## [1.8.0-dev.6](https://github.com/southstar21dev/southstar21-patches/compare/v1.8.0-dev.5...v1.8.0-dev.6) (2026-12-17)
 
 ### 🐛 Bug Fixes

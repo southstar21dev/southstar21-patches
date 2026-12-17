@@ -1,7 +1,7 @@
 {
-  "created_at": "2026-12-17T09:41:25",
-  "description": "## [1.8.0-dev.6](https://github.com/southstar21dev/southstar21-patches/compare/v1.8.0-dev.5...v1.8.0-dev.6) (2026-12-17)\n\n### 🐛 Bug Fixes\n\n* **Instagram - Compatibility:** Update the HushGram list for 0.0.26 ([ff83b70](https://github.com/southstar21dev/southstar21-patches/commit/ff83b70ebb6cf2056900e87a30ac0b5c63bce1ad))\n* **Instagram - Reels glass:** Suggestions in Reels sit above the bar ([#108](https://github.com/southstar21dev/southstar21-patches/issues/108)) ([417c53a](https://github.com/southstar21dev/southstar21-patches/commit/417c53a2d747456d8863a0405755b4227c619329))\n* **Instagram - Reels glass:** The 2x speed hint keeps its text while locking and unlocking ([#107](https://github.com/southstar21dev/southstar21-patches/issues/107)) ([99f6813](https://github.com/southstar21dev/southstar21-patches/commit/99f681332ff4978ce20778a610a6c3a318113fec))\n* **Instagram - Seek bar on every reel:** HushGram's Keep a seek bar on Reels patches next to ours again ([be7f5e2](https://github.com/southstar21dev/southstar21-patches/commit/be7f5e20d7fb4ff6882300ac26abdb909a58976a))\n* **Instagram - View profile picture:** Opening a profile picture no longer crashes Instagram 459 ([e22bf01](https://github.com/southstar21dev/southstar21-patches/commit/e22bf01ae075ccc58d167445dda29c9c36db0024))",
-  "download_url": "https://github.com/southstar21dev/southstar21-patches/releases/download/v1.8.0-dev.6/patches-1.8.0-dev.6.mpp",
+  "created_at": "2026-12-17T10:10:34",
+  "description": "## [1.8.0-dev.7](https://github.com/southstar21dev/southstar21-patches/compare/v1.8.0-dev.6...v1.8.0-dev.7) (2026-12-17)\n\n### ✨ New Features\n\n* **Instagram - Community:** Crash reports: a banner after a crash, crash logs, and the crash in bug reports ([1b80e6b](https://github.com/southstar21dev/southstar21-patches/commit/1b80e6b4c2f7bfe09e35860063c9e63a1bf0bbea)), closes [#115](https://github.com/southstar21dev/southstar21-patches/issues/115)",
+  "download_url": "https://github.com/southstar21dev/southstar21-patches/releases/download/v1.8.0-dev.7/patches-1.8.0-dev.7.mpp",
   "signature_download_url": "",
-  "version": "1.8.0-dev.6"
+  "version": "1.8.0-dev.7"
 }
