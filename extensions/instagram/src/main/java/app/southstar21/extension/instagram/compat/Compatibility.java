@@ -45,7 +45,7 @@ public final class Compatibility {
 
     /** The other patch sets people combine with these. */
     public enum Source {
-        HUSHGRAM("HushGram", "Tested with HushGram 0.0.24 on Instagram " + PATCHED_RELEASE + ".",
+        HUSHGRAM("HushGram", "Tested with HushGram 0.0.26 on Instagram " + PATCHED_RELEASE + ".",
                 "Its settings open from the top of Instagram's Settings and activity."),
         PIKO("Piko", "Tested with Piko 3.12.0 on Instagram " + PIKO_TESTED_ON + ".",
                 "Its settings open from Instagram's Settings and activity.");
@@ -174,9 +174,11 @@ public final class Compatibility {
         return Arrays.asList(
                 new Clash(h, GLASS_TAB_BAR, "hushgram_glass_tab_bar",
                         "Glass tab bar", "Liquid glass", NAVIGATION_BAR,
-                        "Both restyle the same tab bar. They fight over its size and the bar disappears.",
-                        "Can't be shared, so pick one. While both are on, a badge at the bottom of the "
-                                + "screen leads here, since the way to this menu goes with the bar.",
+                        "Both restyle the same tab bar. Ours takes its place, so HushGram's glass bar never "
+                                + "shows and its look and size settings do nothing.",
+                        "Can't be shared, so keep the one you want to see. With HushGram before 0.0.26 the "
+                                + "bar could disappear; then a badge at the bottom of the screen leads here, "
+                                + "since the way to this menu goes with the bar.",
                         true,
                         () -> HushGram.inBuild("glassTabBar") && HushGram.bool("hushgram_glass_tab_bar", false),
                         bar),
@@ -248,6 +250,19 @@ public final class Compatibility {
                 new Note(h, "Hide suggested posts", "Disable Reels",
                         "HushGram refused to patch next to Disable Reels.",
                         "Fixed: Disable Reels filters Explore at another step. Both patch in either order."),
+                new Note(h, "Keep a seek bar on Reels", "Liquid Glass > Reels glass",
+                        "HushGram refused to patch next to Reels glass's seek bar on every reel.",
+                        "Fixed: both read the same setting and now patch together. With both on, every "
+                                + "reel keeps its seek bar."),
+                new Note(h, "Smoother video playback", "Navigation bar > Blur videos behind the bar",
+                        "HushGram plays reels and feed videos on a layer of their own, which the glass "
+                                + "can't see through. Blur videos needs them drawn with the rest of the app.",
+                        "While Blur videos is on, the video player follows it, so HushGram's setting does "
+                                + "nothing there. Turn Blur videos off to use HushGram's."),
+                new Note(h, "Space above the tab bar", "Liquid Glass > Reels glass",
+                        "HushGram moves a reel and its caption up from the tab bar.",
+                        "With Reels glass on, reels run on behind our bar and their caption sits just "
+                                + "above it, so HushGram's space does nothing. Turn Reels glass off to use it."),
                 new Note(p, "Instagram version", "All patches",
                         "Piko supports Instagram " + PIKO_RELEASE + ", these patches " + PATCHED_RELEASE + ". On "
                                 + PATCHED_RELEASE + " Piko's Add settings fails, "
