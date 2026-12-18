@@ -41,15 +41,26 @@ import app.southstar21.extension.shared.settings.SpringSwitch;
 import app.southstar21.extension.instagram.ui.Restart;
 
 /**
- * The Glass studio: one place for all the glass beyond the tab bar (the header, Reels, the share
- * menu and comments). The real glass of each part is on a preview you
- * swipe between; styles and Frost, Milk and Rim light tune all of them at once or each on its
- * own, and each part has its switch and its own few settings. Nothing is stored until Apply,
- * which says what waits for a restart. The bar keeps its own editor, the Glass garage.
+ * The Liquid Glass page (the Glass studio): the real glass of the header, Reels, the share menu and
+ * comments on previews you swipe between, the feel every place shares (styles, Frost, Milk and Rim
+ * light), and a list of every place the glass can be, each with its switch. A place opens its own
+ * small page: its preview, its own few settings, and its own feel if it should differ. The tab bar
+ * is on the list too and opens its own editor, the Glass garage. Nothing is stored until Apply,
+ * which says what waits for a restart.
  */
 final class GlassStudio extends StudioBase {
     private static final String[] NAMES = {"Header", "Reels", "Share menu", "Comments"};
     private static final String[] ON_NAMES = {"Header glass", "Reels glass", "Glass share menu", "Glass comments"};
+    /** Chats have a page of their own but no preview and no feel of their own: they take the Header's. */
+    private static final int CHATS = 4;
+    private static final String[] PAGE_NAMES = {"Header", "Reels", "Share menu", "Comments", "Chats"};
+    private static final String[] PAGE_ICONS = {"home", "reels", "share", "comment", "message"};
+    private static final String[] PAGE_LINES = {
+            "The top of Home and Explore blurs what scrolls under it",
+            "Reels run behind the bar, with a frosted strip under the caption",
+            "The share sheet becomes frosted glass",
+            "The comments sheet becomes frosted glass",
+            "The top bar and the message bar of a chat"};
     private static final BooleanSetting[] ON = {LiquidGlassNavBarPatch.HEADER_BLUR, LiquidGlassNavBarPatch.REELS_BLUR,
             LiquidGlassNavBarPatch.GLASS_SHARE_MENU, LiquidGlassNavBarPatch.GLASS_COMMENTS};
     /** Name, Frost, Milk, Rim light. */
@@ -64,13 +75,27 @@ final class GlassStudio extends StudioBase {
     private final View fromIcon;
     /** The patch's icon here, in the switch card at the top. */
     private ImageView headTile;
-    private TextView subtitle, partName;
-    private LinearLayout dots, styleRow, glassCard, partCard, masterCard;
-    private TextView partHeading;
+    private TextView subtitle, partName, feelNote;
+    private LinearLayout dots, styleRow, masterCard;
     private final FrameLayout[] frames = new FrameLayout[4];
     private final NavbarPreview[] previews = new NavbarPreview[4];
-    private final List<Fluid.PillSlider> glassSliders = new ArrayList<>();
+    /** Every preview: the home page's four and those on the places' pages. */
+    private final List<NavbarPreview> allPreviews = new ArrayList<>();
+    /** Each place's page, built the first time it opens; the Chats page is the last. */
+    private final LinearLayout[] partPages = new LinearLayout[5];
+    /** The places' rows on the home page, and the tab bar's and the screen edges'. */
+    private final LinearLayout[] placeRows = new LinearLayout[5];
+    private LinearLayout tabRow, edgesRow;
+    /** The Own feel row on each place's page, once it's built. */
+    private final LinearLayout[] ownRows = new LinearLayout[4];
+    /** Every switch for a setting: a place's switch is on its row and on its page, and they move together. */
+    private final Map<BooleanSetting, List<SpringSwitch>> switches = new HashMap<>();
+    /** Sets each slider from the draft again, after a reset. */
+    private final List<Runnable> refreshers = new ArrayList<>();
+    /** The preview in the middle of the home page's carousel. */
     private int part;
+    /** The place whose page was opened last, for the help sheet. */
+    private int shownPart;
     private boolean comparing;
 
     private GlassStudio(Activity activity, int part, Runnable onClose, View fromIcon) {
@@ -79,11 +104,11 @@ final class GlassStudio extends StudioBase {
         this.part = part;
         settings.add(LiquidGlassNavBarPatch.EFFECTS.enabled);
         for (BooleanSetting s : ON) settings.add(s);
-        settings.add(GlassLook.SAME_EVERYWHERE);
         settings.add(GlassLook.FROST);
         settings.add(GlassLook.MILK);
         settings.add(GlassLook.RIM);
         for (int i = 0; i < 4; i++) {
+            settings.add(GlassLook.PART_OWN[i]);
             settings.add(GlassLook.PART_FROST[i]);
             settings.add(GlassLook.PART_MILK[i]);
             settings.add(GlassLook.PART_RIM[i]);
@@ -113,12 +138,27 @@ final class GlassStudio extends StudioBase {
     }
 
     /**
-     * Opens the studio, on the part that has {@code focus} if it's one of them. {@code fromIcon}
-     * is the patch's icon it was opened from, which flies into the studio's own, or null.
+     * Opens the studio, and the page of the place that has {@code focus} if it's on one. {@code
+     * fromIcon} is the patch's icon it was opened from, which flies into the studio's own, or null.
      */
     static void open(Activity activity, Setting focus, Runnable onClose, View fromIcon) {
-        GlassStudio studio = new GlassStudio(activity, partOf(focus), onClose, fromIcon);
+        int page = pageOf(focus);
+        GlassStudio studio = new GlassStudio(activity, page >= 0 && page < CHATS ? page : GlassLook.HEADER, onClose,
+                fromIcon);
         studio.show();
+        if (page >= 0) studio.root.postDelayed(() -> studio.openPart(page), 480);
+    }
+
+    /** The place whose page has {@code s}, or -1 for a setting on the home page. */
+    private static int pageOf(Setting s) {
+        if (s == null || s == LiquidGlassNavBarPatch.EFFECTS.enabled || s == GlassLook.FROST || s == GlassLook.MILK
+                || s == GlassLook.RIM || s == LiquidGlassNavBarPatch.FROSTED_EDGES) return -1;
+        if (s == LiquidGlassNavBarPatch.GLASS_CHATS || s == LiquidGlassNavBarPatch.CHATS_BLUR) return CHATS;
+        for (int i = 0; i < 4; i++) {
+            if (s == GlassLook.PART_OWN[i] || s == GlassLook.PART_FROST[i] || s == GlassLook.PART_MILK[i]
+                    || s == GlassLook.PART_RIM[i]) return i;
+        }
+        return partOf(s);
     }
 
     private static int partOf(Setting s) {
@@ -166,12 +206,23 @@ final class GlassStudio extends StudioBase {
 
     private void put(Setting s, int value) {
         draft.put(s.key, value);
+        changedDraft();
+    }
+
+    /** Everything that shows the draft, after it changed. */
+    private void changedDraft() {
         GlassLook.setDraft(draft);
-        for (NavbarPreview preview : previews) if (preview != null) preview.studioChanged();
+        for (NavbarPreview preview : allPreviews) preview.studioChanged();
         updateStatus();
         for (Map.Entry<View, BooleanSetting> e : parents.entrySet()) {
             e.getKey().setVisibility(b(e.getValue()) ? View.VISIBLE : View.GONE);
         }
+        // A place's switch on its row and on its page show the same.
+        for (Map.Entry<BooleanSetting, List<SpringSwitch>> e : switches.entrySet()) {
+            boolean on = b(e.getKey());
+            for (SpringSwitch sw : e.getValue()) if (sw.isChecked() != on) sw.setChecked(on, true);
+        }
+        updatePlaces();
     }
 
     /** Rows that only mean something while another switch is on, and that switch (see {@link #shownWhen}). */
@@ -182,22 +233,6 @@ final class GlassStudio extends StudioBase {
         parents.put(row, parent);
         row.setVisibility(b(parent) ? View.VISIBLE : View.GONE);
         return row;
-    }
-
-    private boolean linked() {
-        return b(GlassLook.SAME_EVERYWHERE);
-    }
-
-    private IntSetting frostSetting() {
-        return linked() ? GlassLook.FROST : GlassLook.PART_FROST[part];
-    }
-
-    private IntSetting milkSetting() {
-        return linked() ? GlassLook.MILK : GlassLook.PART_MILK[part];
-    }
-
-    private IntSetting rimSetting() {
-        return linked() ? GlassLook.RIM : GlassLook.PART_RIM[part];
     }
 
     @Override
@@ -243,7 +278,7 @@ final class GlassStudio extends StudioBase {
             barLp.bottomMargin = b + dp(18);
             barLp.leftMargin = l + dp(16);
             barLp.rightMargin = r + dp(16);
-            scroll.setPadding(l, t + dp(54), r, b + dp(110));
+            padPages(l, t + dp(54), r, b + dp(110));
             root.requestLayout();
             return insets.consumeSystemWindowInsets();
         });
@@ -375,9 +410,13 @@ final class GlassStudio extends StudioBase {
         return true;
     }
 
-    /** Closes, first asking about changes that aren't applied yet. */
+    /** Back: a place's page goes back to the home page; the home page closes, first asking about changes. */
     @Override
     protected void requestClose() {
+        if (onSmallPage()) {
+            popPage(null);
+            return;
+        }
         int count = changes();
         if (count == 0) {
             close();
@@ -391,14 +430,7 @@ final class GlassStudio extends StudioBase {
     // region Page
 
     private void buildContent(LinearLayout list) {
-        LinearLayout head = new LinearLayout(activity);
-        head.setOrientation(LinearLayout.VERTICAL);
-        head.setPadding(dp(24), dp(2), dp(24), 0);
-        head.addView(Fluid.title(activity, "Glass studio", p));
-        subtitle = Fluid.text(activity, "", 14, p.sub, Typeface.DEFAULT);
-        subtitle.setPadding(0, dp(6), 0, 0);
-        head.addView(subtitle);
-        list.addView(head);
+        subtitle = addPageHead(list, "Liquid Glass", "");
 
         // The patch's own switch, with its icon, as on every patch's page.
         masterCard = card();
@@ -430,41 +462,57 @@ final class GlassStudio extends StudioBase {
         list.addView(carousel(), carouselLp);
         list.addView(carouselControls());
 
-        list.addView(Fluid.heading(activity, "Styles", p));
-        HorizontalScrollView styles = new HorizontalScrollView(activity);
-        styles.setHorizontalScrollBarEnabled(false);
-        styles.setOverScrollMode(View.OVER_SCROLL_NEVER);
+        // The feel every place shares, unless a place has its own.
+        list.addView(heading("Feel", "Every place"));
+        LinearLayout feel = card();
         styleRow = new LinearLayout(activity);
-        styleRow.setPadding(dp(20), 0, dp(20), dp(4));
-        styles.addView(styleRow);
-        list.addView(styles);
+        styleRow.setPadding(dp(8), dp(10), dp(8), dp(2));
+        feel.addView(styleRow);
         fillStyles();
+        feel.addView(feelSlider(GlassLook.FROST, "Frost"), sliderLp());
+        feel.addView(feelSlider(GlassLook.MILK, "Milk"), sliderLp());
+        feel.addView(feelSlider(GlassLook.RIM, "Rim light"), sliderLp());
+        feelNote = Fluid.text(activity, "", 13, p.sub, Typeface.DEFAULT);
+        feelNote.setLineSpacing(0, 1.2f);
+        feelNote.setPadding(dp(22), dp(4), dp(22), dp(4));
+        feel.addView(feelNote);
+        list.addView(feel, cardLp(0));
 
-        list.addView(Fluid.heading(activity, "Glass", p));
-        glassCard = card();
-        list.addView(glassCard, cardLp(0));
-        partHeading = Fluid.heading(activity, NAMES[part], p);
-        list.addView(partHeading);
-        partCard = card();
-        list.addView(partCard, cardLp(0));
-        fillCards();
-
-        // Parts with no look of their own to tune: they take the Header's.
-        list.addView(Fluid.heading(activity, "More", p));
-        LinearLayout moreCard = card();
-        moreCard.addView(toggle(LiquidGlassNavBarPatch.GLASS_CHATS, "Glass chats",
-                "The top bar and the message bar of a chat"));
-        moreCard.addView(shownWhen(toggle(LiquidGlassNavBarPatch.CHATS_BLUR, "Blur messages",
-                "Frosts the messages behind the chat bars"), LiquidGlassNavBarPatch.GLASS_CHATS));
-        moreCard.addView(toggle(LiquidGlassNavBarPatch.FROSTED_EDGES, "Frosted screen edges",
-                "Blurs Home and Search at the top and bottom"));
-        list.addView(moreCard, cardLp(0));
-
-        TextView note = Fluid.text(activity, "The bar has its own editor, the Glass garage on the Navigation bar page (with Liquid Glass picked there).",
-                13, p.sub, Typeface.DEFAULT);
+        // Every place the glass can be: a switch each, and a tap opens its page.
+        list.addView(heading("Where it shows", ""));
+        LinearLayout places = card();
+        tabRow = openRow("tabs", "Tab bar", null, this::openGarage);
+        tabRow.setContentDescription("Tab bar, opens the Glass garage");
+        places.addView(tabRow);
+        for (int i = 0; i <= CHATS; i++) {
+            final int which = i;
+            BooleanSetting on = i == CHATS ? LiquidGlassNavBarPatch.GLASS_CHATS : ON[i];
+            placeRows[i] = openRow(PAGE_ICONS[i], PAGE_NAMES[i], syncedSwitch(on, PAGE_NAMES[i]), () -> openPart(which));
+            placeRows[i].setContentDescription(PAGE_NAMES[i] + ", opens its page");
+            places.addView(placeRows[i]);
+        }
+        SpringSwitch edges = syncedSwitch(LiquidGlassNavBarPatch.FROSTED_EDGES, "Screen edges");
+        // No page of its own: the row flips its switch.
+        edgesRow = openRow("blur", "Screen edges", edges, edges::toggle, false);
+        places.addView(edgesRow);
+        list.addView(places, cardLp(0));
+        TextView note = Fluid.text(activity, "Tap a place with an arrow to change its settings. The switch turns it "
+                + "on or off. The tab bar has its own editor, the Glass garage.", 13, p.sub, Typeface.DEFAULT);
         note.setLineSpacing(0, 1.2f);
         note.setPadding(dp(32), dp(14), dp(32), dp(8));
         list.addView(note);
+        updatePlaces();
+    }
+
+    /** A small grey heading over a card, with words at its end. */
+    private View heading(String title, String end) {
+        LinearLayout row = new LinearLayout(activity);
+        row.setGravity(Gravity.BOTTOM);
+        row.setPadding(dp(30), dp(24), dp(30), dp(8));
+        row.addView(Fluid.text(activity, title, 14, p.sub, Fluid.SEMIBOLD), new LinearLayout.LayoutParams(0,
+                ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        if (!end.isEmpty()) row.addView(Fluid.text(activity, end, 12.5f, p.sub, Fluid.MEDIUM));
+        return row;
     }
 
     private LinearLayout card() {
@@ -482,94 +530,23 @@ final class GlassStudio extends StudioBase {
         return lp;
     }
 
-    /** Fills the Glass card and the part's card from the draft. */
-    private void fillCards() {
-        glassCard.removeAllViews();
-        glassSliders.clear();
-        SpringSwitch link = new SpringSwitch(activity, p.dark, p.accent);
-        link.setChecked(linked(), false);
-        LinearLayout linkRow = Fluid.switchRow(activity, p, "Same glass everywhere", linkSub(), link);
-        link.setListener(on -> {
-            put(GlassLook.SAME_EVERYWHERE, on ? 1 : 0);
-            Fluid.setRowSub(linkRow, linkSub());
-            refillGlassSliders();
+    /** One of the shared Frost, Milk and Rim light sliders: moving it leaves the styles. */
+    private Fluid.PillSlider feelSlider(IntSetting s, String label) {
+        Fluid.PillSlider slider = new Fluid.PillSlider(activity, p, label, s.min, s.max, v(s));
+        slider.setStock(defaultOf(s));
+        slider.setListener((value, fromUser) -> {
+            put(s, value);
             markStyles();
         });
-        glassCard.addView(linkRow);
-        for (int i = 0; i < 3; i++) {
-            Fluid.PillSlider slider = new Fluid.PillSlider(activity, p, "", 0, 10, 0);
-            glassSliders.add(slider);
-            glassCard.addView(slider, sliderLp());
-        }
-        refillGlassSliders();
-
-        partHeading.setText(NAMES[part]);
-        partCard.removeAllViews();
-        BooleanSetting on = ON[part];
-        SpringSwitch onSwitch = new SpringSwitch(activity, p.dark, p.accent);
-        onSwitch.setChecked(b(on), false);
-        LinearLayout onRow = Fluid.switchRow(activity, p, ON_NAMES[part], onSub(), onSwitch);
-        onSwitch.setListener(checked -> {
-            put(on, checked ? 1 : 0);
-            Fluid.setRowSub(onRow, onSub());
-        });
-        partCard.addView(onRow);
-        if (part == GlassLook.HEADER) {
-            partCard.addView(slider(GlassLook.HEADER_REACH, "Reach"), sliderLp());
-            partCard.addView(toggle(GlassLook.EDGE_ONLY, "Edge only",
-                    "The header's blur, and the blur behind the bar, shrink to a thin lip"));
-            partCard.addView(shownWhen(toggle(GlassLook.THIN_TOP_EDGE, "Thin top edge",
-                    "Top lip stays at the screen's edge, not over the status bar"), GlassLook.EDGE_ONLY));
-            partCard.addView(shownWhen(toggle(LiquidGlassNavBarPatch.GLASS_HEADER_BUTTONS, "Glass buttons",
-                    "Round glass behind the header icons"), LiquidGlassNavBarPatch.HEADER_BLUR));
-            partCard.addView(shownWhen(toggle(LiquidGlassNavBarPatch.WHITE_HEADER_TITLE, "White title",
-                    "Once posts scroll under it"), LiquidGlassNavBarPatch.HEADER_BLUR));
-        } else if (part == GlassLook.REELS) {
-            partCard.addView(shownWhen(toggle(LiquidGlassNavBarPatch.REELS_FROSTED_STRIP, "Frosted strip",
-                    "Off, the reel stays sharp behind the bar"), LiquidGlassNavBarPatch.REELS_BLUR));
-            partCard.addView(shownWhen(slider(GlassLook.REELS_STRIP, "Strip height"),
-                    LiquidGlassNavBarPatch.REELS_FROSTED_STRIP), sliderLp());
-            partCard.addView(shownWhen(toggle(LiquidGlassNavBarPatch.REELS_CLEAR_GLASS, "Clear glass",
-                    "The bar turns clearer over a reel"), LiquidGlassNavBarPatch.REELS_BLUR));
-            partCard.addView(toggle(LiquidGlassNavBarPatch.REELS_LIGHT_BAR, "Light bar on Reels",
-                    "In light mode, with dark icons"));
-            partCard.addView(shownWhen(toggle(LiquidGlassNavBarPatch.REELS_FULL_SCREEN, "Full screen",
-                    "Up behind the status bar"), LiquidGlassNavBarPatch.REELS_BLUR));
-            partCard.addView(shownWhen(toggle(LiquidGlassNavBarPatch.REELS_GLASS_SEEK, "Glass seek bar",
-                    "With a lens as you drag it"), LiquidGlassNavBarPatch.REELS_BLUR));
-            partCard.addView(shownWhen(toggle(LiquidGlassNavBarPatch.REELS_SEEK_HAPTICS, "Seek bar haptics",
-                    "Ticks as you drag it"), LiquidGlassNavBarPatch.REELS_GLASS_SEEK));
-            partCard.addView(toggle(LiquidGlassNavBarPatch.REELS_SEEK_ALWAYS, "Seek bar on every reel",
-                    "Short reels too"));
-        } else if (part == GlassLook.SHARE) {
-            partCard.addView(slider(GlassLook.SHARE_ROUND, "Roundness"), sliderLp());
-            partCard.addView(toggle(GlassLook.SHARE_BUTTONS, "Glass buttons", "Add to story, Copy link and the rest"));
-        } else {
-            partCard.addView(slider(GlassLook.COMMENTS_ROUND, "Roundness"), sliderLp());
-            partCard.addView(toggle(GlassLook.COMMENTS_FIELD, "Glass text field", null));
-        }
-    }
-
-    private void refillGlassSliders() {
-        IntSetting[] targets = {frostSetting(), milkSetting(), rimSetting()};
-        String[] labels = {"Frost", "Milk", "Rim light"};
-        for (int i = 0; i < 3; i++) {
-            Fluid.PillSlider slider = glassSliders.get(i);
-            IntSetting s = targets[i];
-            slider.setLabel(labels[i]);
-            slider.setValue(v(s));
-            slider.setStock(defaultOf(s));
-            slider.setListener((value, fromUser) -> {
-                put(s, value);
-                markStyles();
-            });
-        }
+        refreshers.add(() -> slider.setValue(v(s)));
+        return slider;
     }
 
     private Fluid.PillSlider slider(IntSetting s, String label) {
         Fluid.PillSlider slider = new Fluid.PillSlider(activity, p, label, s.min, s.max, v(s));
         slider.setStock(defaultOf(s));
         slider.setListener((value, fromUser) -> put(s, value));
+        refreshers.add(() -> slider.setValue(v(s)));
         return slider;
     }
 
@@ -580,16 +557,23 @@ final class GlassStudio extends StudioBase {
         return lp;
     }
 
-    private View toggle(BooleanSetting s, String name, String sub) {
+    /** A switch for {@code s} that moves with every other switch for it (a place's row and its page). */
+    private SpringSwitch syncedSwitch(BooleanSetting s, String name) {
         SpringSwitch sw = new SpringSwitch(activity, p.dark, p.accent);
         sw.setChecked(b(s), false);
         sw.setListener(checked -> put(s, checked ? 1 : 0));
-        return Fluid.switchRow(activity, p, name, sub, sw);
+        sw.setContentDescription(name);
+        List<SpringSwitch> list = switches.get(s);
+        if (list == null) {
+            list = new ArrayList<>();
+            switches.put(s, list);
+        }
+        list.add(sw);
+        return sw;
     }
 
-    private String linkSub() {
-        return linked() ? "Frost, Milk and Rim light are the same on every part"
-                : "Each part keeps its own Frost, Milk and Rim light";
+    private LinearLayout toggle(BooleanSetting s, String name, String sub) {
+        return Fluid.switchRow(activity, p, name, sub, syncedSwitch(s, name));
     }
 
     private String masterSub() {
@@ -597,18 +581,211 @@ final class GlassStudio extends StudioBase {
                 : "Off for now: the header, Reels, sheets and chats look like Instagram's own.";
     }
 
-    private String onSub() {
-        return b(ON[part]) ? "On" : "Off, Instagram's own look";
-    }
-
     /** The title's line, the Apply button and the master card, from the draft. */
     private void updateStatus() {
         int count = changes();
-        subtitle.setText(count == 0 ? "The glass on the header, Reels, sheets and chats"
+        subtitle.setText(count == 0 ? "Glass on the header, Reels, sheets and chats. Most of it shows right away."
                 : count + (count == 1 ? " change" : " changes") + " not applied yet");
         apply.setText(count == 0 ? "Apply" : "Apply " + count + (count == 1 ? " change" : " changes"));
         apply.setTextColor(count == 0 ? p.sub : Color.WHITE);
         apply.setBackground(Fluid.pill(count == 0 ? p.idle : p.accent));
+    }
+
+    /** What each place's row says it has, and which places keep a feel of their own. */
+    private void updatePlaces() {
+        if (tabRow == null) return;
+        setRowValue(tabRow, !LiquidGlassNavBarPatch.SETTINGS.isActive() ? "Off, on the Navigation bar page"
+                : LiquidGlassNavBarPatch.solidNow() ? "Solid, picked on the Navigation bar page" : "Glass garage");
+        for (int i = 0; i < 4; i++) {
+            setRowValue(placeRows[i], placeSummary(i));
+            if (ownRows[i] != null) Fluid.setRowSub(ownRows[i], ownSub(i));
+        }
+        setRowValue(placeRows[CHATS], !b(LiquidGlassNavBarPatch.GLASS_CHATS) ? "Off"
+                : b(LiquidGlassNavBarPatch.CHATS_BLUR) ? "Top and message bars, messages blurred" : "Top and message bars");
+        setRowValue(edgesRow, b(LiquidGlassNavBarPatch.FROSTED_EDGES) ? "Home and Search, top and bottom" : "Off");
+        List<String> own = new ArrayList<>();
+        for (int i = 0; i < 4; i++) if (b(GlassLook.PART_OWN[i])) own.add(NAMES[i]);
+        feelNote.setText(own.isEmpty() ? "Every place uses this feel. Chats take the header's."
+                : join(own) + (own.size() == 1 ? " has" : " have") + " a feel of its own, set on "
+                + (own.size() == 1 ? "its page." : "their pages."));
+    }
+
+    private String ownSub(int part) {
+        return b(GlassLook.PART_OWN[part]) ? "Its own Frost, Milk and Rim light, below"
+                : "Off, it uses the feel on the Liquid Glass page";
+    }
+
+    /** A place's row: what's on, in a few words. */
+    private String placeSummary(int part) {
+        if (!b(ON[part])) return "Off";
+        List<String> on = new ArrayList<>();
+        switch (part) {
+            case GlassLook.HEADER:
+                on.add(b(GlassLook.EDGE_ONLY) ? "Edge only" : "Reach " + v(GlassLook.HEADER_REACH));
+                if (b(LiquidGlassNavBarPatch.GLASS_HEADER_BUTTONS)) on.add("glass buttons");
+                if (b(LiquidGlassNavBarPatch.WHITE_HEADER_TITLE)) on.add("white title");
+                break;
+            case GlassLook.REELS:
+                on.add(b(LiquidGlassNavBarPatch.REELS_FULL_SCREEN) ? "Full screen" : "Under the clock");
+                if (b(LiquidGlassNavBarPatch.REELS_FROSTED_STRIP)) on.add("frosted strip");
+                if (b(LiquidGlassNavBarPatch.REELS_GLASS_SEEK)) on.add("glass seek bar");
+                break;
+            case GlassLook.SHARE:
+                on.add("Roundness " + v(GlassLook.SHARE_ROUND));
+                if (b(GlassLook.SHARE_BUTTONS)) on.add("glass buttons");
+                break;
+            default:
+                on.add("Roundness " + v(GlassLook.COMMENTS_ROUND));
+                if (b(GlassLook.COMMENTS_FIELD)) on.add("glass text field");
+                break;
+        }
+        if (b(GlassLook.PART_OWN[part])) on.add("own feel");
+        return join(on);
+    }
+
+    /** The words given, with commas and an "and" before the last. */
+    private static String join(List<String> words) {
+        StringBuilder out = new StringBuilder();
+        for (int i = 0; i < words.size(); i++) {
+            if (i > 0) out.append(i == words.size() - 1 ? " and " : ", ");
+            out.append(words.get(i));
+        }
+        return out.toString();
+    }
+
+    /** The tab bar's editor, the Glass garage, while the bar is Liquid Glass. */
+    private void openGarage() {
+        if (!LiquidGlassNavBarPatch.SETTINGS.isActive() || LiquidGlassNavBarPatch.solidNow()) {
+            android.widget.Toast.makeText(activity, "The tab bar isn't glass now. Pick Liquid Glass on the "
+                    + "Navigation bar page to tune it here.", android.widget.Toast.LENGTH_LONG).show();
+            return;
+        }
+        GlassGarage.open(activity, null, () -> {
+            if (!closing) updatePlaces();
+        });
+    }
+
+    // endregion
+
+    // region Places
+
+    /** Opens a place's page over the home page, building it the first time. */
+    void openPart(int which) {
+        if (closing || pageMoving || onSmallPage()) return;
+        if (partPages[which] == null) partPages[which] = partPage(which);
+        shownPart = which;
+        pushPage(partPages[which]);
+    }
+
+    /** A place's page: its preview, its switch, its own settings and, but for chats, its own feel. */
+    private LinearLayout partPage(int which) {
+        LinearLayout page = new LinearLayout(activity);
+        page.setOrientation(LinearLayout.VERTICAL);
+        addPageHead(page, PAGE_NAMES[which], PAGE_LINES[which]);
+        if (which < CHATS) {
+            page.addView(singlePreview(which));
+            LinearLayout.LayoutParams compareLp = compareLp();
+            compareLp.gravity = Gravity.CENTER_HORIZONTAL;
+            compareLp.topMargin = 0;
+            page.addView(compareButton(), compareLp);
+        }
+        LinearLayout onCard = card();
+        onCard.addView(toggle(which == CHATS ? LiquidGlassNavBarPatch.GLASS_CHATS : ON[which],
+                which == CHATS ? "Glass chats" : ON_NAMES[which], null));
+        page.addView(onCard, cardLp(18));
+
+        LinearLayout settingsCard = card();
+        if (which == GlassLook.HEADER) {
+            settingsCard.addView(slider(GlassLook.HEADER_REACH, "Reach"), sliderLp());
+            settingsCard.addView(toggle(GlassLook.EDGE_ONLY, "Edge only",
+                    "The header's blur, and the blur behind the bar, shrink to a thin lip"));
+            settingsCard.addView(shownWhen(toggle(GlassLook.THIN_TOP_EDGE, "Thin top edge",
+                    "Top lip stays at the screen's edge, not over the status bar"), GlassLook.EDGE_ONLY));
+            settingsCard.addView(shownWhen(toggle(LiquidGlassNavBarPatch.GLASS_HEADER_BUTTONS, "Glass buttons",
+                    "Round glass behind the header icons"), LiquidGlassNavBarPatch.HEADER_BLUR));
+            settingsCard.addView(shownWhen(toggle(LiquidGlassNavBarPatch.WHITE_HEADER_TITLE, "White title",
+                    "Once posts scroll under it"), LiquidGlassNavBarPatch.HEADER_BLUR));
+        } else if (which == GlassLook.REELS) {
+            settingsCard.addView(shownWhen(toggle(LiquidGlassNavBarPatch.REELS_FROSTED_STRIP, "Frosted strip",
+                    "Off, the reel stays sharp behind the bar"), LiquidGlassNavBarPatch.REELS_BLUR));
+            settingsCard.addView(shownWhen(slider(GlassLook.REELS_STRIP, "Strip height"),
+                    LiquidGlassNavBarPatch.REELS_FROSTED_STRIP), sliderLp());
+            settingsCard.addView(shownWhen(toggle(LiquidGlassNavBarPatch.REELS_CLEAR_GLASS, "Clear glass",
+                    "The bar turns clearer over a reel"), LiquidGlassNavBarPatch.REELS_BLUR));
+            settingsCard.addView(toggle(LiquidGlassNavBarPatch.REELS_LIGHT_BAR, "Light bar on Reels",
+                    "In light mode, with dark icons"));
+            settingsCard.addView(shownWhen(toggle(LiquidGlassNavBarPatch.REELS_FULL_SCREEN, "Full screen",
+                    "Up behind the status bar"), LiquidGlassNavBarPatch.REELS_BLUR));
+            settingsCard.addView(shownWhen(toggle(LiquidGlassNavBarPatch.REELS_GLASS_SEEK, "Glass seek bar",
+                    "With a lens as you drag it"), LiquidGlassNavBarPatch.REELS_BLUR));
+            settingsCard.addView(shownWhen(toggle(LiquidGlassNavBarPatch.REELS_SEEK_HAPTICS, "Seek bar haptics",
+                    "Ticks as you drag it"), LiquidGlassNavBarPatch.REELS_GLASS_SEEK));
+            settingsCard.addView(toggle(LiquidGlassNavBarPatch.REELS_SEEK_ALWAYS, "Seek bar on every reel",
+                    "Short reels too"));
+        } else if (which == GlassLook.SHARE) {
+            settingsCard.addView(slider(GlassLook.SHARE_ROUND, "Roundness"), sliderLp());
+            settingsCard.addView(toggle(GlassLook.SHARE_BUTTONS, "Glass buttons", "Add to story, Copy link and the rest"));
+        } else if (which == GlassLook.COMMENTS) {
+            settingsCard.addView(slider(GlassLook.COMMENTS_ROUND, "Roundness"), sliderLp());
+            settingsCard.addView(toggle(GlassLook.COMMENTS_FIELD, "Glass text field", null));
+        } else {
+            settingsCard.addView(shownWhen(toggle(LiquidGlassNavBarPatch.CHATS_BLUR, "Blur messages",
+                    "Frosts the messages behind the chat bars"), LiquidGlassNavBarPatch.GLASS_CHATS));
+        }
+        page.addView(heading("Glass", ""));
+        page.addView(settingsCard, cardLp(0));
+
+        if (which < CHATS) {
+            // Its own feel, or the one every place shares.
+            page.addView(heading("Feel", ""));
+            LinearLayout feel = card();
+            ownRows[which] = toggle(GlassLook.PART_OWN[which], "Own feel", ownSub(which));
+            feel.addView(ownRows[which]);
+            feel.addView(shownWhen(slider(GlassLook.PART_FROST[which], "Frost"), GlassLook.PART_OWN[which]), sliderLp());
+            feel.addView(shownWhen(slider(GlassLook.PART_MILK[which], "Milk"), GlassLook.PART_OWN[which]), sliderLp());
+            feel.addView(shownWhen(slider(GlassLook.PART_RIM[which], "Rim light"), GlassLook.PART_OWN[which]),
+                    sliderLp());
+            page.addView(feel, cardLp(0));
+        } else {
+            TextView note = Fluid.text(activity, "Chats use the header's feel.", 13, p.sub, Typeface.DEFAULT);
+            note.setPadding(dp(32), dp(14), dp(32), dp(8));
+            page.addView(note);
+        }
+        return page;
+    }
+
+    /** One place's preview, as big as the carousel's middle one, with room round it for its shadow. */
+    private View singlePreview(int which) {
+        FrameLayout holder = new FrameLayout(activity);
+        holder.setClipChildren(false);
+        holder.setClipToPadding(false);
+        // The shadow under the frame (elevation 10) stays inside the holder.
+        holder.setPadding(0, dp(16), 0, dp(28));
+        FrameLayout frame = new FrameLayout(activity);
+        frame.setBackground(Fluid.card(activity, p, 26));
+        frame.setPadding(dp(4), dp(4), dp(4), dp(4));
+        frame.setElevation(dp(10));
+        FrameLayout clip = new FrameLayout(activity);
+        clip.setOutlineProvider(new ViewOutlineProvider() {
+            @Override
+            public void getOutline(View view, Outline outline) {
+                outline.setRoundRect(0, 0, view.getWidth(), view.getHeight(), dp(22));
+            }
+        });
+        clip.setClipToOutline(true);
+        NavbarPreview preview = NavbarPreview.studio(activity, which, studioFor(which));
+        allPreviews.add(preview);
+        float scale = 142f / 300f;
+        clip.setLayoutDirection(View.LAYOUT_DIRECTION_LTR);
+        preview.setPivotX(0);
+        preview.setPivotY(0);
+        preview.setScaleX(scale);
+        preview.setScaleY(scale);
+        clip.addView(preview, new FrameLayout.LayoutParams(dp(300), dp(554)));
+        frame.addView(clip, new FrameLayout.LayoutParams(dp(142), dp(262)));
+        frame.setContentDescription(NAMES[which] + " preview");
+        holder.addView(frame, new FrameLayout.LayoutParams(dp(150), dp(270), Gravity.CENTER_HORIZONTAL));
+        return holder;
     }
 
     // endregion
@@ -746,47 +923,8 @@ final class GlassStudio extends StudioBase {
             });
             clip.setClipToOutline(true);
             // The preview is laid out at a phone-like size and shrunk to fit.
-            NavbarPreview preview = NavbarPreview.studio(activity, i, new NavbarPreview.Studio() {
-                @Override
-                public boolean on() {
-                    return !comparing && b(LiquidGlassNavBarPatch.EFFECTS.enabled) && b(ON[which]);
-                }
-
-                @Override
-                public boolean buttons() {
-                    return b(LiquidGlassNavBarPatch.GLASS_HEADER_BUTTONS);
-                }
-
-                @Override
-                public boolean clear() {
-                    return b(LiquidGlassNavBarPatch.REELS_CLEAR_GLASS);
-                }
-
-                @Override
-                public boolean whiteTitle() {
-                    return b(LiquidGlassNavBarPatch.WHITE_HEADER_TITLE);
-                }
-
-                @Override
-                public boolean fullScreen() {
-                    return b(LiquidGlassNavBarPatch.REELS_FULL_SCREEN);
-                }
-
-                @Override
-                public boolean frostedStrip() {
-                    return b(LiquidGlassNavBarPatch.REELS_FROSTED_STRIP);
-                }
-
-                @Override
-                public boolean shareButtons() {
-                    return b(GlassLook.SHARE_BUTTONS);
-                }
-
-                @Override
-                public boolean commentsField() {
-                    return b(GlassLook.COMMENTS_FIELD);
-                }
-            });
+            NavbarPreview preview = NavbarPreview.studio(activity, i, studioFor(i));
+            allPreviews.add(preview);
             previews[i] = preview;
             float scale = 142f / 300f;
             // A picture of Instagram, placed by its top left corner: left to right whatever the page is.
@@ -803,6 +941,51 @@ final class GlassStudio extends StudioBase {
         }
         placeFrames(false);
         return box;
+    }
+
+    /** What a preview of place {@code which} shows: the draft, or Instagram's own while comparing. */
+    private NavbarPreview.Studio studioFor(int which) {
+        return new NavbarPreview.Studio() {
+            @Override
+            public boolean on() {
+                return !comparing && b(LiquidGlassNavBarPatch.EFFECTS.enabled) && b(ON[which]);
+            }
+
+            @Override
+            public boolean buttons() {
+                return b(LiquidGlassNavBarPatch.GLASS_HEADER_BUTTONS);
+            }
+
+            @Override
+            public boolean clear() {
+                return b(LiquidGlassNavBarPatch.REELS_CLEAR_GLASS);
+            }
+
+            @Override
+            public boolean whiteTitle() {
+                return b(LiquidGlassNavBarPatch.WHITE_HEADER_TITLE);
+            }
+
+            @Override
+            public boolean fullScreen() {
+                return b(LiquidGlassNavBarPatch.REELS_FULL_SCREEN);
+            }
+
+            @Override
+            public boolean frostedStrip() {
+                return b(LiquidGlassNavBarPatch.REELS_FROSTED_STRIP);
+            }
+
+            @Override
+            public boolean shareButtons() {
+                return b(GlassLook.SHARE_BUTTONS);
+            }
+
+            @Override
+            public boolean commentsField() {
+                return b(GlassLook.COMMENTS_FIELD);
+            }
+        };
     }
 
     /** How far apart the previews sit, in dp. */
@@ -962,7 +1145,7 @@ final class GlassStudio extends StudioBase {
     private void setComparing(boolean on) {
         if (comparing == on) return;
         comparing = on;
-        for (NavbarPreview preview : previews) if (preview != null) preview.studioChanged();
+        for (NavbarPreview preview : allPreviews) preview.studioChanged();
     }
 
     private void pick(int which) {
@@ -970,8 +1153,6 @@ final class GlassStudio extends StudioBase {
         part = which;
         placeFrames(true);
         showName(part);
-        fillCards();
-        markStyles();
     }
 
     private void markDots() {
@@ -1000,7 +1181,7 @@ final class GlassStudio extends StudioBase {
             tile.setOrientation(LinearLayout.VERTICAL);
             tile.setGravity(Gravity.CENTER_HORIZONTAL);
             StyleChip chip = new StyleChip((int) style[1], (int) style[2], (int) style[3]);
-            tile.addView(chip, new LinearLayout.LayoutParams(dp(76), dp(76)));
+            tile.addView(chip, new LinearLayout.LayoutParams(dp(68), dp(68)));
             TextView name = Fluid.text(activity, (String) style[0], 13, p.sub, Fluid.BOLD);
             name.setGravity(Gravity.CENTER_HORIZONTAL);
             name.setPadding(0, dp(8), 0, 0);
@@ -1013,25 +1194,24 @@ final class GlassStudio extends StudioBase {
                 pickStyle(style);
             });
             Fluid.press(chip, 0.92f, 0.9f);
-            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(dp(84), ViewGroup.LayoutParams.WRAP_CONTENT);
-            lp.setMargins(dp(4), dp(4), dp(4), 0);
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
+            lp.setMargins(0, dp(4), 0, 0);
             styleRow.addView(tile, lp);
         }
         markStyles();
     }
 
+    /** A style sets the feel every place shares. */
     private void pickStyle(Object[] style) {
-        draft.put(frostSetting().key, (int) style[1]);
-        draft.put(milkSetting().key, (int) style[2]);
-        put(rimSetting(), (int) style[3]);
-        for (int i = 0; i < 3; i++) {
-            glassSliders.get(i).setValue((int) style[i + 1]);
-        }
+        draft.put(GlassLook.FROST.key, (int) style[1]);
+        draft.put(GlassLook.MILK.key, (int) style[2]);
+        put(GlassLook.RIM, (int) style[3]);
+        for (Runnable r : refreshers) r.run();
         markStyles();
     }
 
     private void markStyles() {
-        int f = v(frostSetting()), m = v(milkSetting()), r = v(rimSetting());
+        int f = v(GlassLook.FROST), m = v(GlassLook.MILK), r = v(GlassLook.RIM);
         for (int i = 0; i < styleRow.getChildCount(); i++) {
             Object[] tag = (Object[]) styleRow.getChildAt(i).getTag();
             Object[] style = (Object[]) tag[0];
@@ -1109,6 +1289,7 @@ final class GlassStudio extends StudioBase {
         for (Setting s : settings) {
             if (s != LiquidGlassNavBarPatch.EFFECTS.enabled && v(s) != defaultOf(s)) any = true;
         }
+        for (BooleanSetting own : GlassLook.PART_OWN) if (b(own)) any = true;
         if (!any) return;
         LinearLayout sheet = sheetCard();
         sheet.addView(sheetTitle("Reset to defaults?"));
@@ -1128,8 +1309,10 @@ final class GlassStudio extends StudioBase {
             if (s == LiquidGlassNavBarPatch.EFFECTS.enabled) continue;
             draft.put(s.key, defaultOf(s));
         }
-        put(GlassLook.SAME_EVERYWHERE, defaultOf(GlassLook.SAME_EVERYWHERE));
-        fillCards();
+        // Every place back on the shared feel, also where the old shared switch was off.
+        for (BooleanSetting own : GlassLook.PART_OWN) draft.put(own.key, 0);
+        changedDraft();
+        for (Runnable r : refreshers) r.run();
         markStyles();
     }
 
@@ -1223,6 +1406,7 @@ final class GlassStudio extends StudioBase {
     private String nameOf(Setting s) {
         for (int i = 0; i < 4; i++) {
             if (s == ON[i]) return ON_NAMES[i];
+            if (s == GlassLook.PART_OWN[i]) return "Own feel";
             if (s == GlassLook.PART_FROST[i]) return "Frost";
             if (s == GlassLook.PART_MILK[i]) return "Milk";
             if (s == GlassLook.PART_RIM[i]) return "Rim light";
@@ -1234,12 +1418,15 @@ final class GlassStudio extends StudioBase {
 
     private String whereOf(Setting s) {
         for (int i = 0; i < 4; i++) {
-            if (s == ON[i] || s == GlassLook.PART_FROST[i] || s == GlassLook.PART_MILK[i] || s == GlassLook.PART_RIM[i]) {
+            if (s == ON[i] || s == GlassLook.PART_OWN[i] || s == GlassLook.PART_FROST[i]
+                    || s == GlassLook.PART_MILK[i] || s == GlassLook.PART_RIM[i]) {
                 return NAMES[i];
             }
         }
-        if (s == GlassLook.FROST || s == GlassLook.MILK || s == GlassLook.RIM || s == GlassLook.SAME_EVERYWHERE
-                || s == LiquidGlassNavBarPatch.EFFECTS.enabled) return "Everywhere";
+        if (s == GlassLook.FROST || s == GlassLook.MILK || s == GlassLook.RIM
+                || s == LiquidGlassNavBarPatch.EFFECTS.enabled) return "Every place";
+        if (s == LiquidGlassNavBarPatch.GLASS_CHATS || s == LiquidGlassNavBarPatch.CHATS_BLUR) return "Chats";
+        if (s == LiquidGlassNavBarPatch.FROSTED_EDGES) return "Screen edges";
         return NAMES[partOf(s)];
     }
 
@@ -1260,12 +1447,12 @@ final class GlassStudio extends StudioBase {
     /** What each thing in the studio does: one sheet, the part on show first among the parts. */
     private static final String[][] HELP_GENERAL = {
             {"The previews", "Instagram's header, Reels, share menu and comments with your glass on them. "
-                    + "Drag them sideways or tap one at the side to switch; the cards below follow."},
+                    + "Drag them sideways or tap one at the side to see another."},
             {"Hold to compare", "Shows the part in Instagram's own look, without the glass, while you hold it."},
-            {"Styles", "Ready-made looks: each one sets Frost, Milk and Rim light. Move a slider after to "
-                    + "make it your own."},
-            {"Same glass everywhere", "On, Frost, Milk and Rim light are the same on every part. Off, each part "
-                    + "keeps its own, set with that part on show."},
+            {"Feel", "How the glass looks on every place: a style, or Frost, Milk and Rim light by hand. A "
+                    + "place can have its own feel instead, on its page."},
+            {"Where it shows", "Every place the glass can be, with its switch. Tap a place for its page: its "
+                    + "own settings and its own feel. The tab bar opens the Glass garage."},
             {"Frost", "How strongly what's behind the glass is blurred. Low is clearer, high is softer."},
             {"Milk", "How much white (black in dark mode) is mixed into the glass. Words on the sheets and "
                     + "under the header always stay readable, however low it goes."},
@@ -1304,9 +1491,9 @@ final class GlassStudio extends StudioBase {
         rows.setOrientation(LinearLayout.VERTICAL);
         rows.setPadding(dp(24), dp(4), dp(24), dp(4));
         for (String[] row : HELP_GENERAL) helpRow(rows, row);
-        // The part on show first, then the others in order.
+        // The place whose page was open last first, then the others in order.
         for (int k = 0; k < 4; k++) {
-            int which = (part + k) % 4;
+            int which = ((shownPart < 4 ? shownPart : part) + k) % 4;
             TextView heading = Fluid.text(activity, NAMES[which], 13, p.sub, Fluid.BOLD);
             heading.setAllCaps(true);
             heading.setLetterSpacing(0.04f);

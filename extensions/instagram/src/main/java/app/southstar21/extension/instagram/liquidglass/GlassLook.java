@@ -4,8 +4,8 @@ import app.southstar21.extension.instagram.settings.BooleanSetting;
 import app.southstar21.extension.instagram.settings.IntSetting;
 
 /**
- * How the glass beyond the tab bar looks: Frost, Milk and Rim light for each part (the header,
- * Reels, the share menu and comments), shared by all of them while {@link #SAME_EVERYWHERE} is on,
+ * How the glass beyond the tab bar looks: one Frost, Milk and Rim light for every part (the header,
+ * Reels, the share menu and comments), which a part can swap for its own with {@link #PART_OWN},
  * and a few things only one part has. Tuned in the Glass studio. Every value is a step from 0 to
  * 10, and every default is the look the glass had before these existed, so nothing changes until
  * someone moves a slider. The effects read the multipliers below, never the raw steps.
@@ -20,14 +20,24 @@ public final class GlassLook {
     /** Frost 4, Milk 5 and Rim light 6 are the glass as it always was. */
     public static final int FROST_DEFAULT = 4, MILK_DEFAULT = 5, RIM_DEFAULT = 6;
 
+    /**
+     * Before each part had its own switch, this one switch shared the look between all of them.
+     * No page shows it now: it only says what {@link #PART_OWN} starts at, so a part that kept its
+     * own look keeps it.
+     */
     public static final BooleanSetting SAME_EVERYWHERE = new BooleanSetting("glass_look_same",
             "Same glass everywhere", "Frost, Milk and Rim light are the same on every part.", false, true);
+
+    /** Each part uses its own Frost, Milk and Rim light, not the ones every part shares. */
+    public static final BooleanSetting[] PART_OWN = {own("glass_look_header_own", "Header"),
+            own("glass_look_reels_own", "Reels"), own("glass_look_share_own", "Share menu"),
+            own("glass_look_comments_own", "Comments")};
 
     public static final IntSetting FROST = frost("glass_look_frost");
     public static final IntSetting MILK = milk("glass_look_milk");
     public static final IntSetting RIM = rim("glass_look_rim");
 
-    /** Each part's own Frost, Milk and Rim light, used while {@link #SAME_EVERYWHERE} is off. */
+    /** Each part's own Frost, Milk and Rim light, used while its {@link #PART_OWN} is on. */
     public static final IntSetting[] PART_FROST = {frost("glass_look_header_frost"),
             frost("glass_look_reels_frost"), frost("glass_look_share_frost"), frost("glass_look_comments_frost")};
     public static final IntSetting[] PART_MILK = {milk("glass_look_header_milk"),
@@ -35,16 +45,33 @@ public final class GlassLook {
     public static final IntSetting[] PART_RIM = {rim("glass_look_header_rim"),
             rim("glass_look_reels_rim"), rim("glass_look_share_rim"), rim("glass_look_comments_rim")};
 
-    /** The parts' own Frost, Milk and Rim light, all twelve: reset with the patch, though no row shows them. */
+    /**
+     * The parts' own look, their switches and the old shared switch: reset with the patch, though
+     * no row of the menu shows them.
+     */
     static app.southstar21.extension.instagram.settings.Setting[] partSettings() {
         app.southstar21.extension.instagram.settings.Setting[] all =
-                new app.southstar21.extension.instagram.settings.Setting[PART_FROST.length * 3];
+                new app.southstar21.extension.instagram.settings.Setting[PART_FROST.length * 4 + 1];
         for (int i = 0; i < PART_FROST.length; i++) {
-            all[i * 3] = PART_FROST[i];
-            all[i * 3 + 1] = PART_MILK[i];
-            all[i * 3 + 2] = PART_RIM[i];
+            all[i * 4] = PART_OWN[i];
+            all[i * 4 + 1] = PART_FROST[i];
+            all[i * 4 + 2] = PART_MILK[i];
+            all[i * 4 + 3] = PART_RIM[i];
         }
+        all[all.length - 1] = SAME_EVERYWHERE;
         return all;
+    }
+
+    /** Off unless the old shared switch was off, when every part kept its own look. */
+    private static BooleanSetting own(String key, String part) {
+        return new BooleanSetting(key, "Own feel for " + part,
+                "Its own Frost, Milk and Rim light, not the ones every part shares.", false,
+                () -> !SAME_EVERYWHERE.get());
+    }
+
+    /** Whether part {@code part} uses its own look (in the studio's draft while it's open). */
+    public static boolean ownFeel(int part) {
+        return get(PART_OWN[part]);
     }
 
     /** How far below the header the blur reaches. */
@@ -141,15 +168,15 @@ public final class GlassLook {
     // region Values the effects use
 
     public static int frostStep(int part) {
-        return get(get(SAME_EVERYWHERE) ? FROST : PART_FROST[part]);
+        return get(ownFeel(part) ? PART_FROST[part] : FROST);
     }
 
     public static int milkStep(int part) {
-        return get(get(SAME_EVERYWHERE) ? MILK : PART_MILK[part]);
+        return get(ownFeel(part) ? PART_MILK[part] : MILK);
     }
 
     public static int rimStep(int part) {
-        return get(get(SAME_EVERYWHERE) ? RIM : PART_RIM[part]);
+        return get(ownFeel(part) ? PART_RIM[part] : RIM);
     }
 
     /**

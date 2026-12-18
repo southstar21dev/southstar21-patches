@@ -112,17 +112,204 @@ public abstract class StudioBase {
 
     /** The scrolling page with {@code list} in it, over the whole of {@link #root}. */
     protected ScrollView addScroll(LinearLayout list) {
+        ScrollView scroll = newPageScroll(list);
+        root.addView(scroll, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.MATCH_PARENT));
+        homeScroll = scroll;
+        return scroll;
+    }
+
+    private ScrollView newPageScroll(LinearLayout list) {
         ScrollView scroll = new ScrollView(activity);
         scroll.setVerticalScrollBarEnabled(false);
         scroll.setClipToPadding(false);
         scroll.setOverScrollMode(View.OVER_SCROLL_NEVER);
         list.setOrientation(LinearLayout.VERTICAL);
+        if (list.getParent() instanceof ViewGroup) ((ViewGroup) list.getParent()).removeView(list);
         scroll.addView(list, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.WRAP_CONTENT));
-        root.addView(scroll, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
-                ViewGroup.LayoutParams.MATCH_PARENT));
         return scroll;
     }
+
+    // endregion
+
+    // region Pages
+
+    /** The studio's own page, from {@link #addScroll}; the small pages open over it. */
+    protected ScrollView homeScroll;
+    /** The glass band at the top and the floating bar, which blur whichever page is on top. */
+    protected Fluid.Glass topBand, bottomBar;
+    /** The small pages opened over the home page, the one on top last. */
+    protected final List<ScrollView> pageStack = new ArrayList<>();
+    /** True while a page slides in or out: taps on Back wait for it. */
+    protected boolean pageMoving;
+    private int padLeft, padTop, padRight, padBottom;
+    private boolean padded;
+
+    /** Pads every page, open now or later, for the bars and the buttons (the insets). */
+    protected void padPages(int left, int top, int right, int bottom) {
+        padLeft = left;
+        padTop = top;
+        padRight = right;
+        padBottom = bottom;
+        padded = true;
+        if (homeScroll != null) homeScroll.setPadding(left, top, right, bottom);
+        for (ScrollView page : pageStack) page.setPadding(left, top, right, bottom);
+    }
+
+    /** Whether a small page is open over the home page. */
+    protected boolean onSmallPage() {
+        return !pageStack.isEmpty();
+    }
+
+    private float pageWidth() {
+        return root.getWidth() > 0 ? root.getWidth() : activity.getResources().getDisplayMetrics().widthPixels;
+    }
+
+    /**
+     * Opens {@code list} as a page over the one on show: it slides in from the side and the page
+     * under it eases back. {@link #scroll} is the new page from here on, and the glass at the top
+     * and the bar at the bottom blur it. {@code list} may have been a page before.
+     */
+    protected ScrollView pushPage(LinearLayout list) {
+        ScrollView under = scroll;
+        ScrollView page = newPageScroll(list);
+        page.setBackgroundColor(p.bg);
+        if (padded) page.setPadding(padLeft, padTop, padRight, padBottom);
+        // Right over the page under it, below the band, the buttons and the bar.
+        root.addView(page, root.indexOfChild(under) + 1, new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        pageStack.add(page);
+        scroll = page;
+        followPage(page);
+        float w = pageWidth();
+        pageMoving = true;
+        page.setTranslationX(dir() * w);
+        page.animate().translationX(0f).setDuration(Motion.SLOW).setInterpolator(Motion.EASE)
+                .withEndAction(() -> {
+                    pageMoving = false;
+                    // Hidden under it: nothing on it draws until it is back.
+                    if (scroll == page) under.setVisibility(View.INVISIBLE);
+                }).start();
+        under.animate().translationX(-dir() * w * 0.25f).alpha(0.5f).setDuration(Motion.SLOW)
+                .setInterpolator(Motion.EASE).start();
+        Motion.cascade(list, 60);
+        return page;
+    }
+
+    /**
+     * Closes the page on top: it slides away and the one under it comes back. {@code after} runs
+     * once it has gone. False if there was no page to close.
+     */
+    protected boolean popPage(Runnable after) {
+        if (pageStack.isEmpty()) return false;
+        if (pageMoving) return true;
+        ScrollView page = pageStack.remove(pageStack.size() - 1);
+        ScrollView under = pageStack.isEmpty() ? homeScroll : pageStack.get(pageStack.size() - 1);
+        under.setVisibility(View.VISIBLE);
+        scroll = under;
+        followPage(under);
+        pageMoving = true;
+        page.animate().cancel();
+        page.animate().translationX(dir() * pageWidth()).setDuration(Motion.LONG).setInterpolator(Motion.CLOSE)
+                .withEndAction(() -> {
+                    pageMoving = false;
+                    root.removeView(page);
+                    // The list goes back to no page, so it can open again.
+                    if (page.getChildCount() > 0) page.removeViewAt(0);
+                    if (after != null) after.run();
+                }).start();
+        under.animate().cancel();
+        under.animate().translationX(0f).alpha(1f).setDuration(Motion.LONG).setInterpolator(Motion.CLOSE).start();
+        return true;
+    }
+
+    private void followPage(ScrollView page) {
+        if (topBand != null) topBand.setSource(page);
+        if (bottomBar != null) bottomBar.setSource(page);
+    }
+
+    /** A page's big title and the grey line under it, at the top of {@code list}; returns the line. */
+    protected TextView addPageHead(LinearLayout list, String title, String line) {
+        LinearLayout head = new LinearLayout(activity);
+        head.setOrientation(LinearLayout.VERTICAL);
+        head.setPadding(dp(24), dp(2), dp(24), 0);
+        head.addView(Fluid.title(activity, title, p));
+        TextView sub = Fluid.text(activity, line, 14, p.sub, android.graphics.Typeface.DEFAULT);
+        sub.setLineSpacing(0, 1.15f);
+        sub.setPadding(0, dp(6), 0, 0);
+        head.addView(sub);
+        list.addView(head);
+        return sub;
+    }
+
+    /**
+     * A row that opens a small page, as the menu's home rows look: a line icon on a soft disc, the
+     * name, its value in the accent under it, and an arrow that says a tap opens more. {@code end}
+     * (a switch, say) goes at the end, after a thin line, or nothing. The whole row is the button.
+     * The value's TextView is the row's tag.
+     */
+    protected LinearLayout openRow(String icon, String name, View end, Runnable onTap) {
+        return openRow(icon, name, end, onTap, true);
+    }
+
+    /** Like {@link #openRow(String, String, View, Runnable)}; without {@code opens}, no arrow (a tap only flips {@code end}). */
+    protected LinearLayout openRow(String icon, String name, View end, Runnable onTap, boolean opens) {
+        LinearLayout row = new LinearLayout(activity);
+        row.setGravity(Gravity.CENTER_VERTICAL);
+        row.setMinimumHeight(dp(64));
+        row.setPaddingRelative(dp(16), dp(10), dp(end != null ? 18 : 20), dp(10));
+        row.addView(Fluid.iconWell(activity, p, PatchIcons.line(icon, p.icon, density, 20), 36, 20),
+                new LinearLayout.LayoutParams(dp(36), dp(36)));
+        LinearLayout words = new LinearLayout(activity);
+        words.setOrientation(LinearLayout.VERTICAL);
+        TextView n = Fluid.text(activity, name, 17, p.text, Fluid.REGULAR);
+        n.setLineSpacing(0, 1.1f);
+        words.addView(n);
+        TextView value = Fluid.value(activity, "", p);
+        words.addView(value);
+        LinearLayout.LayoutParams wordsLp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
+        wordsLp.setMarginStart(dp(14));
+        row.addView(words, wordsLp);
+        if (opens) {
+            // The arrow: a tap opens this one's own page, with more to change.
+            ImageView arrow = new ImageView(activity);
+            arrow.setImageDrawable(PatchIcons.line("chev", p.sub, density, 18, 2f));
+            arrow.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+            LinearLayout.LayoutParams arrowLp = new LinearLayout.LayoutParams(dp(18), dp(18));
+            arrowLp.setMarginStart(dp(10));
+            row.addView(arrow, arrowLp);
+        }
+        if (end != null) {
+            View line = new View(activity);
+            line.setBackgroundColor(p.div);
+            LinearLayout.LayoutParams lineLp = new LinearLayout.LayoutParams(Math.max(1, dp(1)), dp(30));
+            lineLp.setMarginStart(dp(12));
+            lineLp.setMarginEnd(dp(14));
+            row.addView(line, lineLp);
+            row.addView(end);
+        }
+        android.graphics.drawable.StateListDrawable wash = new android.graphics.drawable.StateListDrawable();
+        wash.addState(new int[]{android.R.attr.state_pressed}, new ColorDrawable(p.dark ? 0x14FFFFFF : 0x1A78788C));
+        wash.addState(new int[]{}, new ColorDrawable(Color.TRANSPARENT));
+        wash.setExitFadeDuration(200);
+        row.setBackground(wash);
+        row.setClickable(true);
+        row.setOnClickListener(v -> {
+            if (!pageMoving && !closing) onTap.run();
+        });
+        row.setTag(value);
+        return row;
+    }
+
+    /** Sets the value line of an {@link #openRow}. */
+    protected static void setRowValue(LinearLayout row, String value) {
+        if (row != null && row.getTag() instanceof TextView) ((TextView) row.getTag()).setText(value);
+    }
+
+    // endregion
+
+    // region Window, the rest
 
     /** Puts {@link #host} in the window and makes the window full screen, see-through at the bars. */
     protected void fillWindow(boolean resizeForKeyboard) {
@@ -168,6 +355,7 @@ public abstract class StudioBase {
         Fluid.Glass band = new Fluid.Glass(activity, p, Fluid.Glass.BAND);
         band.setSource(scroll);
         root.addView(band, lp);
+        topBand = band;
         return band;
     }
 
@@ -207,6 +395,7 @@ public abstract class StudioBase {
         bar.setPadding(dp(7), dp(7), dp(7), dp(7));
         bar.addView(content, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(52)));
         root.addView(bar, barLp);
+        bottomBar = bar;
         return bar;
     }
 

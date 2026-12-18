@@ -308,9 +308,9 @@ public final class LiquidGlassNavBarPatch {
             new SettingsGroup("Screen edges", FROSTED_EDGES),
             new SettingsGroup("Sheets", GLASS_SHARE_MENU, GLASS_COMMENTS),
             new SettingsGroup("Chats", GLASS_CHATS, CHATS_BLUR.shownWhen(GLASS_CHATS)))
-            // Its page is the Glass studio, with the look of every part.
-            .studio("Glass studio", GlassStudio::open,
-                    new SettingsGroup("Glass", GlassLook.SAME_EVERYWHERE, GlassLook.FROST, GlassLook.MILK, GlassLook.RIM),
+            // Its page is the Glass studio: the feel every part shares, then each part's own page.
+            .studio("Liquid Glass", GlassStudio::open,
+                    new SettingsGroup("Feel", GlassLook.FROST, GlassLook.MILK, GlassLook.RIM),
                     new SettingsGroup("Header", GlassLook.HEADER_REACH, GlassLook.EDGE_ONLY,
                             GlassLook.THIN_TOP_EDGE),
                     new SettingsGroup("Reels", GlassLook.REELS_STRIP),
