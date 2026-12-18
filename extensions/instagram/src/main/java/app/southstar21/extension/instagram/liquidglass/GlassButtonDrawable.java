@@ -92,6 +92,11 @@ final class GlassButtonDrawable extends Drawable {
     private final Paint fill = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint rim = new Paint(Paint.ANTI_ALIAS_FLAG);
 
+    /** {@code button} no longer wears this circle. */
+    void released(android.view.View button) {
+        if (group != null) group.dropHost(button);
+    }
+
     GlassButtonDrawable(float density, HeaderGlass group) {
         this.group = group;
         rim.setStyle(Paint.Style.STROKE);

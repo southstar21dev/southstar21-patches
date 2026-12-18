@@ -40,6 +40,8 @@ final class EdgeBlurView extends View {
     private final Paint maskPaint = new Paint();
     private final Paint fadePaint = new Paint();
     private RenderNode backdrop;
+    /** What the backdrop recorded, so the blur never draws itself (see {@link RenderLoop}). */
+    private RenderLoop.Recording loop;
     private RenderEffect blur;
     /**
      * The top variant's progressive blur: the content blurred lightly, medium and strongly, each
@@ -329,9 +331,12 @@ final class EdgeBlurView extends View {
         int pad = atTop || edgeLip ? Dims.dp(density, TOP_PAD_DP) : 0;
         int padBefore = edgeLip && !atTop ? pad : 0;
         int rh = h + pad;
+        if (loop == null) loop = new RenderLoop.Recording(atTop ? "top edge" : "bottom edge").nodes(backdrop);
         if (!replaying || !backdrop.hasDisplayList()) {
             recordBackdrop(parent, index, w, rh, originX, originY, padBefore);
         }
+        // Inside a view it recorded, it would draw itself until the renderer crashes.
+        if (!loop.drawIn(this)) return;
         if (atTop || edgeLip) {
             // The single-blur path leaves its effect on the recording. The levels blur a sharp copy.
             if (!atTop) backdrop.setRenderEffect(null);
@@ -347,11 +352,19 @@ final class EdgeBlurView extends View {
         canvas.restoreToCount(layer);
     }
 
+    private RenderNode[] withBackdrop(RenderNode[] levels) {
+        RenderNode[] all = new RenderNode[levels.length + 1];
+        all[0] = backdrop;
+        System.arraycopy(levels, 0, all, 1, levels.length);
+        return all;
+    }
+
     /** Records the siblings below this view, the part behind it and {@code rh - h} past its open end. */
     private void recordBackdrop(ViewGroup parent, int index, int w, int rh, float originX, float originY,
                                 int padBefore) {
         backdrop.setPosition(0, 0, w, rh);
         RecordingCanvas rc = backdrop.beginRecording(w, rh);
+        loop.begin();
         try {
             // The top variant's levels, and a lip's, each stretch their own copy (see TOP_SIDE_DP).
             if (!atTop && !edgeLip) stretchSides(rc, w, BOTTOM_SIDE_DP);
@@ -362,6 +375,7 @@ final class EdgeBlurView extends View {
                 if (child instanceof EdgeBlurView) continue;
                 int save = rc.save();
                 rc.translate(child.getLeft() + child.getTranslationX(), child.getTop() + child.getTranslationY());
+                RenderLoop.recorded(child);
                 child.draw(rc);
                 rc.restoreToCount(save);
             }
@@ -374,6 +388,7 @@ final class EdgeBlurView extends View {
                 rc.drawColor(backgroundColor(), PorterDuff.Mode.DST_OVER);
             }
         } finally {
+            loop.end();
             backdrop.endRecording();
         }
     }
@@ -392,6 +407,7 @@ final class EdgeBlurView extends View {
             levels = new RenderNode[count];
             for (int i = 0; i < levels.length; i++) levels[i] = new RenderNode("LiquidGlassEdgeBlurLevel" + i);
             levelEffectsFor = -1;
+            if (loop != null) loop.nodes(withBackdrop(levels));
         }
         int key = blend ? maskVersion : -2;
         if (levelEffectsFor != key) {

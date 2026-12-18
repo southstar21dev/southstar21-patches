@@ -1908,6 +1908,8 @@ final class ReelsBlur {
 
     /** A page's frosted bottom strip, drawn in its video layout's overlay. */
     private final class Strip extends Drawable {
+        /** What the strip recorded, so it never draws itself (see {@link RenderLoop}). */
+        private final RenderLoop.Recording loop = new RenderLoop.Recording("reels strip");
         /** Made on the first frosted frame: the solid bar's shade needs neither (nor Android 10). */
         private RenderNode backdrop;
         private RenderNode[] levels;
@@ -1976,6 +1978,10 @@ final class ReelsBlur {
                 backdrop = new RenderNode("ReelsBlurBackdrop");
                 levels = new RenderNode[RADII_DP.length];
                 for (int i = 0; i < levels.length; i++) levels[i] = new RenderNode("ReelsBlurLevel" + i);
+                RenderNode[] all = new RenderNode[levels.length + 1];
+                all[0] = backdrop;
+                System.arraycopy(levels, 0, all, 1, levels.length);
+                loop.nodes(all);
             }
             updateMasks(h);
             float sc = STRIP_SCALE;
@@ -2001,14 +2007,18 @@ final class ReelsBlur {
             int srh = Math.max(1, (int) Math.ceil(rh * sc));
             backdrop.setPosition(0, 0, sw, srh);
             RecordingCanvas rc = backdrop.beginRecording(sw, srh);
+            loop.begin();
             try {
                 rc.drawColor(Color.BLACK);
                 rc.scale(sc, sc);
                 rc.translate(0, -(b.top - pad));
                 drawVideoLayers(rc, video);
             } finally {
+                loop.end();
                 backdrop.endRecording();
             }
+            // Inside the video it recorded, the strip would draw itself until the renderer crashes.
+            if (getCallback() instanceof View && !loop.drawIn((View) getCallback())) return;
 
             int save = canvas.save();
             canvas.translate(b.left, b.top);
@@ -2131,6 +2141,8 @@ final class ReelsBlur {
         private WeakReference<View> host;
         private final RenderNode live = new RenderNode("ReelsTopBand");
         private final RenderNode held = new RenderNode("ReelsTopBandHeld");
+        /** What the band recorded, so it never draws itself (see {@link RenderLoop}). */
+        private final RenderLoop.Recording loop = new RenderLoop.Recording("reels top band").nodes(live, held);
         /**
          * What the band showed at rest, copied every {@link #BAND_SNAPSHOT_MS}: a swipe holds it
          * (blurred) instead of showing the reels sliding past, and it dissolves into the reel
@@ -2199,6 +2211,7 @@ final class ReelsBlur {
             }
             live.setPosition(0, 0, w, ext);
             RecordingCanvas rc = live.beginRecording(w, ext);
+            loop.begin();
             try {
                 rc.translate(0, -(seam - ext));
                 rc.drawColor(Color.BLACK);
@@ -2208,7 +2221,14 @@ final class ReelsBlur {
                     drawPage(rc, target);
                 }
             } finally {
+                loop.end();
                 live.endRecording();
+            }
+            // Inside the reel it recorded, the band would draw itself until the renderer crashes.
+            View bandHost = getCallback() instanceof View ? (View) getCallback() : null;
+            if (bandHost != null && !loop.drawIn(bandHost)) {
+                canvas.restoreToCount(save);
+                return;
             }
 
             // Hold and settle. Live, the band showed the reels sliding past the status bar, a run
@@ -2325,6 +2345,8 @@ final class ReelsBlur {
      */
     private final class SheetBackdrop extends Drawable {
         final RenderNode node = new RenderNode("ReelsSheetBackdrop");
+        /** What the backdrop recorded, so it never draws itself (see {@link RenderLoop}). */
+        private final RenderLoop.Recording loop = new RenderLoop.Recording("reels sheet").nodes(node);
         private final Paint tint = new Paint();
         private final android.graphics.Outline outline = new android.graphics.Outline();
         private final Rect clip = new Rect();
@@ -2355,7 +2377,14 @@ final class ReelsBlur {
         public void draw(Canvas canvas) {
             View video = this.video != null ? this.video.get() : null;
             if (video == null || !canvas.isHardwareAccelerated() || !measure(video)) return;
-            record(video);
+            loop.begin();
+            try {
+                record(video);
+            } finally {
+                loop.end();
+            }
+            // Inside the reel it recorded, it would draw itself until the renderer crashes.
+            if (getCallback() instanceof View && !loop.drawIn((View) getCallback())) return;
             int save = canvas.save();
             canvas.translate(-ox, -oy);
             paint(canvas);
@@ -2527,6 +2556,7 @@ final class ReelsBlur {
      * strip blurred the black bar below the unzoomed video.
      */
     static void drawVideoLayers(Canvas canvas, View video) {
+        RenderLoop.recorded(video);
         if (!(video instanceof ViewGroup)) {
             video.draw(canvas);
             return;
