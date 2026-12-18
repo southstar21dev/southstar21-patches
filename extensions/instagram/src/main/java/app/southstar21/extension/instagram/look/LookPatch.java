@@ -14,10 +14,9 @@ public final class LookPatch {
 
     /** The menu's groups, which are also the studio's (search finds them in either). */
     private static final SettingsGroup[] GROUPS = {
-            new SettingsGroup("Colors", LookSettings.STYLE),
-            new SettingsGroup("Backgrounds", LookSettings.DARK, LookSettings.LIGHT, LookSettings.TINT),
-            new SettingsGroup("Where your color shows", LookSettings.RINGS, LookSettings.BUBBLES,
+            new SettingsGroup("Color", LookSettings.STYLE, LookSettings.RINGS, LookSettings.BUBBLES,
                     LookSettings.BADGES, LookSettings.HEART, LookSettings.ICONS),
+            new SettingsGroup("Background", LookSettings.DARK, LookSettings.LIGHT, LookSettings.TINT),
             new SettingsGroup("Shapes", LookSettings.CORNERS, LookSettings.BUTTONS, LookSettings.AVATARS,
                     LookSettings.POST_CORNERS, LookSettings.POST_CARDS),
             new SettingsGroup("Type", LookSettings.FONT, LookSettings.TEXT_SIZE),

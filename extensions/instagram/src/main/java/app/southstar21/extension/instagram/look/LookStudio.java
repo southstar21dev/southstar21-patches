@@ -70,8 +70,9 @@ import app.southstar21.extension.shared.settings.SpringSwitch;
 import app.southstar21.extension.instagram.ui.Restart;
 
 /**
- * The Look studio: previews of Home, Profile and Chat you swipe between, the styles, the
- * backgrounds and where the color shows. Every value is a draft until Apply, which
+ * The Look studio: previews of Home, Profile and Chat you swipe between, whole looks in a tap, and
+ * one row for each part of a look (Color, Background, Shapes, Type, Layout, Glow) that opens that
+ * part's own small page, with its own previews. Every value is a draft until Apply, which
  * stores it, builds the color table and restarts Instagram (the table is read once, at start).
  * Leaving with changes asks first; leaving without Apply throws the draft away.
  */
@@ -81,8 +82,19 @@ final class LookStudio extends StudioBase {
     private static final float STEP_DP = 158f;
     private static final int STAGES = 3;
     private static final String CUSTOM = LookSettings.STYLE.customKey();
-    /** What a section costs the phone, at the end of its heading; the help sheet says what they mean. */
-    private static final String NO_COST = "No cost", SMALL_COST = "Small cost";
+    /** The parts of a look, each with its own small page. */
+    private static final int COLOR = 0, BACKGROUND = 1, SHAPES = 2, TYPE = 3, LAYOUT = 4, GLOW = 5;
+    private static final String[] SECTION_NAMES = {"Color", "Background", "Shapes", "Type", "Layout", "Glow"};
+    private static final String[] SECTION_ICONS = {"palette", "moon", "corner", "type", "grid", "sparkle"};
+    private static final String[] SECTION_LINES = {
+            "What Instagram's blue turns into, and where it shows",
+            "What's behind everything, in dark mode and in light mode",
+            "Corners, buttons, profile pictures and posts",
+            "One font for all of Instagram, and the text size",
+            "Spacing, stories and the top of Home",
+            "Posts glow in the colors of their own picture"};
+    /** The preview each part's page starts on: Shapes on the profile, with its buttons and picture. */
+    private static final int[] SECTION_STAGE = {0, 0, 1, 0, 0, 0};
     /** What the heart and icon rows say while the Instagram style is picked: unlike the others, they still apply. */
     private static final String STYLE_TOO = "Applies in the Instagram style too, in its blue.";
     /** The switches that still apply in the Instagram style, in Instagram's own blue. */
@@ -104,15 +116,23 @@ final class LookStudio extends StudioBase {
     private final Typeface[] fonts = new Typeface[LookSettings.FONT_NAMES.length];
     private final boolean[] fontAsked = new boolean[LookSettings.FONT_NAMES.length];
 
+    /** The page on show: the home page's list, or a part's while its page is open. */
     private LinearLayout list;
+    private LinearLayout homeList;
+    /** Each part's page and its row on the home page. */
+    private final LinearLayout[] sectionLists = new LinearLayout[SECTION_NAMES.length];
+    private final LinearLayout[] sectionRows = new LinearLayout[SECTION_NAMES.length];
     private Fluid.Glass band;
-    private TextView subtitle, stageName, turnOff;
-    private LinearLayout dots, styleRow;
-    private HorizontalScrollView styles;
+    private TextView subtitle;
+    /** The styles as a grid of swatches on the Color page. */
+    private LinearLayout styleGrid;
+    private final List<View> styleTiles = new ArrayList<>();
     private SpringSwitch master;
     private LinearLayout masterRow;
-    private final FrameLayout[] frames = new FrameLayout[STAGES];
-    private final LookPreview[] previews = new LookPreview[STAGES];
+    /** Every set of previews, the home page's and each part's. */
+    private final List<Stage> stages = new ArrayList<>();
+    /** Every Day and Night switch, one under each set of previews; they move together. */
+    private final List<Choice> dayNight = new ArrayList<>();
     private Choice darkChoice, lightChoice, cornerChoice;
     private Fluid.PillSlider tintSlider, postCornerSlider, strengthSlider, spreadSlider;
     private Choice glowChoice, buttonChoice, avatarChoice, densityChoice, headerChoice;
@@ -124,7 +144,7 @@ final class LookStudio extends StudioBase {
     private final List<LookPreview> lookThumbs = new ArrayList<>();
     private final List<FrameLayout> lookCards = new ArrayList<>();
     private final List<TextView> lookNames = new ArrayList<>();
-    private TextView looksStatus, glassSub;
+    private TextView looksStatus;
     private EditText headerField;
     private Reveal headerReveal;
     private int matched = -2;
@@ -142,7 +162,6 @@ final class LookStudio extends StudioBase {
     /** Whether the style-only rows show as usable; null until first set. */
     private Boolean styleRowsOn;
     private boolean redrawQueued;
-    private int stage;
     /** Whether the previews show night (dark mode) or day. */
     private boolean night;
     private boolean applying;
@@ -377,26 +396,95 @@ final class LookStudio extends StudioBase {
     private void redraw() {
         LookSettings.Values values = values();
         Palette.Preview colors = Palette.preview(values, night);
-        for (LookPreview preview : previews) if (preview != null) preview.setLook(values, colors, night);
         if (cornerSample != null) cornerSample.setLook(values);
         // The post effects only show while Look is on, like the rest of the draft.
         boolean on = b(LookPatch.SETTINGS.enabled);
         int corners = on ? v(LookSettings.POST_CORNERS) : 0;
         boolean cards = on && b(LookSettings.POST_CARDS);
         boolean glow = on && glowOn();
-        for (LookPreview preview : previews) {
-            if (preview != null) {
+        for (Stage stage : stages) {
+            for (LookPreview preview : stage.previews) {
+                preview.setLook(values, colors, night);
                 preview.setPost(corners, cards, glow, v(LookSettings.GLOW_STRENGTH), v(LookSettings.GLOW_SPREAD));
+                typeAndLayout(preview, on);
             }
         }
-        for (LookPreview preview : previews) if (preview != null) typeAndLayout(preview, on);
         if (tintReveal != null) tintReveal.show(tinted(), true);
         if (glowReveal != null) glowReveal.show(glowOn(), true);
         if (headerReveal != null) headerReveal.show(on && headerTextCounts(), true);
         markStyleRows();
         markLooks();
-        updateGlassRow();
+        updateSections();
         updateStatus();
+    }
+
+    /** Each part's row on the home page says what the draft has for it. */
+    private void updateSections() {
+        setRowValue(sectionRows[COLOR], colorSummary());
+        setRowValue(sectionRows[BACKGROUND], LookSettings.DARK.labels[v(LookSettings.DARK)] + " at night, "
+                + lower(LookSettings.LIGHT.labels[v(LookSettings.LIGHT)]) + " by day");
+        setRowValue(sectionRows[SHAPES], shapesSummary());
+        int size = v(LookSettings.TEXT_SIZE);
+        setRowValue(sectionRows[TYPE], fontLabel(v(LookSettings.FONT)) + (size == 100 ? ", normal size" : ", " + size + "% size"));
+        setRowValue(sectionRows[LAYOUT], layoutSummary());
+        setRowValue(sectionRows[GLOW], glowOn() ? LookSettings.GLOW.labels[v(LookSettings.GLOW)] + ", "
+                + v(LookSettings.GLOW_STRENGTH) + "% strength" : "Off");
+    }
+
+    private String colorSummary() {
+        int style = v(LookSettings.STYLE);
+        if (style == LookSettings.STYLE_INSTAGRAM) {
+            return b(LookSettings.HEART) || b(LookSettings.ICONS) ? "Instagram's blue, on " + join(
+                    b(LookSettings.HEART) ? "hearts" : null, b(LookSettings.ICONS) ? "icons" : null) : "Instagram's blue";
+        }
+        String where = join(b(LookSettings.RINGS) ? "rings" : null, b(LookSettings.BUBBLES) ? "bubbles" : null,
+                b(LookSettings.BADGES) ? "badges" : null, b(LookSettings.HEART) ? "hearts" : null,
+                b(LookSettings.ICONS) ? "icons" : null);
+        String name = LookSettings.STYLE_NAMES[style];
+        return where.isEmpty() ? name : name + ", on " + where;
+    }
+
+    private String shapesSummary() {
+        int corners = v(LookSettings.CORNERS), buttons = v(LookSettings.BUTTONS);
+        String text = join(corners == LookSettings.CORNERS_INSTAGRAM ? "Instagram's corners"
+                        : LookSettings.CORNERS.labels[corners] + " corners",
+                buttons == LookSettings.BUTTONS_INSTAGRAM ? null : lower(LookSettings.BUTTONS.labels[buttons]) + " buttons",
+                v(LookSettings.AVATARS) != LookSettings.AVATARS_CIRCLE ? "rounded pictures" : null,
+                v(LookSettings.POST_CORNERS) > 0 ? "rounded posts" : null,
+                b(LookSettings.POST_CARDS) ? "posts as cards" : null);
+        return text;
+    }
+
+    private String layoutSummary() {
+        int density = v(LookSettings.DENSITY), header = v(LookSettings.HEADER);
+        return join(density == LookSettings.DENSITY_INSTAGRAM ? "Instagram's spacing"
+                        : LookSettings.DENSITY.labels[density] + " spacing",
+                b(LookSettings.LARGE_STORIES) ? "large stories" : null,
+                b(LookSettings.THICK_STORY_BAR) ? "thick story bar" : null,
+                header == LookSettings.HEADER_LOGO ? null : header == LookSettings.HEADER_TEXT ? "your text on top"
+                        : "a greeting on top");
+    }
+
+    private static String fontLabel(int font) {
+        if (font == LookSettings.FONT_INSTAGRAM) return "Instagram's font";
+        if (font == LookSettings.FONT_PHONE) return "Your phone's font";
+        return LookSettings.FONT_NAMES[font];
+    }
+
+    private static String lower(String s) {
+        return s.isEmpty() ? s : Character.toLowerCase(s.charAt(0)) + s.substring(1);
+    }
+
+    /** The words given, with commas and an "and" before the last; nulls left out. */
+    private static String join(String... parts) {
+        List<String> on = new ArrayList<>();
+        for (String part : parts) if (part != null) on.add(part);
+        StringBuilder out = new StringBuilder();
+        for (int i = 0; i < on.size(); i++) {
+            if (i > 0) out.append(i == on.size() - 1 ? " and " : ", ");
+            out.append(on.get(i));
+        }
+        return out.toString();
     }
 
     /** The font, text size, picture shape and header the draft gives a preview (Instagram's while Look is off). */
@@ -426,7 +514,8 @@ final class LookStudio extends StudioBase {
         dialog = newDialog();
         root = newRoot();
 
-        list = new LinearLayout(activity);
+        homeList = new LinearLayout(activity);
+        list = homeList;
         scroll = addScroll(list);
 
         boolean supported = LookEngine.supported();
@@ -464,7 +553,7 @@ final class LookStudio extends StudioBase {
                 bottomBar.leftMargin = l + dp(16);
                 bottomBar.rightMargin = r + dp(16);
             }
-            scroll.setPadding(l, t + dp(54), r, b + dp(110));
+            padPages(l, t + dp(54), r, b + dp(110));
             root.requestLayout();
             return insets.consumeSystemWindowInsets();
         });
@@ -527,10 +616,18 @@ final class LookStudio extends StudioBase {
                 }).start();
     }
 
-    /** Closes, first asking about changes that aren't applied yet. */
+    /** Back: a part's page goes back to the home page; the home page closes, first asking about changes. */
     @Override
     protected void requestClose() {
         if (applying) return;
+        if (onSmallPage()) {
+            // Still sliding in: Back waits for it.
+            if (pageMoving) return;
+            hideKeyboard();
+            popPage(null);
+            list = homeList;
+            return;
+        }
         int count = changes();
         if (count == 0) {
             close();
@@ -562,14 +659,7 @@ final class LookStudio extends StudioBase {
     }
 
     private void buildContent(LinearLayout list) {
-        LinearLayout head = new LinearLayout(activity);
-        head.setOrientation(LinearLayout.VERTICAL);
-        head.setPadding(dp(24), dp(2), dp(24), 0);
-        head.addView(Fluid.title(activity, "Look", p));
-        subtitle = Fluid.text(activity, "", 14, p.sub, Typeface.DEFAULT);
-        subtitle.setPadding(0, dp(6), 0, 0);
-        head.addView(subtitle);
-        list.addView(head);
+        subtitle = addPageHead(list, "Look", "");
 
         // The patch's own switch, with its icon.
         LinearLayout masterCard = card();
@@ -598,26 +688,121 @@ final class LookStudio extends StudioBase {
         TextView taken = takenNote();
         if (taken != null) list.addView(taken);
 
+        addStage(list, 0);
+        looksSection();
+
+        // One row for each part of a look, opening its own page.
+        list.addView(heading("Make it yours", ""));
+        LinearLayout parts = card();
+        for (int i = 0; i < SECTION_NAMES.length; i++) {
+            final int section = i;
+            sectionRows[i] = openRow(SECTION_ICONS[i], SECTION_NAMES[i], null, () -> openSection(section));
+            sectionRows[i].setContentDescription(SECTION_NAMES[i] + ", opens its page");
+            parts.addView(sectionRows[i]);
+        }
+        list.addView(parts, cardLp(0));
+        if (GlassPresets.available()) {
+            TextView glassNote = Fluid.text(activity, "Liquid Glass has its own page in the menu. Looks marked "
+                    + "+ glass turn it on too, and Apply says so.", 13, p.sub, Typeface.DEFAULT);
+            glassNote.setLineSpacing(0, 1.2f);
+            glassNote.setPadding(dp(32), dp(14), dp(32), 0);
+            list.addView(glassNote);
+        }
+        TextView note = Fluid.text(activity, "Every change shows after Instagram restarts.", 13, p.sub,
+                Typeface.DEFAULT);
+        note.setLineSpacing(0, 1.2f);
+        note.setPadding(dp(32), dp(10), dp(32), dp(8));
+        list.addView(note);
+
+        // Each part's page, built now and kept, so the draft, reset and search reach every control.
+        for (int i = 0; i < SECTION_NAMES.length; i++) {
+            LinearLayout page = new LinearLayout(activity);
+            page.setOrientation(LinearLayout.VERTICAL);
+            sectionLists[i] = page;
+            this.list = page;
+            addPageHead(page, SECTION_NAMES[i], SECTION_LINES[i]);
+            addStage(page, SECTION_STAGE[i]);
+            buildSection(i);
+        }
+        this.list = homeList;
+
+        built = true;
+        for (int i = 0; i < fonts.length; i++) requestFont(i);
+    }
+
+    /** The previews and their controls, starting on screen {@code start}. */
+    private void addStage(LinearLayout page, int start) {
+        Stage stage = new Stage(start);
+        stages.add(stage);
         LinearLayout.LayoutParams carouselLp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
                 dp(282));
         carouselLp.topMargin = dp(12);
-        list.addView(carousel(), carouselLp);
-        list.addView(carouselControls());
+        page.addView(stage.box, carouselLp);
+        page.addView(stage.controls());
+    }
 
-        looksSection();
+    /** Opens a part's page over the home page. */
+    private void openSection(int section) {
+        if (applying || closing || onSmallPage()) return;
+        list = sectionLists[section];
+        pushPage(list);
+    }
 
-        list.addView(heading(LookSettings.STYLE.title, NO_COST));
-        styles = new HorizontalScrollView(activity);
-        styles.setHorizontalScrollBarEnabled(false);
-        styles.setOverScrollMode(View.OVER_SCROLL_NEVER);
-        styleRow = new LinearLayout(activity);
-        styleRow.setPadding(dp(20), 0, dp(20), dp(4));
-        styles.addView(styleRow);
-        list.addView(styles);
-        rows.put(LookSettings.STYLE, styles);
+    /** The part a setting is on, or -1 for the home page's. */
+    private static int sectionOf(Setting s) {
+        if (s == LookSettings.STYLE || s == LookSettings.RINGS || s == LookSettings.BUBBLES
+                || s == LookSettings.BADGES || s == LookSettings.HEART || s == LookSettings.ICONS) return COLOR;
+        if (s == LookSettings.DARK || s == LookSettings.LIGHT || s == LookSettings.TINT) return BACKGROUND;
+        if (s == LookSettings.CORNERS || s == LookSettings.BUTTONS || s == LookSettings.AVATARS
+                || s == LookSettings.POST_CORNERS || s == LookSettings.POST_CARDS) return SHAPES;
+        if (s == LookSettings.FONT || s == LookSettings.TEXT_SIZE) return TYPE;
+        if (s == LookSettings.DENSITY || s == LookSettings.LARGE_STORIES || s == LookSettings.THICK_STORY_BAR
+                || s == LookSettings.HEADER || s == LookSettings.HEADER_CUSTOM) return LAYOUT;
+        if (s == LookSettings.GLOW || glowOnly(s)) return GLOW;
+        return -1;
+    }
+
+    /** A part's cards, into {@link #list} (its page). */
+    private void buildSection(int section) {
+        switch (section) {
+            case COLOR:
+                colorSection();
+                break;
+            case BACKGROUND:
+                backgroundSection();
+                break;
+            case SHAPES:
+                shapesSection();
+                break;
+            case TYPE:
+                typeSection();
+                break;
+            case LAYOUT:
+                layoutSection();
+                break;
+            default:
+                glowSection();
+                break;
+        }
+    }
+
+    private void colorSection() {
+        list.addView(heading(LookSettings.STYLE.title, ""));
+        styleGrid = card();
+        styleGrid.setPadding(dp(6), dp(8), dp(6), dp(12));
+        list.addView(styleGrid, cardLp(0));
+        rows.put(LookSettings.STYLE, styleGrid);
         fillStyles();
+        list.addView(heading("Shows on", ""));
+        LinearLayout where = card();
+        for (BooleanSetting s : new BooleanSetting[]{LookSettings.RINGS, LookSettings.BUBBLES, LookSettings.BADGES,
+                LookSettings.HEART, LookSettings.ICONS}) {
+            where.addView(toggle(s));
+        }
+        list.addView(where, cardLp(0));
+    }
 
-        list.addView(heading("Backgrounds", NO_COST));
+    private void backgroundSection() {
         backgrounds = card();
         darkChoice = choice(LookSettings.DARK, i -> put(LookSettings.DARK, i));
         backgrounds.addView(darkChoice.block);
@@ -637,17 +822,10 @@ final class LookStudio extends StudioBase {
         backgrounds.addView(tintReveal.box, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
                 tintReveal.startHeight()));
         rows.put(LookSettings.TINT, tintReveal.box);
-        list.addView(backgrounds, cardLp(0));
+        list.addView(backgrounds, cardLp(18));
+    }
 
-        list.addView(heading("Where your color shows", NO_COST));
-        LinearLayout where = card();
-        for (BooleanSetting s : new BooleanSetting[]{LookSettings.RINGS, LookSettings.BUBBLES, LookSettings.BADGES,
-                LookSettings.HEART, LookSettings.ICONS}) {
-            where.addView(toggle(s));
-        }
-        list.addView(where, cardLp(0));
-
-        list.addView(heading("Shapes", NO_COST));
+    private void shapesSection() {
         LinearLayout shapes = card();
         cornerChoice = choice(LookSettings.CORNERS, i -> put(LookSettings.CORNERS, i));
         shapes.addView(cornerChoice.block);
@@ -669,12 +847,10 @@ final class LookStudio extends StudioBase {
         });
         shapes.addView(sliderRow(postCornerSlider, LookSettings.POST_CORNERS));
         shapes.addView(toggle(LookSettings.POST_CARDS));
-        list.addView(shapes, cardLp(0));
+        list.addView(shapes, cardLp(18));
+    }
 
-        typeSection();
-        layoutSection();
-
-        list.addView(heading("Glow", SMALL_COST));
+    private void glowSection() {
         glowCard = card();
         glowChoice = choice(LookSettings.GLOW, 11.5f, i -> put(LookSettings.GLOW, i));
         glowCard.addView(glowChoice.block);
@@ -709,35 +885,22 @@ final class LookStudio extends StudioBase {
                 glowReveal.startHeight()));
         rows.put(LookSettings.GLOW_STRENGTH, glowReveal.box);
         rows.put(LookSettings.GLOW_SPREAD, glowReveal.box);
-        TextView glowNote = Fluid.text(activity, "Reads 16 colors from each picture. Following a video reads it once "
-                + "a second. Pauses on Battery Saver.", 13, p.sub, Typeface.DEFAULT);
+        TextView glowNote = Fluid.text(activity, "A small cost: reads 16 colors from each picture, and once a second "
+                + "while it follows a video. Pauses on Battery Saver.", 13, p.sub, Typeface.DEFAULT);
+        glowNote.setLineSpacing(0, 1.2f);
         glowNote.setPadding(dp(20), dp(10), dp(20), dp(4));
         glowCard.addView(glowNote);
-        list.addView(glowCard, cardLp(0));
-
-        if (GlassPresets.available()) glassSection();
-
-        built = true;
-        for (int i = 0; i < fonts.length; i++) requestFont(i);
-        turnOff = Fluid.button(activity, p, "Turn off Look", false, this::turnOffLook);
-        LinearLayout.LayoutParams offLp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(52));
-        offLp.setMargins(dp(16), dp(22), dp(16), 0);
-        list.addView(turnOff, offLp);
-        TextView note = Fluid.text(activity, "Every change shows after Instagram restarts.", 13, p.sub,
-                Typeface.DEFAULT);
-        note.setGravity(Gravity.CENTER);
-        note.setPadding(dp(32), dp(14), dp(32), dp(8));
-        list.addView(note);
+        list.addView(glowCard, cardLp(18));
     }
 
-    /** A small grey heading over a card, with the section's cost at the end. */
-    private LinearLayout heading(String title, String cost) {
+    /** A small grey heading over a card, with words at its end (or none). */
+    private LinearLayout heading(String title, String endWords) {
         LinearLayout row = new LinearLayout(activity);
         row.setGravity(Gravity.CENTER_VERTICAL);
         row.setPadding(dp(32), dp(22), dp(32), dp(10));
         row.addView(Fluid.text(activity, title, 14, p.sub, Fluid.MEDIUM), new LinearLayout.LayoutParams(0,
                 ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
-        TextView end = Fluid.text(activity, cost, 12.5f, p.sub, Fluid.MEDIUM);
+        TextView end = Fluid.text(activity, endWords, 12.5f, p.sub, Fluid.MEDIUM);
         row.addView(end);
         return row;
     }
@@ -747,15 +910,17 @@ final class LookStudio extends StudioBase {
     /** What each part of the studio does, in one sheet. */
     private static final String[][] HELP = {
             {"The previews", "Home, a profile and a chat with your draft on them. Swipe or tap one at the "
-                    + "side to switch, and see them by day or by night."},
+                    + "side to switch, and see them by day or by night. Each part's page has its own."},
             {"Looks", "Whole looks in one tap: each sets the style, backgrounds, shapes, type, layout and "
-                    + "glow, and Glass, Soft, Neon and Calm turn Liquid Glass on too. Change anything after to "
-                    + "make it your own mix."},
+                    + "glow. The ones marked + glass (Glass, Soft, Neon and Calm) turn Liquid Glass on too. "
+                    + "Change anything after to make it your own mix."},
+            {"Make it yours", "One row for each part of a look. Its value is under its name; tap it to open "
+                    + "that part's page, and Back to come back here."},
             {"Style", "The color Instagram's blue turns into. Wallpaper takes your phone's accent color, "
                     + "Custom any color you pick. In the Instagram style, Like heart and Icons still apply, in "
                     + "Instagram's blue."},
-            {"No cost and Small cost", "What each part costs the phone. No cost parts are set once, as "
-                    + "Instagram starts. Small cost parts draw a little as posts and chats appear; the glow "
+            {"What it costs", "Almost nothing: the colors, shapes, type and layout are set once, as "
+                    + "Instagram starts. Only the glow draws a little as posts and chats appear, and it "
                     + "pauses on Battery Saver."},
             {"Type", "One font for all of Instagram, and the text size on top of your phone's. Google's "
                     + "fonts download through Play services."},
@@ -841,6 +1006,13 @@ final class LookStudio extends StudioBase {
             name.setPadding(0, dp(7), 0, 0);
             tile.addView(name);
             lookNames.add(name);
+            // Which looks turn Liquid Glass on, since it has its own page now.
+            boolean glass = GlassPresets.available() && LookPresets.ALL[i].glass == GlassPresets.ON;
+            TextView plus = Fluid.text(activity, glass ? "+ glass" : "", 11.5f, p.accentInk, Fluid.MEDIUM);
+            plus.setGravity(Gravity.CENTER_HORIZONTAL);
+            plus.setPadding(0, dp(2), 0, 0);
+            plus.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+            tile.addView(plus);
             tile.setClickable(true);
             tile.setContentDescription(LookPresets.ALL[i].name + " look. " + LookPresets.ALL[i].note);
             tile.setOnClickListener(v -> {
@@ -946,7 +1118,6 @@ final class LookStudio extends StudioBase {
     // region Type and layout
 
     private void typeSection() {
-        list.addView(heading("Type", NO_COST));
         fontCard = card();
         for (int i = 0; i < LookSettings.FONT_NAMES.length; i++) {
             final int index = i;
@@ -988,7 +1159,7 @@ final class LookStudio extends StudioBase {
                 Typeface.DEFAULT);
         fontNote.setPadding(dp(20), dp(10), dp(20), dp(4));
         fontCard.addView(fontNote);
-        list.addView(fontCard, cardLp(0));
+        list.addView(fontCard, cardLp(18));
     }
 
     private String fontSample(int index) {
@@ -1051,7 +1222,6 @@ final class LookStudio extends StudioBase {
     }
 
     private void layoutSection() {
-        list.addView(heading("Layout", NO_COST));
         LinearLayout card = card();
         densityChoice = choice(LookSettings.DENSITY, i -> put(LookSettings.DENSITY, i));
         card.addView(densityChoice.block);
@@ -1100,61 +1270,13 @@ final class LookStudio extends StudioBase {
         card.addView(headerReveal.box, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
                 headerReveal.startHeight()));
         rows.put(LookSettings.HEADER_CUSTOM, headerReveal.box);
-        list.addView(card, cardLp(0));
+        list.addView(card, cardLp(18));
     }
 
     private void hideKeyboard() {
         InputMethodManager imm = (InputMethodManager) activity.getSystemService(Context.INPUT_METHOD_SERVICE);
         if (imm != null && headerField != null) imm.hideSoftInputFromWindow(headerField.getWindowToken(), 0);
         if (root != null) root.requestFocus();
-    }
-
-    // endregion
-
-    // region Glass
-
-    private void glassSection() {
-        list.addView(heading("Glass", SMALL_COST));
-        LinearLayout card = card();
-        LinearLayout row = new LinearLayout(activity);
-        row.setGravity(Gravity.CENTER_VERTICAL);
-        row.setPaddingRelative(dp(20), dp(12), dp(16), dp(12));
-        row.setMinimumHeight(dp(56));
-        LinearLayout words = new LinearLayout(activity);
-        words.setOrientation(LinearLayout.VERTICAL);
-        words.addView(Fluid.text(activity, "Liquid Glass", 16, p.text, Fluid.BOLD));
-        glassSub = Fluid.text(activity, GlassPresets.summary(), 13, p.sub, Typeface.DEFAULT);
-        glassSub.setPadding(0, dp(3), 0, 0);
-        words.addView(glassSub);
-        row.addView(words, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
-        ImageView next = new ImageView(activity);
-        next.setImageDrawable(Fluid.icon(activity, Fluid.Icon.NEXT, p.sub, 20));
-        row.addView(next, new LinearLayout.LayoutParams(dp(22), dp(22)));
-        row.setClickable(true);
-        row.setContentDescription("Liquid Glass, opens the Glass studio");
-        row.setOnClickListener(v -> {
-            if (applying) return;
-            GlassPresets.open(activity, () -> {
-                // What the Glass studio changed is stored by now.
-                int now = GlassPresets.state();
-                if (now != stored.get(GLASS)) {
-                    stored.put(GLASS, now);
-                    draft.put(GLASS, now);
-                }
-                if (!closing && built) redraw();
-            });
-        });
-        Fluid.press(row, 0.98f, 0.96f);
-        card.addView(row);
-        list.addView(card, cardLp(0));
-    }
-
-    /** The Glass row's line: what is on, or what Apply is about to change it to. */
-    private void updateGlassRow() {
-        if (glassSub == null) return;
-        String text = GlassPresets.summary();
-        if (glassChanged()) text = draft.get(GLASS) == GlassPresets.ON ? "Light glass after Apply" : "Off after Apply";
-        glassSub.setText(text);
     }
 
     // endregion
@@ -1452,196 +1574,267 @@ final class LookStudio extends StudioBase {
         return b(LookPatch.SETTINGS.enabled) ? "On" : "Off, Instagram looks as it does";
     }
 
-    /** The title's line, the Apply button and the Turn off button, from the draft. */
+    /** The title's line and the Apply button, from the draft. */
     private void updateStatus() {
         int count = changes();
-        subtitle.setText(count == 0 ? "One color for all of Instagram" : count + (count == 1 ? " change" : " changes")
-                + " not applied yet");
+        subtitle.setText(count == 0 ? "Colors, shapes and type for all of Instagram" : count
+                + (count == 1 ? " change" : " changes") + " not applied yet");
         if (applying) apply.setText("Applying...");
         else apply.setText(count == 0 ? "Applied" : "Apply " + count + (count == 1 ? " change" : " changes"));
         apply.setContentDescription(count == 0 && !applying ? "Applied, nothing to apply" : null);
         apply.setTextColor(count == 0 ? p.sub : Color.WHITE);
         apply.setBackground(Fluid.pill(count == 0 ? p.idle : p.accent));
-        // Only while Look is on for real, not just in the draft.
-        if (turnOff != null) turnOff.setVisibility(stored.get(LookPatch.SETTINGS.enabled.key) != 0 ? View.VISIBLE
-                : View.GONE);
     }
 
     // endregion
 
     // region Previews
 
-    /** The three screens side by side, the chosen one in the middle; swipe or tap a neighbor. */
-    @SuppressLint("ClickableViewAccessibility")
-    private View carousel() {
-        FrameLayout box = new FrameLayout(activity) {
-            private float downX, downY, anchorX;
-            private boolean swiping;
-            private int startStage, nearest;
-            private android.view.VelocityTracker velocity;
-            private final int slop = ViewConfiguration.get(activity).getScaledTouchSlop();
+    /**
+     * One set of previews: the three screens side by side, the chosen one in the middle (swipe or
+     * tap a neighbor), with the screen's name, its dots and the Day and Night switch under them.
+     * The home page has one, and so does each part's page.
+     */
+    private final class Stage {
+        final FrameLayout[] frames = new FrameLayout[STAGES];
+        final LookPreview[] previews = new LookPreview[STAGES];
+        final FrameLayout box;
+        int stage;
+        private TextView stageName;
+        private LinearLayout dots;
 
-            @Override
-            public boolean dispatchTouchEvent(MotionEvent e) {
-                if (e.getActionMasked() == MotionEvent.ACTION_DOWN) {
-                    if (velocity != null) velocity.recycle();
-                    velocity = android.view.VelocityTracker.obtain();
+        Stage(int start) {
+            stage = start;
+            box = carousel();
+        }
+
+        @SuppressLint("ClickableViewAccessibility")
+        private FrameLayout carousel() {
+            FrameLayout box = new FrameLayout(activity) {
+                private float downX, downY, anchorX;
+                private boolean swiping;
+                private int startStage, nearest;
+                private android.view.VelocityTracker velocity;
+                private final int slop = ViewConfiguration.get(activity).getScaledTouchSlop();
+
+                @Override
+                public boolean dispatchTouchEvent(MotionEvent e) {
+                    if (e.getActionMasked() == MotionEvent.ACTION_DOWN) {
+                        if (velocity != null) velocity.recycle();
+                        velocity = android.view.VelocityTracker.obtain();
+                    }
+                    if (velocity != null) velocity.addMovement(e);
+                    return super.dispatchTouchEvent(e);
                 }
-                if (velocity != null) velocity.addMovement(e);
-                return super.dispatchTouchEvent(e);
-            }
 
-            @Override
-            public boolean onInterceptTouchEvent(MotionEvent e) {
-                if (e.getActionMasked() == MotionEvent.ACTION_DOWN) {
-                    downX = e.getX();
-                    downY = e.getY();
-                    swiping = false;
-                } else if (e.getActionMasked() == MotionEvent.ACTION_MOVE && sideways(e)) {
-                    startSwipe(e);
-                    return true;
-                }
-                return false;
-            }
-
-            @Override
-            public boolean onTouchEvent(MotionEvent e) {
-                switch (e.getActionMasked()) {
-                    case MotionEvent.ACTION_DOWN:
+                @Override
+                public boolean onInterceptTouchEvent(MotionEvent e) {
+                    if (e.getActionMasked() == MotionEvent.ACTION_DOWN) {
                         downX = e.getX();
                         downY = e.getY();
                         swiping = false;
-                        break;
-                    case MotionEvent.ACTION_MOVE:
-                        if (!swiping && sideways(e)) startSwipe(e);
-                        if (swiping) follow(e.getX());
-                        break;
-                    case MotionEvent.ACTION_UP:
-                    case MotionEvent.ACTION_CANCEL:
-                        if (swiping) settle();
-                        swiping = false;
-                        break;
-                    default:
-                        break;
-                }
-                return true;
-            }
-
-            private boolean sideways(MotionEvent e) {
-                float dx = Math.abs(e.getX() - downX), dy = Math.abs(e.getY() - downY);
-                return dx > slop && dx > dy;
-            }
-
-            private void startSwipe(MotionEvent e) {
-                swiping = true;
-                anchorX = e.getX();
-                startStage = stage;
-                nearest = stage;
-                getParent().requestDisallowInterceptTouchEvent(true);
-            }
-
-            /** The previews follow the finger; past the first or last they give way slowly. */
-            private void follow(float x) {
-                float position = startStage - dir() * (x - anchorX) / dp(STEP_DP);
-                if (position < 0f) position *= 0.3f;
-                else if (position > STAGES - 1) position = STAGES - 1 + (position - (STAGES - 1)) * 0.3f;
-                layoutFrames(position);
-                int now = Math.round(Math.max(0f, Math.min(STAGES - 1, position)));
-                if (now != nearest) {
-                    nearest = now;
-                    tick(this);
-                    showName(now);
-                }
-            }
-
-            /** On to the nearest, or one on in a quick flick's direction. */
-            private void settle() {
-                int target = nearest;
-                if (velocity != null) {
-                    velocity.computeCurrentVelocity(1000);
-                    float vx = velocity.getXVelocity();
-                    if (Math.abs(vx) > dp(350)) {
-                        target = Math.max(0, Math.min(STAGES - 1, startStage + (vx * dir() < 0 ? 1 : -1)));
-                        if (Math.abs(target - startStage) < Math.abs(nearest - startStage)) target = nearest;
+                    } else if (e.getActionMasked() == MotionEvent.ACTION_MOVE && sideways(e)) {
+                        startSwipe(e);
+                        return true;
                     }
+                    return false;
                 }
-                if (target != nearest) tick(this);
-                if (target != stage) pick(target);
-                else {
-                    placeFrames(true);
-                    showName(stage);
-                }
-            }
-        };
-        box.setClipChildren(false);
-        box.setClipToPadding(false);
-        for (int i = 0; i < STAGES; i++) {
-            final int which = i;
-            FrameLayout frame = new FrameLayout(activity) {
+
                 @Override
-                public boolean onInterceptTouchEvent(MotionEvent e) {
-                    // The previews only show: a tap picks the screen.
+                public boolean onTouchEvent(MotionEvent e) {
+                    switch (e.getActionMasked()) {
+                        case MotionEvent.ACTION_DOWN:
+                            downX = e.getX();
+                            downY = e.getY();
+                            swiping = false;
+                            break;
+                        case MotionEvent.ACTION_MOVE:
+                            if (!swiping && sideways(e)) startSwipe(e);
+                            if (swiping) follow(e.getX());
+                            break;
+                        case MotionEvent.ACTION_UP:
+                        case MotionEvent.ACTION_CANCEL:
+                            if (swiping) settle();
+                            swiping = false;
+                            break;
+                        default:
+                            break;
+                    }
                     return true;
                 }
-            };
-            frame.setBackground(Fluid.card(activity, p, 26));
-            frame.setPadding(dp(4), dp(4), dp(4), dp(4));
-            frame.setElevation(dp(10));
-            frame.setOnClickListener(v -> {
-                if (which == stage) return;
-                tick(v);
-                pick(which);
-            });
-            FrameLayout clip = new FrameLayout(activity);
-            clip.setOutlineProvider(new ViewOutlineProvider() {
-                @Override
-                public void getOutline(View view, Outline outline) {
-                    outline.setRoundRect(0, 0, view.getWidth(), view.getHeight(), dp(22));
-                }
-            });
-            clip.setClipToOutline(true);
-            LookPreview preview = new LookPreview(activity, i);
-            previews[i] = preview;
-            clip.addView(preview, new FrameLayout.LayoutParams(dp(142), dp(262)));
-            frame.addView(clip, new FrameLayout.LayoutParams(dp(142), dp(262)));
-            frame.setContentDescription(LookPreview.NAMES[i] + " preview");
-            frames[i] = frame;
-            box.addView(frame, new FrameLayout.LayoutParams(dp(150), dp(270), Gravity.TOP | Gravity.CENTER_HORIZONTAL));
-        }
-        placeFrames(false);
-        return box;
-    }
 
-    private void placeFrames(boolean animate) {
-        for (int i = 0; i < STAGES; i++) {
-            int d = i - stage;
-            FrameLayout f = frames[i];
-            f.setTranslationZ(d == 0 ? dp(4) : 0);
-            f.setClickable(Math.abs(d) == 1);
-            float x = dir() * d * dp(STEP_DP), scale = frameScale(d), alpha = frameAlpha(d);
-            if (animate) {
-                f.animate().translationX(x).scaleX(scale).scaleY(scale).alpha(alpha).setDuration(460)
-                        .setInterpolator(Motion.SPRING).start();
-            } else {
-                f.setTranslationX(x);
-                f.setScaleX(scale);
-                f.setScaleY(scale);
-                f.setAlpha(alpha);
+                private boolean sideways(MotionEvent e) {
+                    float dx = Math.abs(e.getX() - downX), dy = Math.abs(e.getY() - downY);
+                    return dx > slop && dx > dy;
+                }
+
+                private void startSwipe(MotionEvent e) {
+                    swiping = true;
+                    anchorX = e.getX();
+                    startStage = stage;
+                    nearest = stage;
+                    getParent().requestDisallowInterceptTouchEvent(true);
+                }
+
+                /** The previews follow the finger; past the first or last they give way slowly. */
+                private void follow(float x) {
+                    float position = startStage - dir() * (x - anchorX) / dp(STEP_DP);
+                    if (position < 0f) position *= 0.3f;
+                    else if (position > STAGES - 1) position = STAGES - 1 + (position - (STAGES - 1)) * 0.3f;
+                    layoutFrames(position);
+                    int now = Math.round(Math.max(0f, Math.min(STAGES - 1, position)));
+                    if (now != nearest) {
+                        nearest = now;
+                        tick(this);
+                        showName(now);
+                    }
+                }
+
+                /** On to the nearest, or one on in a quick flick's direction. */
+                private void settle() {
+                    int target = nearest;
+                    if (velocity != null) {
+                        velocity.computeCurrentVelocity(1000);
+                        float vx = velocity.getXVelocity();
+                        if (Math.abs(vx) > dp(350)) {
+                            target = Math.max(0, Math.min(STAGES - 1, startStage + (vx * dir() < 0 ? 1 : -1)));
+                            if (Math.abs(target - startStage) < Math.abs(nearest - startStage)) target = nearest;
+                        }
+                    }
+                    if (target != nearest) tick(this);
+                    if (target != stage) pick(target);
+                    else {
+                        placeFrames(true);
+                        showName(stage);
+                    }
+                }
+            };
+            box.setClipChildren(false);
+            box.setClipToPadding(false);
+            for (int i = 0; i < STAGES; i++) {
+                final int which = i;
+                FrameLayout frame = new FrameLayout(activity) {
+                    @Override
+                    public boolean onInterceptTouchEvent(MotionEvent e) {
+                        // The previews only show: a tap picks the screen.
+                        return true;
+                    }
+                };
+                frame.setBackground(Fluid.card(activity, p, 26));
+                frame.setPadding(dp(4), dp(4), dp(4), dp(4));
+                frame.setElevation(dp(10));
+                frame.setOnClickListener(v -> {
+                    if (which == stage) return;
+                    tick(v);
+                    pick(which);
+                });
+                FrameLayout clip = new FrameLayout(activity);
+                clip.setOutlineProvider(new ViewOutlineProvider() {
+                    @Override
+                    public void getOutline(View view, Outline outline) {
+                        outline.setRoundRect(0, 0, view.getWidth(), view.getHeight(), dp(22));
+                    }
+                });
+                clip.setClipToOutline(true);
+                LookPreview preview = new LookPreview(activity, i);
+                previews[i] = preview;
+                clip.addView(preview, new FrameLayout.LayoutParams(dp(142), dp(262)));
+                frame.addView(clip, new FrameLayout.LayoutParams(dp(142), dp(262)));
+                frame.setContentDescription(LookPreview.NAMES[i] + " preview");
+                frames[i] = frame;
+                box.addView(frame, new FrameLayout.LayoutParams(dp(150), dp(270), Gravity.TOP | Gravity.CENTER_HORIZONTAL));
+            }
+            placeFrames(false);
+            return box;
+        }
+
+        private void placeFrames(boolean animate) {
+            for (int i = 0; i < STAGES; i++) {
+                int d = i - stage;
+                FrameLayout f = frames[i];
+                f.setTranslationZ(d == 0 ? dp(4) : 0);
+                f.setClickable(Math.abs(d) == 1);
+                float x = dir() * d * dp(STEP_DP), scale = frameScale(d), alpha = frameAlpha(d);
+                if (animate) {
+                    f.animate().translationX(x).scaleX(scale).scaleY(scale).alpha(alpha).setDuration(460)
+                            .setInterpolator(Motion.SPRING).start();
+                } else {
+                    f.setTranslationX(x);
+                    f.setScaleX(scale);
+                    f.setScaleY(scale);
+                    f.setAlpha(alpha);
+                }
             }
         }
-    }
 
-    /** The previews mid-drag, {@code position} being the screen (fractional) in the middle. */
-    private void layoutFrames(float position) {
-        for (int i = 0; i < STAGES; i++) {
-            float d = i - position;
-            FrameLayout f = frames[i];
-            f.animate().cancel();
-            f.setTranslationX(dir() * d * dp(STEP_DP));
-            f.setScaleX(frameScale(d));
-            f.setScaleY(frameScale(d));
-            f.setAlpha(frameAlpha(d));
-            f.setTranslationZ(Math.abs(d) < 0.5f ? dp(4) : 0);
+        /** The previews mid-drag, {@code position} being the screen (fractional) in the middle. */
+        private void layoutFrames(float position) {
+            for (int i = 0; i < STAGES; i++) {
+                float d = i - position;
+                FrameLayout f = frames[i];
+                f.animate().cancel();
+                f.setTranslationX(dir() * d * dp(STEP_DP));
+                f.setScaleX(frameScale(d));
+                f.setScaleY(frameScale(d));
+                f.setAlpha(frameAlpha(d));
+                f.setTranslationZ(Math.abs(d) < 0.5f ? dp(4) : 0);
+            }
+        }
+
+        private void pick(int which) {
+            if (which == stage) return;
+            stage = which;
+            placeFrames(true);
+            showName(stage);
+        }
+
+        private void showName(int which) {
+            stageName.setText(LookPreview.NAMES[which]);
+            for (int i = 0; i < dots.getChildCount(); i++) {
+                View dot = dots.getChildAt(i);
+                boolean on = i == which;
+                dot.setBackground(Fluid.pill(on ? p.accent : p.off));
+                LinearLayout.LayoutParams lp = (LinearLayout.LayoutParams) dot.getLayoutParams();
+                lp.width = dp(on ? 18 : 6);
+                dot.setLayoutParams(lp);
+            }
+        }
+
+        /** The screen's name, its dots, and the Day and Night switch. */
+        View controls() {
+            LinearLayout column = new LinearLayout(activity);
+            column.setOrientation(LinearLayout.VERTICAL);
+            column.setGravity(Gravity.CENTER_HORIZONTAL);
+            column.setPadding(dp(24), dp(6), dp(24), 0);
+            stageName = Fluid.text(activity, LookPreview.NAMES[stage], 19, p.text, Fluid.BOLD);
+            stageName.setGravity(Gravity.CENTER);
+            column.addView(stageName, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
+                    ViewGroup.LayoutParams.WRAP_CONTENT));
+            dots = new LinearLayout(activity);
+            dots.setGravity(Gravity.CENTER);
+            dots.setPadding(0, dp(8), 0, 0);
+            for (int i = 0; i < STAGES; i++) {
+                View dot = new View(activity);
+                LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(dp(6), dp(6));
+                lp.setMargins(dp(3), 0, dp(3), 0);
+                dots.addView(dot, lp);
+            }
+            column.addView(dots);
+            showName(stage);
+            Choice[] self = new Choice[1];
+            Choice daynight = new Choice("Previews", new String[]{"Day", "Night"}, night ? 1 : 0, 38, 13, i -> {
+                night = i == 1;
+                // The other pages' switches follow, so every preview shows the same time of day.
+                for (Choice other : dayNight) if (other != self[0]) other.set(i, false);
+                thumbKey++;
+                redraw();
+            });
+            self[0] = daynight;
+            dayNight.add(daynight);
+            LinearLayout.LayoutParams segLp = new LinearLayout.LayoutParams(dp(200), ViewGroup.LayoutParams.WRAP_CONTENT);
+            segLp.topMargin = dp(14);
+            column.addView(daynight, segLp);
+            return column;
         }
     }
 
@@ -1659,74 +1852,32 @@ final class LookStudio extends StudioBase {
         v.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK);
     }
 
-    private void pick(int which) {
-        if (which == stage) return;
-        stage = which;
-        placeFrames(true);
-        showName(stage);
-    }
-
-    private void showName(int which) {
-        stageName.setText(LookPreview.NAMES[which]);
-        for (int i = 0; i < dots.getChildCount(); i++) {
-            View dot = dots.getChildAt(i);
-            boolean on = i == which;
-            dot.setBackground(Fluid.pill(on ? p.accent : p.off));
-            LinearLayout.LayoutParams lp = (LinearLayout.LayoutParams) dot.getLayoutParams();
-            lp.width = dp(on ? 18 : 6);
-            dot.setLayoutParams(lp);
-        }
-    }
-
-    /** The screen's name, its dots, and the Day and Night switch. */
-    private View carouselControls() {
-        LinearLayout column = new LinearLayout(activity);
-        column.setOrientation(LinearLayout.VERTICAL);
-        column.setGravity(Gravity.CENTER_HORIZONTAL);
-        column.setPadding(dp(24), dp(6), dp(24), 0);
-        stageName = Fluid.text(activity, LookPreview.NAMES[stage], 19, p.text, Fluid.BOLD);
-        stageName.setGravity(Gravity.CENTER);
-        column.addView(stageName, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
-                ViewGroup.LayoutParams.WRAP_CONTENT));
-        dots = new LinearLayout(activity);
-        dots.setGravity(Gravity.CENTER);
-        dots.setPadding(0, dp(8), 0, 0);
-        for (int i = 0; i < STAGES; i++) {
-            View dot = new View(activity);
-            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(dp(6), dp(6));
-            lp.setMargins(dp(3), 0, dp(3), 0);
-            dots.addView(dot, lp);
-        }
-        column.addView(dots);
-        showName(stage);
-        Choice daynight = new Choice("Previews", new String[]{"Day", "Night"}, night ? 1 : 0, 38, 13, i -> {
-            night = i == 1;
-            thumbKey++;
-            redraw();
-        });
-        LinearLayout.LayoutParams segLp = new LinearLayout.LayoutParams(dp(200), ViewGroup.LayoutParams.WRAP_CONTENT);
-        segLp.topMargin = dp(14);
-        column.addView(daynight, segLp);
-        return column;
-    }
-
     // endregion
 
     // region Styles
 
+    /** The styles as round swatches, five to a line, with their names under them. */
     private void fillStyles() {
-        styleRow.removeAllViews();
+        styleGrid.removeAllViews();
+        styleTiles.clear();
+        LinearLayout line = null;
+        int column = 0;
         for (int i = 0; i < LookSettings.STYLE_NAMES.length; i++) {
             if (i == LookSettings.STYLE_WALLPAPER && Build.VERSION.SDK_INT < 31) continue;
+            if (column % 5 == 0) {
+                line = new LinearLayout(activity);
+                styleGrid.addView(line, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
+                        ViewGroup.LayoutParams.WRAP_CONTENT));
+            }
             final int index = i;
             LinearLayout tile = new LinearLayout(activity);
             tile.setOrientation(LinearLayout.VERTICAL);
             tile.setGravity(Gravity.CENTER_HORIZONTAL);
             Swatch swatch = new Swatch(index);
-            tile.addView(swatch, new LinearLayout.LayoutParams(dp(60), dp(60)));
-            TextView name = Fluid.text(activity, LookSettings.STYLE_NAMES[i], 13, p.sub, Fluid.BOLD);
+            tile.addView(swatch, new LinearLayout.LayoutParams(dp(56), dp(56)));
+            TextView name = Fluid.text(activity, LookSettings.STYLE_NAMES[i], 12.5f, p.sub, Fluid.BOLD);
             name.setGravity(Gravity.CENTER_HORIZONTAL);
-            name.setPadding(0, dp(8), 0, 0);
+            name.setPadding(dp(2), dp(6), dp(2), 0);
             // One line: with large text a long name gets smaller instead of breaking mid-word.
             name.setMaxLines(1);
             name.setAutoSizeTextTypeUniformWithConfiguration(9, 13, 1, TypedValue.COMPLEX_UNIT_SP);
@@ -1740,9 +1891,16 @@ final class LookStudio extends StudioBase {
             });
             // On the tile, which gets the whole touch; the swatch alone would only see the down.
             Fluid.press(tile, 0.92f, 0.9f);
-            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(dp(72), ViewGroup.LayoutParams.WRAP_CONTENT);
-            lp.setMargins(dp(3), dp(4), dp(3), 0);
-            styleRow.addView(tile, lp);
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
+            lp.setMargins(0, dp(6), 0, dp(4));
+            line.addView(tile, lp);
+            styleTiles.add(tile);
+            column++;
+        }
+        // The last line keeps the same columns.
+        while (column % 5 != 0) {
+            line.addView(new View(activity), new LinearLayout.LayoutParams(0, 1, 1f));
+            column++;
         }
         markStyles();
     }
@@ -1756,14 +1914,14 @@ final class LookStudio extends StudioBase {
 
     private void markStyles() {
         int style = v(LookSettings.STYLE);
-        for (int i = 0; i < styleRow.getChildCount(); i++) {
-            Object[] tag = (Object[]) styleRow.getChildAt(i).getTag();
+        for (View tile : styleTiles) {
+            Object[] tag = (Object[]) tile.getTag();
             int index = (int) tag[2];
             boolean on = index == style;
             ((Swatch) tag[0]).invalidate();
             ((TextView) tag[1]).setTextColor(on ? p.text : p.sub);
-            styleRow.getChildAt(i).setContentDescription(LookSettings.STYLE_NAMES[index] + " style");
-            styleRow.getChildAt(i).setSelected(on);
+            tile.setContentDescription(LookSettings.STYLE_NAMES[index] + " style");
+            tile.setSelected(on);
         }
     }
 
@@ -1957,6 +2115,18 @@ final class LookStudio extends StudioBase {
      */
     private void reveal(Setting s) {
         if (closing || applying || list == null) return;
+        // On a part's page: that page opens first, then the setting is pointed out once it's in.
+        int section = sectionOf(s);
+        if (section >= 0 && !onSmallPage()) {
+            openSection(section);
+            root.postDelayed(() -> revealHere(s), Motion.SLOW + 120);
+            return;
+        }
+        revealHere(s);
+    }
+
+    private void revealHere(Setting s) {
+        if (closing || applying || list == null) return;
         boolean on = b(LookPatch.SETTINGS.enabled);
         View target = s == LookSettings.HEADER_CUSTOM && !(on && headerTextCounts()) ? rows.get(LookSettings.HEADER)
                 : s == LookSettings.TINT && !tinted() ? backgrounds
@@ -1966,10 +2136,10 @@ final class LookStudio extends StudioBase {
         int y = topInList(target);
         if (y < 0) return;
         scrollToShow(y, target.getHeight(), dp(16));
-        if (target == styles) showChosenStyle();
         GradientDrawable lit = new GradientDrawable();
         lit.setColor((p.accent & 0x00FFFFFF) | 0x1F000000);
-        boolean wide = target == backgrounds || target == glowCard || target == rows.get(LookPatch.SETTINGS.enabled);
+        boolean wide = target == backgrounds || target == glowCard || target == styleGrid
+                || target == rows.get(LookPatch.SETTINGS.enabled);
         lit.setCornerRadius(dp(wide ? 24 : 18));
         lit.setStroke(dp(2), p.accent);
         target.setForeground(lit);
@@ -2016,20 +2186,6 @@ final class LookStudio extends StudioBase {
             to = Math.min(top - gap - under, top + height + gap - seen);
         }
         if (to != y) scroll.smoothScrollTo(0, Math.max(0, to));
-    }
-
-    /** Scrolls the style row so the chosen style is in view. */
-    private void showChosenStyle() {
-        int style = v(LookSettings.STYLE);
-        for (int i = 0; i < styleRow.getChildCount(); i++) {
-            View tile = styleRow.getChildAt(i);
-            if ((int) ((Object[]) tile.getTag())[2] != style) continue;
-            int x = styles.getScrollX(), w = styles.getWidth(), edge = dp(18);
-            int left = tile.getLeft() + styleRow.getLeft(), right = tile.getRight() + styleRow.getLeft();
-            if (left - edge < x) styles.smoothScrollTo(Math.max(0, left - edge), 0);
-            else if (right + edge > x + w) styles.smoothScrollTo(right + edge - w, 0);
-            return;
-        }
     }
 
     // endregion
@@ -2088,15 +2244,6 @@ final class LookStudio extends StudioBase {
         markStyles();
     }
 
-    private void turnOffLook() {
-        if (applying) return;
-        draft.put(LookPatch.SETTINGS.enabled.key, 0);
-        master.setChecked(false, true);
-        Fluid.setRowSub(masterRow, masterSub());
-        redraw();
-        applySheet();
-    }
-
     /** Says what Apply does, then stores the draft, builds the table and restarts (or waits for the next start). */
     @Override
     protected void applySheet() {
@@ -2104,9 +2251,14 @@ final class LookStudio extends StudioBase {
         boolean off = !b(LookPatch.SETTINGS.enabled);
         LinearLayout sheet = BottomSheet.card(activity, p);
         sheet.addView(BottomSheet.title(activity, p, off ? "Turn off Look?" : "Apply your look?"));
+        String glass = "";
+        if (!off && glassChanged()) {
+            glass = draft.get(GLASS) == GlassPresets.ON ? " The look turns Liquid Glass on too."
+                    : " Liquid Glass goes off with it.";
+        }
         sheet.addView(BottomSheet.note(activity, p, off
                 ? "Instagram goes back to its own colors after it restarts."
-                : "Instagram restarts to paint the new look."));
+                : "Instagram restarts to paint the new look." + glass));
         Runnable[] dismiss = new Runnable[1];
         sheet.addView(BottomSheet.buttons(activity,
                 BottomSheet.plain(activity, p, "Restart later", () -> {
