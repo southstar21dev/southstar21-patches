@@ -1,7 +1,7 @@
 {
-  "created_at": "2026-12-17T10:10:34",
-  "description": "## [1.8.0-dev.7](https://github.com/southstar21dev/southstar21-patches/compare/v1.8.0-dev.6...v1.8.0-dev.7) (2026-12-17)\n\n### ✨ New Features\n\n* **Instagram - Community:** Crash reports: a banner after a crash, crash logs, and the crash in bug reports ([1b80e6b](https://github.com/southstar21dev/southstar21-patches/commit/1b80e6b4c2f7bfe09e35860063c9e63a1bf0bbea)), closes [#115](https://github.com/southstar21dev/southstar21-patches/issues/115)",
-  "download_url": "https://github.com/southstar21dev/southstar21-patches/releases/download/v1.8.0-dev.7/patches-1.8.0-dev.7.mpp",
+  "created_at": "2026-12-18T05:34:04",
+  "description": "## [1.8.0-dev.8](https://github.com/southstar21dev/southstar21-patches/compare/v1.8.0-dev.7...v1.8.0-dev.8) (2026-12-18)\n\n### 🐛 Bug Fixes\n\n* **Instagram - Liquid Glass:** A glass part that would draw itself shows its plain look instead of closing Instagram ([fd91031](https://github.com/southstar21dev/southstar21-patches/commit/fd91031415787d4a09d496232ff2faaa1b83bfac)), closes [#115](https://github.com/southstar21dev/southstar21-patches/issues/115)\n\n### ✨ New Features\n\n* **Instagram - Community:** Crash reports say which glass parts were drawing, and a stopped glass loop shows in Health ([f0319b7](https://github.com/southstar21dev/southstar21-patches/commit/f0319b767cee53e212102e7c769d695e6007e9cb)), closes [#115](https://github.com/southstar21dev/southstar21-patches/issues/115) [#115](https://github.com/southstar21dev/southstar21-patches/issues/115)",
+  "download_url": "https://github.com/southstar21dev/southstar21-patches/releases/download/v1.8.0-dev.8/patches-1.8.0-dev.8.mpp",
   "signature_download_url": "",
-  "version": "1.8.0-dev.7"
+  "version": "1.8.0-dev.8"
 }

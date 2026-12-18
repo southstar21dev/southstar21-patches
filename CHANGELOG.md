@@ -1,3 +1,13 @@
+## [1.8.0-dev.8](https://github.com/southstar21dev/southstar21-patches/compare/v1.8.0-dev.7...v1.8.0-dev.8) (2026-12-18)
+
+### 🐛 Bug Fixes
+
+* **Instagram - Liquid Glass:** A glass part that would draw itself shows its plain look instead of closing Instagram ([fd91031](https://github.com/southstar21dev/southstar21-patches/commit/fd91031415787d4a09d496232ff2faaa1b83bfac)), closes [#115](https://github.com/southstar21dev/southstar21-patches/issues/115)
+
+### ✨ New Features
+
+* **Instagram - Community:** Crash reports say which glass parts were drawing, and a stopped glass loop shows in Health ([f0319b7](https://github.com/southstar21dev/southstar21-patches/commit/f0319b767cee53e212102e7c769d695e6007e9cb)), closes [#115](https://github.com/southstar21dev/southstar21-patches/issues/115) [#115](https://github.com/southstar21dev/southstar21-patches/issues/115)
+
 ## [1.8.0-dev.7](https://github.com/southstar21dev/southstar21-patches/compare/v1.8.0-dev.6...v1.8.0-dev.7) (2026-12-17)
 
 ### ✨ New Features
