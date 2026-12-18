@@ -12,6 +12,11 @@
 // "* **Instagram:** Add Edge only by @someone ([abc1234](...))". A plain mention, not a link:
 // GitHub links it to the profile all the same, and only plain mentions put the contributors'
 // pictures on the release, as its own generated notes do.
+//
+// The template says "closes" before every issue number it finds in a commit, and once per
+// mention: a commit that only said "Refs #115", with "(#115)" in its text too, came out as
+// "closes #115 #115". Each change's issues are listed once, "closes" only for those its commit
+// closes the way GitHub reads it (Fixes, Closes or Resolves #n), "refs" for the rest.
 
 import { execFileSync } from 'node:child_process';
 
@@ -50,6 +55,56 @@ export function label(notes, appsOf = appsOfCommit) {
         changed++;
     }
     return { notes: lines.join('\n'), changed };
+}
+
+const ISSUES = /, closes((?: \[#\d+\]\([^)]*\))+)\s*$/;
+const ISSUE = /\[#(\d+)\]\(([^)]*)\)/g;
+
+/** Whether {@code message} closes issue {@code n}, as GitHub reads a commit message. */
+export function closes(message, n) {
+    return new RegExp(`\\b(?:close[sd]?|fix(?:e[sd])?|resolve[sd]?):?\\s+#${n}(?![0-9])`, 'i').test(message || '');
+}
+
+/**
+ * The notes with each change's issues listed once: "closes" those its commit closes, "refs" the
+ * ones it only mentions. {@code messageOf} gives a commit's message by its hash; a commit that
+ * can't be read closes nothing.
+ */
+export function references(notes, messageOf) {
+    let changed = 0;
+    const lines = [];
+    for (const line of notes.split('\n')) {
+        const bullet = BULLET.exec(line);
+        const hash = bullet && HASH.exec(line);
+        const found = hash && ISSUES.exec(line);
+        if (!found) {
+            lines.push(line);
+            continue;
+        }
+        const issues = new Map();
+        for (const [, n, url] of found[1].matchAll(ISSUE)) if (!issues.has(n)) issues.set(n, url);
+        let message = '';
+        try {
+            message = messageOf(hash[1]) || '';
+        } catch {
+            message = '';
+        }
+        const closed = [];
+        const referred = [];
+        for (const [n, url] of issues) (closes(message, n) ? closed : referred).push(`[#${n}](${url})`);
+        let tail = '';
+        if (closed.length) tail += `, closes ${closed.join(' ')}`;
+        if (referred.length) tail += `, refs ${referred.join(' ')}`;
+        const out = line.slice(0, found.index) + tail;
+        if (out !== line) changed++;
+        lines.push(out);
+    }
+    return { notes: lines.join('\n'), changed };
+}
+
+/** A commit's whole message, from git. */
+export function commitMessage(hash) {
+    return execFileSync('git', ['log', '-1', '--format=%B', hash], { encoding: 'utf8' });
 }
 
 const NOREPLY = /^(?:\d+\+)?([A-Za-z0-9-]+)@users\.noreply\.github\.com$/i;
@@ -131,8 +186,10 @@ export async function generateNotes(pluginConfig, context) {
     // Loaded here rather than at the top, so label() runs (and is tested) without npm ci.
     const generator = await import('@semantic-release/release-notes-generator');
     const notes = await generator.generateNotes(pluginConfig, context);
-    const { notes: labelled, changed } = label(notes);
+    const { notes: named, changed } = label(notes);
     if (changed) context.logger.log('Labelled %d change(s) in the release notes with their app', changed);
+    const { notes: labelled, changed: referred } = references(named, commitMessage);
+    if (referred) context.logger.log('Listed the issues of %d change(s) once, closes or refs', referred);
     const repo = repoOfUrl(context.options && context.options.repositoryUrl) || process.env.GITHUB_REPOSITORY;
     const token = (context.env && (context.env.GITHUB_TOKEN || context.env.GH_TOKEN)) || process.env.GITHUB_TOKEN;
     const { notes: out, credited } = await credit(labelled, commitAuthor(repo, token), repo && repo.split('/')[0]);
