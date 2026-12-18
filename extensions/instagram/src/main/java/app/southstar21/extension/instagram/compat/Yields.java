@@ -48,7 +48,12 @@ public final class Yields {
         /** The glow in the bars around a reel. */
         GLOW_REELS,
         GLASS_CHATS,
-        FROSTED_EDGES
+        FROSTED_EDGES,
+        /**
+         * The blur under the navigation bar (the glass bar's and Frosted screen edges'): drawn
+         * plain. Checked live, every frame, by {@link #bottomEdgesYieldNow}.
+         */
+        BOTTOM_EDGES
     }
 
     /** One of their settings and the parts of Look it takes over. */
@@ -106,6 +111,9 @@ public final class Yields {
             if (parts.contains(Part.GLASS_BAR)) {
                 return source.title + "'s " + theirs + " is on, so the bar is Solid. See Compatibility.";
             }
+            if (parts.contains(Part.BOTTOM_EDGES)) {
+                return source.title + "'s " + theirs + " is on, so the blur under the bar is plain. See Compatibility.";
+            }
             return source.title + "'s " + theirs + " overlaps " + ours.replace(" > ", "'s ") + ". See Compatibility.";
         }
 
@@ -158,7 +166,19 @@ public final class Yields {
                         "the bar is drawn Solid instead of glass",
                         () -> HushGram.bool("hushgram_glass_screen_edges", false),
                         () -> LiquidGlassNavBarPatch.barActive() && !LiquidGlassNavBarPatch.solidChosen(), false,
-                        Part.GLASS_BAR),
+                        Part.GLASS_BAR, Part.BOTTOM_EDGES),
+                new Yield(h, "bar_top_bar_band", "See-through top bar", "Liquid glass", "Navigation bar",
+                        "With both on, Instagram closes on Messages, Explore and profiles: HushGram's frosted "
+                                + "band under their top bars and the blur under the bar keep drawing each other.",
+                        "the blur under the bar is drawn plain",
+                        () -> bandsInBuild() && HushGram.bool(SEE_THROUGH_TOP_BAR, false),
+                        LiquidGlassNavBarPatch::barActive, false, Part.BOTTOM_EDGES),
+                new Yield(h, "bar_activity_edges", "Frosted edges on Activity", "Liquid glass", "Navigation bar",
+                        "With both on, Instagram closes on Activity: HushGram's frosted edges and the blur "
+                                + "under the bar keep drawing each other.",
+                        "the blur under the bar is drawn plain",
+                        () -> bandsInBuild() && HushGram.bool(ACTIVITY_EDGES, false),
+                        LiquidGlassNavBarPatch::barActive, false, Part.BOTTOM_EDGES),
                 new Yield(h, "look_accent", "Accent color", "Layout", LOOK + "Style",
                         "Both color Instagram's buttons, links and story rings.",
                         "HushGram's color is used",
@@ -251,6 +271,37 @@ public final class Yields {
                                 && !"100".equals(Piko.string("customise_story_ring_size", "100")),
                         look(LookSettings.LARGE_STORIES::get), false, Part.LARGE_STORIES)
         );
+    }
+
+    private static final String SCREEN_EDGES = "hushgram_glass_screen_edges",
+            SEE_THROUGH_TOP_BAR = "hushgram_see_through_home_top_bar",
+            ACTIVITY_EDGES = "hushgram_glass_activity_edges";
+    /** Whether HushGram's frosted bands are in this build (its Glass tab bar patch); null until asked. */
+    private static volatile Boolean bandsInBuild;
+
+    private static boolean bandsInBuild() {
+        Boolean known = bandsInBuild;
+        if (known == null) bandsInBuild = known = HushGram.inBuild("glassTabBar");
+        return known;
+    }
+
+    /**
+     * Whether the blur under the navigation bar has to be drawn plain right now. HushGram's frosted
+     * bands (See-through top bar on Messages, Explore and profiles; Frosted edges on Home, Search
+     * and Activity) record every view under its tab bar, our blur included, and are drawn on the
+     * page our blur records: each ends up drawing the other, and Instagram closes in Android's
+     * renderer. Read live, every frame, as HushGram reads them, so turning one on mid-session is
+     * safe too. HushGram's pause isn't trusted here (it only applies from the next start): the
+     * blur is drawn plain whenever one is set. Never throws.
+     */
+    public static boolean bottomEdgesYieldNow() {
+        try {
+            if (!HushGram.installed() || !bandsInBuild()) return false;
+            return HushGram.bool(SEE_THROUGH_TOP_BAR, false) || HushGram.bool(SCREEN_EDGES, false)
+                    || HushGram.bool(ACTIVITY_EDGES, false);
+        } catch (Throwable t) {
+            return false;
+        }
     }
 
     /** Whether Look's colors change anything: a style other than Instagram's, or a tinted background. */

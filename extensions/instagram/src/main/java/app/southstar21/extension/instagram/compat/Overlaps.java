@@ -104,6 +104,10 @@ public final class Overlaps {
         TOPICS.put("clash:match_frame_rate", new Topic("Video frame rate", "video", TEAL, false));
         // Yields.
         TOPICS.put("yield:bar_screen_edges", new Topic("Glass", "frost", RED, true, "hushgram_glass_screen_edges"));
+        TOPICS.put("yield:bar_top_bar_band", new Topic("Blur under the bar", "frost", RED, true,
+                "hushgram_see_through_home_top_bar"));
+        TOPICS.put("yield:bar_activity_edges", new Topic("Blur under the bar", "frost", RED, true,
+                "hushgram_glass_activity_edges"));
         TOPICS.put("yield:look_accent", new Topic("Colors", "palette", PURPLE, false, "hushgram_accent_color"));
         TOPICS.put("yield:look_black", new Topic("Dark mode", "moon", SLATE, false));
         TOPICS.put("yield:look_font", new Topic("Font", "type", BLUE, false, "hushgram_font"));
