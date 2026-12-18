@@ -1,3 +1,10 @@
+## [1.8.0-dev.10](https://github.com/southstar21dev/southstar21-patches/compare/v1.8.0-dev.9...v1.8.0-dev.10) (2026-12-18)
+
+### ✨ New Features
+
+* **Instagram - Liquid Glass:** Light bar on Reels: in light mode the bar keeps its light look over Reels ([24e0419](https://github.com/southstar21dev/southstar21-patches/commit/24e0419a16384869dbd63feb539975edade32872)), closes [#100](https://github.com/southstar21dev/southstar21-patches/issues/100)
+* **Instagram - Reels glass:** A Frosted strip switch: off, reels stay sharp behind the bar ([7edec0d](https://github.com/southstar21dev/southstar21-patches/commit/7edec0d505ce26834c8684a84f75a2b8edb353b6)), closes [#98](https://github.com/southstar21dev/southstar21-patches/issues/98)
+
 ## [1.8.0-dev.9](https://github.com/southstar21dev/southstar21-patches/compare/v1.8.0-dev.8...v1.8.0-dev.9) (2026-12-18)
 
 ### 🐛 Bug Fixes

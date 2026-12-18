@@ -1,7 +1,7 @@
 {
-  "created_at": "2026-12-18T08:25:02",
-  "description": "## [1.8.0-dev.9](https://github.com/southstar21dev/southstar21-patches/compare/v1.8.0-dev.8...v1.8.0-dev.9) (2026-12-18)\n\n### 🐛 Bug Fixes\n\n* **Instagram - Compatibility:** The blur under the bar is drawn plain while HushGram's frosted bands are on, so Messages, Explore and profiles no longer close Instagram ([229bb2b](https://github.com/southstar21dev/southstar21-patches/commit/229bb2bd7967587d325091011ec4d7ce9f72ced1)), refs [#115](https://github.com/southstar21dev/southstar21-patches/issues/115)",
-  "download_url": "https://github.com/southstar21dev/southstar21-patches/releases/download/v1.8.0-dev.9/patches-1.8.0-dev.9.mpp",
+  "created_at": "2026-12-18T09:01:05",
+  "description": "## [1.8.0-dev.10](https://github.com/southstar21dev/southstar21-patches/compare/v1.8.0-dev.9...v1.8.0-dev.10) (2026-12-18)\n\n### ✨ New Features\n\n* **Instagram - Liquid Glass:** Light bar on Reels: in light mode the bar keeps its light look over Reels ([24e0419](https://github.com/southstar21dev/southstar21-patches/commit/24e0419a16384869dbd63feb539975edade32872)), closes [#100](https://github.com/southstar21dev/southstar21-patches/issues/100)\n* **Instagram - Reels glass:** A Frosted strip switch: off, reels stay sharp behind the bar ([7edec0d](https://github.com/southstar21dev/southstar21-patches/commit/7edec0d505ce26834c8684a84f75a2b8edb353b6)), closes [#98](https://github.com/southstar21dev/southstar21-patches/issues/98)",
+  "download_url": "https://github.com/southstar21dev/southstar21-patches/releases/download/v1.8.0-dev.10/patches-1.8.0-dev.10.mpp",
   "signature_download_url": "",
-  "version": "1.8.0-dev.9"
+  "version": "1.8.0-dev.10"
 }
