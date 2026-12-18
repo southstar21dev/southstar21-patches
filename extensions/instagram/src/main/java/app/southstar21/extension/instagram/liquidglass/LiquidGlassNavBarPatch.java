@@ -142,6 +142,11 @@ public final class LiquidGlassNavBarPatch {
             .help("Like on iOS 26: over a reel the bar is much clearer glass than over the feed, and the video "
                     + "plays on visibly through it. Off, the bar keeps the same tint on every tab, set by "
                     + "Opacity on the bar's page.");
+    static final BooleanSetting REELS_LIGHT_BAR = new BooleanSetting("liquid_glass_reels_light_bar",
+            "Light bar on Reels", "In light mode the bar stays light over Reels, with dark icons.", false, false)
+            .help("Instagram turns its bar dark on Reels, whatever mode your phone is in, so the bar turns to "
+                    + "dark glass with white icons there. With this on and your phone in light mode, it keeps "
+                    + "the same light look as on the other tabs. In dark mode nothing changes.");
     static final BooleanSetting REELS_GLASS_SEEK = new BooleanSetting("liquid_glass_reels_seek_bar",
             "Glass seek bar", "The seek bar under a reel turns to glass, with a lens as you drag it.", false, true)
             .help("Like the sliders on iOS 26: the seek bar under a reel becomes a thin strip of glass with a "
@@ -297,7 +302,7 @@ public final class LiquidGlassNavBarPatch {
                     WHITE_HEADER_TITLE.shownWhen(HEADER_BLUR)),
             new SettingsGroup("Reels", REELS_BLUR, REELS_FROSTED_STRIP.shownWhen(REELS_BLUR),
                     REELS_FULL_SCREEN.shownWhen(REELS_BLUR),
-                    REELS_CLEAR_GLASS.shownWhen(REELS_BLUR), REELS_GLASS_SEEK.shownWhen(REELS_BLUR),
+                    REELS_CLEAR_GLASS.shownWhen(REELS_BLUR), REELS_LIGHT_BAR, REELS_GLASS_SEEK.shownWhen(REELS_BLUR),
                     REELS_SEEK_HAPTICS.shownWhen(REELS_GLASS_SEEK),
                     REELS_SEEK_ALWAYS),
             new SettingsGroup("Screen edges", FROSTED_EDGES),
