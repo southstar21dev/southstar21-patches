@@ -2,6 +2,7 @@ package app.southstar21.extension.instagram.liquidglass;
 
 import android.graphics.RenderNode;
 import android.os.Build;
+import android.os.SystemClock;
 import android.util.Log;
 import android.view.View;
 
@@ -11,8 +12,11 @@ import java.util.Collections;
 import java.util.IdentityHashMap;
 import java.util.Map;
 import java.util.Set;
+import java.util.TreeSet;
 import java.util.WeakHashMap;
 
+import app.southstar21.extension.instagram.Crashes;
+import app.southstar21.extension.instagram.Health;
 
 /**
  * Keeps the glass from drawing itself.
@@ -37,6 +41,14 @@ final class RenderLoop {
     private static final ArrayList<Recording> OPEN = new ArrayList<>();
     /** Windows (by their root view) that check for a loop before every frame. */
     private static final Set<View> WATCHED = Collections.newSetFromMap(new WeakHashMap<>());
+    /** A part counts as drawing, for a crash report, this long after it last drew. */
+    private static final long DRAWING_MS = 3000;
+    /** How often what is drawing is written down for a crash report, at most. */
+    private static final long NOTE_MS = 1000;
+    /** Parts that ran into a loop in this session, for a crash report. */
+    private static final TreeSet<String> LOOPED = new TreeSet<>();
+    private static long notedAt;
+    private static String noted;
 
     private RenderLoop() {
     }
@@ -48,6 +60,7 @@ final class RenderLoop {
         private final ArrayList<WeakReference<View>> views = new ArrayList<>();
         private final ArrayList<WeakReference<View>> hosts = new ArrayList<>();
         private RenderNode[] nodes = new RenderNode[0];
+        private long drawnAt;
         private boolean logged;
 
         Recording(String part) {
@@ -99,6 +112,7 @@ final class RenderLoop {
             if (host == null) return true;
             addHost(host);
             watch(host);
+            drawnAt = SystemClock.uptimeMillis();
             if (!inLoop(this)) return true;
             cut();
             return false;
@@ -115,6 +129,8 @@ final class RenderLoop {
 
         /** Drops what was recorded, so no node of ours holds the loop, and redraws the hosts. */
         private void cut() {
+            // Before the views go: which loop it was, for the report.
+            String loop = logged ? null : describe(this);
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
                 for (RenderNode n : nodes) if (n != null) n.discardDisplayList();
             }
@@ -123,9 +139,14 @@ final class RenderLoop {
                 View h = hosts.get(i).get();
                 if (h != null) h.invalidate();
             }
+            if (LOOPED.add(part)) note();
             if (!logged) {
                 logged = true;
-                Log.w(TAG, part + " would have drawn itself: drawn without its backdrop while that lasts");
+                Log.w(TAG, part + " would have drawn itself (" + loop + "): drawn without its backdrop while that lasts");
+                // In Health too, and so in a bug report: Instagram stays open now, so no crash
+                // report would ever say which part looped, and where.
+                Health.report(Health.feature(part.startsWith("bar") ? "Navigation bar" : "Liquid Glass",
+                        "Glass loop in " + part), new IllegalStateException(loop));
             }
         }
 
@@ -142,6 +163,15 @@ final class RenderLoop {
         /** Whether a host of this recording is {@code v} or inside it. */
         private boolean drawnInside(View v) {
             return hostInside(v) != null;
+        }
+
+        private boolean drawing(long now) {
+            if (now - drawnAt > DRAWING_MS) return false;
+            for (int i = 0; i < hosts.size(); i++) {
+                View h = hosts.get(i).get();
+                if (h != null && h.isAttachedToWindow()) return true;
+            }
+            return false;
         }
     }
 
@@ -175,6 +205,11 @@ final class RenderLoop {
             Recording[] all = ALL.toArray(new Recording[0]);
             for (Recording r : all) {
                 if (!r.views.isEmpty() && inRoot(r, root) && reaches(r, r, all, new IdentityHashMap<>())) r.cut();
+            }
+            long now = SystemClock.uptimeMillis();
+            if (now - notedAt >= NOTE_MS) {
+                notedAt = now;
+                note();
             }
         } catch (Throwable t) {
             // Never more trouble than a frame drawn as it is.
@@ -214,5 +249,70 @@ final class RenderLoop {
             }
         }
         return false;
+    }
+
+    /**
+     * The loop through {@code r}, short enough for a report: the parts it runs through, then the
+     * view recorded that holds {@code r}'s own view, by their ids ("top edge > header buttons;
+     * page_container holds right_button"). Our own words and Instagram's view ids, nothing a
+     * person wrote.
+     */
+    private static String describe(Recording r) {
+        try {
+            ArrayList<String> path = new ArrayList<>();
+            String[] where = new String[1];
+            if (!path(r, r, ALL.toArray(new Recording[0]), new IdentityHashMap<>(), path, where)) return "loop";
+            return r.part + " > " + String.join(" > ", path) + (where[0] != null ? "; " + where[0] : "");
+        } catch (Throwable t) {
+            return "loop";
+        }
+    }
+
+    private static boolean path(Recording from, Recording target, Recording[] all, Map<Recording, Boolean> seen,
+                                ArrayList<String> path, String[] where) {
+        for (int i = 0; i < from.views.size(); i++) {
+            View v = from.views.get(i).get();
+            if (v == null || !v.isAttachedToWindow()) continue;
+            for (Recording r : all) {
+                View host = r.hostInside(v);
+                if (host == null) continue;
+                path.add(r.part);
+                if (r == target) {
+                    where[0] = name(v) + (host == v ? " is" : " holds " + name(host));
+                    return true;
+                }
+                if (seen.put(r, Boolean.TRUE) == null && path(r, target, all, seen, path, where)) return true;
+                path.remove(path.size() - 1);
+            }
+        }
+        return false;
+    }
+
+    /** A view by its id's name, else its class's simple name. */
+    private static String name(View v) {
+        if (v.getId() != View.NO_ID) {
+            try {
+                return v.getResources().getResourceEntryName(v.getId());
+            } catch (Throwable ignored) {
+                // A generated id: the class says more.
+            }
+        }
+        return v.getClass().getSimpleName();
+    }
+
+    /**
+     * Writes down which glass parts are drawing, and any that ran into a loop, for a crash this
+     * session (Instagram may close in Android's renderer, where no frame says it was the glass).
+     */
+    private static void note() {
+        long t = SystemClock.uptimeMillis();
+        TreeSet<String> drawing = new TreeSet<>();
+        for (Recording r : ALL.toArray(new Recording[0])) if (r.drawing(t)) drawing.add(r.part);
+        StringBuilder b = new StringBuilder("glass: ").append(drawing.isEmpty() ? "none" : String.join(", ", drawing));
+        if (!LOOPED.isEmpty()) b.append("; loop stopped: ").append(String.join(", ", LOOPED));
+        String text = b.toString();
+        if (text.equals(noted)) return;
+        noted = text;
+        Crashes.setContext(text);
     }
 }

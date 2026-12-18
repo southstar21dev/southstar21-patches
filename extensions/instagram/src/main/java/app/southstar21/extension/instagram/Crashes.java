@@ -38,7 +38,10 @@ import app.southstar21.extension.instagram.settings.BooleanSetting;
  */
 public final class Crashes {
     private static final String PREFS = "southstar21_crashes";
-    private static final String KEY_LIST = "list", KEY_PENDING = "pending", KEY_SEEN = "seen_exit";
+    private static final String KEY_LIST = "list", KEY_PENDING = "pending", KEY_SEEN = "seen_exit",
+            KEY_CONTEXT = "context";
+    /** Sessions whose context is kept, newest first: the one that crashed is among them. */
+    private static final int CONTEXTS_KEPT = 3;
     /** The name a crash has where a stopped part's feature goes. */
     public static final String FEATURE = "Instagram closed";
     /** Instagram's own frames kept from where it crashed, before only ours. */
@@ -61,6 +64,8 @@ public final class Crashes {
 
     private static volatile Context app;
     private static boolean launched;
+    /** What this session's crash would want said besides its stack (see {@link #setContext}). */
+    private static volatile String context;
 
     private Crashes() {
     }
@@ -98,6 +103,7 @@ public final class Crashes {
                 if (c != null) {
                     JSONObject crash = toJson(fromThrowable(e, versionCode(c), System.currentTimeMillis()));
                     crash.put("pid", Process.myPid());
+                    if (context != null) crash.put("context", context);
                     details(crash, c, "Java crash", thread != null ? thread.getName() : null, javaTrace(e));
                     // At once: the process is about to go.
                     prefs(c).edit().putString(KEY_PENDING, crash.toString()).commit();
@@ -179,6 +185,8 @@ public final class Crashes {
                     Tombstone tomb = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S ? tombstone(exit) : null;
                     JSONObject crash = toJson(fromTombstone(tomb, build, exit.getTimestamp()));
                     details(crash, c, "Native crash", tomb != null ? tomb.thread : null, nativeTrace(tomb, exit.getDescription()));
+                    String ctx = contextOf(prefs, exit.getPid());
+                    if (ctx != null) crash.put("context", ctx);
                     found.add(crash);
                 } else {
                     // Before our handler was in place: Android only says that it crashed.
@@ -186,6 +194,8 @@ public final class Crashes {
                             build, exit.getTimestamp()));
                     details(crash, c, "Java crash", null, exit.getDescription() != null
                             ? "Android's record: " + exit.getDescription() : "Android only kept that it crashed.");
+                    String ctx = contextOf(prefs, exit.getPid());
+                    if (ctx != null) crash.put("context", ctx);
                     found.add(crash);
                 }
             }
@@ -206,6 +216,56 @@ public final class Crashes {
             if (f != null) out.add(f);
         }
         return out;
+    }
+
+    /**
+     * What a crash in this session should say besides its stack: which glass parts are drawing,
+     * say, since a crash in Android's renderer has no frame of ours in it. A short line of our own
+     * words, nothing from Instagram. Kept per process, so the next launch finds it for a native
+     * crash. Never throws.
+     */
+    public static void setContext(String text) {
+        context = text;
+        Context c = app;
+        if (c == null) return;
+        Background.run(() -> {
+            try {
+                synchronized (Crashes.class) {
+                    // The newest, whichever of these writes runs last.
+                    String latest = context;
+                    if (latest == null) return;
+                    SharedPreferences prefs = prefs(c);
+                    JSONArray old = contexts(prefs);
+                    JSONArray kept = new JSONArray().put(new JSONObject().put("pid", Process.myPid()).put("text", latest));
+                    for (int i = 0; i < old.length() && kept.length() < CONTEXTS_KEPT; i++) {
+                        JSONObject o = old.optJSONObject(i);
+                        if (o != null && o.optInt("pid", -1) != Process.myPid()) kept.put(o);
+                    }
+                    prefs.edit().putString(KEY_CONTEXT, kept.toString()).apply();
+                }
+            } catch (Throwable ignored) {
+                // A report without it, then.
+            }
+        });
+    }
+
+    private static JSONArray contexts(SharedPreferences prefs) {
+        try {
+            String s = prefs.getString(KEY_CONTEXT, null);
+            return s == null ? new JSONArray() : new JSONArray(s);
+        } catch (JSONException e) {
+            return new JSONArray();
+        }
+    }
+
+    /** The context the process {@code pid} wrote, or null. */
+    private static String contextOf(SharedPreferences prefs, int pid) {
+        JSONArray all = contexts(prefs);
+        for (int i = 0; i < all.length(); i++) {
+            JSONObject o = all.optJSONObject(i);
+            if (o != null && o.optInt("pid", -1) == pid) return o.optString("text", null);
+        }
+        return null;
     }
 
     private static Tombstone tombstone(ApplicationExitInfo exit) {
@@ -272,6 +332,7 @@ public final class Crashes {
             }
             if (!patches.isEmpty()) b.append("Patches: ").append(patches).append('\n');
             if (android > 0) b.append("Android: API ").append(android).append(phone.isEmpty() ? "" : ", " + phone).append('\n');
+            if (failure.context != null) b.append("At the time: ").append(failure.context).append('\n');
             if (failure.message != null) b.append("Message: ").append(failure.message).append('\n');
             b.append('\n').append(trace.isEmpty() ? TextUtilsCompat.join(failure.frames) : trace);
             return b.toString();
@@ -417,7 +478,12 @@ public final class Crashes {
 
     private static Health.Failure failure(String patch, String type, String cause, String message, List<String> frames,
                                           long build, long time) {
-        return new Health.Failure(patch, FEATURE, type, cause, message, frames, build, time, true);
+        return failure(patch, type, cause, message, frames, build, time, null);
+    }
+
+    private static Health.Failure failure(String patch, String type, String cause, String message, List<String> frames,
+                                          long build, long time, String context) {
+        return new Health.Failure(patch, FEATURE, type, cause, message, frames, build, time, true, context);
     }
 
     /** Where it crashed (the first few frames, whoever's), then only ours, a "..." where others were left out. */
@@ -501,9 +567,10 @@ public final class Crashes {
         JSONArray a = o.optJSONArray("frames");
         for (int i = 0; a != null && i < a.length() && frames.size() < MAX_FRAMES; i++) frames.add(a.optString(i));
         String patch = o.optString("patch");
+        String context = o.isNull("context") ? null : o.optString("context", null);
         return failure(patch.isEmpty() ? UNKNOWN_PATCH_TITLE : patch, o.optString("type"),
                 o.isNull("cause") ? null : o.optString("cause", null), o.isNull("message") ? null : o.optString("message", null),
-                frames, o.optLong("build"), o.optLong("time"));
+                frames, o.optLong("build"), o.optLong("time"), context == null || context.isEmpty() ? null : context);
     }
 
     // endregion
