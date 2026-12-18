@@ -1,3 +1,9 @@
+## [1.8.0-dev.9](https://github.com/southstar21dev/southstar21-patches/compare/v1.8.0-dev.8...v1.8.0-dev.9) (2026-12-18)
+
+### 🐛 Bug Fixes
+
+* **Instagram - Compatibility:** The blur under the bar is drawn plain while HushGram's frosted bands are on, so Messages, Explore and profiles no longer close Instagram ([229bb2b](https://github.com/southstar21dev/southstar21-patches/commit/229bb2bd7967587d325091011ec4d7ce9f72ced1)), closes [#115](https://github.com/southstar21dev/southstar21-patches/issues/115) [#115](https://github.com/southstar21dev/southstar21-patches/issues/115)
+
 ## [1.8.0-dev.8](https://github.com/southstar21dev/southstar21-patches/compare/v1.8.0-dev.7...v1.8.0-dev.8) (2026-12-18)
 
 ### 🐛 Bug Fixes

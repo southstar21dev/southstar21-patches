@@ -1,7 +1,7 @@
 {
-  "created_at": "2026-12-18T05:34:04",
-  "description": "## [1.8.0-dev.8](https://github.com/southstar21dev/southstar21-patches/compare/v1.8.0-dev.7...v1.8.0-dev.8) (2026-12-18)\n\n### 🐛 Bug Fixes\n\n* **Instagram - Liquid Glass:** A glass part that would draw itself shows its plain look instead of closing Instagram ([fd91031](https://github.com/southstar21dev/southstar21-patches/commit/fd91031415787d4a09d496232ff2faaa1b83bfac)), closes [#115](https://github.com/southstar21dev/southstar21-patches/issues/115)\n\n### ✨ New Features\n\n* **Instagram - Community:** Crash reports say which glass parts were drawing, and a stopped glass loop shows in Health ([f0319b7](https://github.com/southstar21dev/southstar21-patches/commit/f0319b767cee53e212102e7c769d695e6007e9cb)), closes [#115](https://github.com/southstar21dev/southstar21-patches/issues/115) [#115](https://github.com/southstar21dev/southstar21-patches/issues/115)",
-  "download_url": "https://github.com/southstar21dev/southstar21-patches/releases/download/v1.8.0-dev.8/patches-1.8.0-dev.8.mpp",
+  "created_at": "2026-12-18T08:25:02",
+  "description": "## [1.8.0-dev.9](https://github.com/southstar21dev/southstar21-patches/compare/v1.8.0-dev.8...v1.8.0-dev.9) (2026-12-18)\n\n### 🐛 Bug Fixes\n\n* **Instagram - Compatibility:** The blur under the bar is drawn plain while HushGram's frosted bands are on, so Messages, Explore and profiles no longer close Instagram ([229bb2b](https://github.com/southstar21dev/southstar21-patches/commit/229bb2bd7967587d325091011ec4d7ce9f72ced1)), closes [#115](https://github.com/southstar21dev/southstar21-patches/issues/115) [#115](https://github.com/southstar21dev/southstar21-patches/issues/115)",
+  "download_url": "https://github.com/southstar21dev/southstar21-patches/releases/download/v1.8.0-dev.9/patches-1.8.0-dev.9.mpp",
   "signature_download_url": "",
-  "version": "1.8.0-dev.8"
+  "version": "1.8.0-dev.9"
 }
