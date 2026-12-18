@@ -15,6 +15,7 @@ import android.graphics.Shader;
 import android.os.Build;
 import android.view.View;
 import android.view.ViewGroup;
+import app.southstar21.extension.instagram.compat.Yields;
 import app.southstar21.extension.shared.liquidglass.SurfaceSnapshots;
 import app.southstar21.extension.shared.settings.Dims;
 
@@ -42,6 +43,8 @@ final class EdgeBlurView extends View {
     private RenderNode backdrop;
     /** What the backdrop recorded, so the blur never draws itself (see {@link RenderLoop}). */
     private RenderLoop.Recording loop;
+    /** The blur is drawn plain for HushGram's frosted bands (see {@link #drawBlur}). */
+    private boolean standingDown;
     private RenderEffect blur;
     /**
      * The top variant's progressive blur: the content blurred lightly, medium and strongly, each
@@ -314,6 +317,19 @@ final class EdgeBlurView extends View {
 
     private void drawBlur(Canvas canvas, int w, int h) {
         if (!(getParent() instanceof ViewGroup)) return;
+        // HushGram's frosted bands record the views under the tab bar, this one included, and
+        // are drawn on the page this one records: each would draw the other, and Instagram
+        // closes in Android's renderer. Plain while one is set, with nothing kept recorded.
+        if (!atTop && Yields.bottomEdgesYieldNow()) {
+            if (!standingDown) {
+                standingDown = true;
+                if (backdrop != null) backdrop.discardDisplayList();
+                if (levels != null) for (RenderNode level : levels) level.discardDisplayList();
+                if (loop != null) loop.clear();
+            }
+            return;
+        }
+        standingDown = false;
         ViewGroup parent = (ViewGroup) getParent();
         int index = parent.indexOfChild(this);
         if (index <= 0) return;
