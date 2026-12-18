@@ -94,6 +94,7 @@ final class GlassStudio extends StudioBase {
         settings.add(LiquidGlassNavBarPatch.GLASS_HEADER_BUTTONS);
         settings.add(LiquidGlassNavBarPatch.WHITE_HEADER_TITLE);
         settings.add(GlassLook.REELS_STRIP);
+        settings.add(LiquidGlassNavBarPatch.REELS_FROSTED_STRIP);
         settings.add(LiquidGlassNavBarPatch.REELS_CLEAR_GLASS);
         settings.add(LiquidGlassNavBarPatch.REELS_FULL_SCREEN);
         settings.add(LiquidGlassNavBarPatch.REELS_GLASS_SEEK);
@@ -122,6 +123,7 @@ final class GlassStudio extends StudioBase {
     private static int partOf(Setting s) {
         if (s == null) return GlassLook.HEADER;
         if (s == LiquidGlassNavBarPatch.REELS_BLUR || s == LiquidGlassNavBarPatch.REELS_FULL_SCREEN
+                || s == LiquidGlassNavBarPatch.REELS_FROSTED_STRIP
                 || s == LiquidGlassNavBarPatch.REELS_CLEAR_GLASS || s == LiquidGlassNavBarPatch.REELS_GLASS_SEEK
                 || s == LiquidGlassNavBarPatch.REELS_SEEK_ALWAYS
                 || s == LiquidGlassNavBarPatch.REELS_SEEK_HAPTICS
@@ -521,7 +523,10 @@ final class GlassStudio extends StudioBase {
             partCard.addView(shownWhen(toggle(LiquidGlassNavBarPatch.WHITE_HEADER_TITLE, "White title",
                     "Once posts scroll under it"), LiquidGlassNavBarPatch.HEADER_BLUR));
         } else if (part == GlassLook.REELS) {
-            partCard.addView(slider(GlassLook.REELS_STRIP, "Strip height"), sliderLp());
+            partCard.addView(shownWhen(toggle(LiquidGlassNavBarPatch.REELS_FROSTED_STRIP, "Frosted strip",
+                    "Off, the reel stays sharp behind the bar"), LiquidGlassNavBarPatch.REELS_BLUR));
+            partCard.addView(shownWhen(slider(GlassLook.REELS_STRIP, "Strip height"),
+                    LiquidGlassNavBarPatch.REELS_FROSTED_STRIP), sliderLp());
             partCard.addView(shownWhen(toggle(LiquidGlassNavBarPatch.REELS_CLEAR_GLASS, "Clear glass",
                     "The bar turns clearer over a reel"), LiquidGlassNavBarPatch.REELS_BLUR));
             partCard.addView(shownWhen(toggle(LiquidGlassNavBarPatch.REELS_FULL_SCREEN, "Full screen",
@@ -761,6 +766,11 @@ final class GlassStudio extends StudioBase {
                 @Override
                 public boolean fullScreen() {
                     return b(LiquidGlassNavBarPatch.REELS_FULL_SCREEN);
+                }
+
+                @Override
+                public boolean frostedStrip() {
+                    return b(LiquidGlassNavBarPatch.REELS_FROSTED_STRIP);
                 }
 
                 @Override

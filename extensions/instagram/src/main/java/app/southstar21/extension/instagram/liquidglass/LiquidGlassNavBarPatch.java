@@ -124,6 +124,11 @@ public final class LiquidGlassNavBarPatch {
                     + "it under the caption is a frosted copy of the video. The strip is part of the reel, so "
                     + "it slides away with it while you scroll. Needs the Liquid Glass bar, Blur videos "
                     + "behind the bar and Android 12 or newer. Takes effect after Instagram restarts.");
+    static final BooleanSetting REELS_FROSTED_STRIP = new BooleanSetting("liquid_glass_reels_frosted_strip",
+            "Frosted strip", "The bottom of each reel, behind the bar, is a frosted copy of the video.", false, true)
+            .help("Like on iOS 26: the strip of each reel under its caption, behind the bar, is blurred. Off, "
+                    + "the reel stays sharp all the way down behind the bar, and the caption, buttons and seek "
+                    + "bar still end above it. Off is also lighter: nothing is blurred while a reel plays.");
     static final BooleanSetting REELS_FULL_SCREEN = new BooleanSetting("liquid_glass_reels_full_screen",
             "Full screen", "Reels fill the whole screen, up behind the status bar, like on iOS 26.", false, true)
             .help("Like on iOS 26: each reel is zoomed to fill the screen from top to bottom, so the video "
@@ -290,7 +295,8 @@ public final class LiquidGlassNavBarPatch {
             new SettingsGroup("Header", "Works together with the navigation bar, which needs to be on.",
                     HEADER_BLUR, GLASS_HEADER_BUTTONS.shownWhen(HEADER_BLUR),
                     WHITE_HEADER_TITLE.shownWhen(HEADER_BLUR)),
-            new SettingsGroup("Reels", REELS_BLUR, REELS_FULL_SCREEN.shownWhen(REELS_BLUR),
+            new SettingsGroup("Reels", REELS_BLUR, REELS_FROSTED_STRIP.shownWhen(REELS_BLUR),
+                    REELS_FULL_SCREEN.shownWhen(REELS_BLUR),
                     REELS_CLEAR_GLASS.shownWhen(REELS_BLUR), REELS_GLASS_SEEK.shownWhen(REELS_BLUR),
                     REELS_SEEK_HAPTICS.shownWhen(REELS_GLASS_SEEK),
                     REELS_SEEK_ALWAYS),
