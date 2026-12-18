@@ -324,6 +324,8 @@ final class ReelsBlur {
         }
         active = true;
         boolean fullScreen = !plain && LiquidGlassNavBarPatch.REELS_FULL_SCREEN.get();
+        // Frosted strip off: the reel stays sharp behind the bar, with nothing recorded or blurred.
+        boolean frost = plain || LiquidGlassNavBarPatch.REELS_FROSTED_STRIP.get();
         // An opened reel has no bar, but Instagram's own comment bar under it: the reel goes under
         // that instead, with the frost behind its field.
         underBar = false;
@@ -407,6 +409,8 @@ final class ReelsBlur {
                 if (handoff > 0f && !(underBar && handoff < KEEP_DURING_HANDOFF)) {
                     // The sheet covers the bottom of the page, and the strip would only frost
                     // the backdrop there.
+                    strip.hide();
+                } else if (!frost) {
                     strip.hide();
                 } else {
                     strip.update(page, video, height, plain);

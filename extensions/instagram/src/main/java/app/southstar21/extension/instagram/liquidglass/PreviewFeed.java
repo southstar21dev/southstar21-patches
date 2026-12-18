@@ -844,7 +844,8 @@ final class PreviewFeed {
                 canvas.translate(0, top);
                 canvas.clipRect(0, 0, w, pageH);
                 int slot = Math.floorMod(k, 2);
-                boolean frosted = strip && android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.S
+                boolean frosted = strip && stage.demo.frostedStrip(ms)
+                        && android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.S
                         && canvas.isHardwareAccelerated();
                 if (frosted) {
                     android.graphics.RenderNode node = reelNode(slot, w, pageH);

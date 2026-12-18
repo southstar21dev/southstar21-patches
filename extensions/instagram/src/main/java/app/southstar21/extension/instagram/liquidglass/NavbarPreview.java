@@ -122,6 +122,9 @@ final class NavbarPreview extends FrameLayout {
         /** Reels: up behind the status bar. */
         boolean fullScreen();
 
+        /** Reels: the strip behind the bar is frosted; off, the reel stays sharp there. */
+        boolean frostedStrip();
+
         /** Share menu: glass buttons (Add to story and the rest). */
         boolean shareButtons();
 

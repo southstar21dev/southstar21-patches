@@ -46,7 +46,7 @@ final class PreviewDemo {
             LiquidGlassNavBarPatch.SOUTHSTAR21_STYLE, LiquidGlassNavBarPatch.GLASSY_PILL,
             LiquidGlassNavBarPatch.GLASS_WHILE_DRAGGING, LiquidGlassNavBarPatch.EDGE_COLORS, NavbarStyle.DROP_SIZE,
             LiquidGlassNavBarPatch.BLUR_VIDEOS, LiquidGlassNavBarPatch.REELS_BLUR,
-            LiquidGlassNavBarPatch.REELS_CLEAR_GLASS));
+            LiquidGlassNavBarPatch.REELS_CLEAR_GLASS, LiquidGlassNavBarPatch.REELS_FROSTED_STRIP));
 
     /**
      * Sweeps one setting between low and high while the bar acts out what shows it. The values
@@ -93,7 +93,8 @@ final class PreviewDemo {
             tilt = setting == LiquidGlassNavBarPatch.TILT_LIGHT;
             video = setting == LiquidGlassNavBarPatch.BLUR_VIDEOS;
             extend = setting == LiquidGlassNavBarPatch.EXTEND_CONTENT;
-            reels = setting == LiquidGlassNavBarPatch.REELS_BLUR || setting == LiquidGlassNavBarPatch.REELS_CLEAR_GLASS;
+            reels = setting == LiquidGlassNavBarPatch.REELS_BLUR || setting == LiquidGlassNavBarPatch.REELS_CLEAR_GLASS
+                    || setting == LiquidGlassNavBarPatch.REELS_FROSTED_STRIP;
             if (setting == NavbarStyle.DROP_SIZE || setting == LiquidGlassNavBarPatch.EDGE_COLORS) {
                 a = Act.DRAG;
                 fixed.put(LiquidGlassNavBarPatch.SOUTHSTAR21_STYLE.key, 1);
@@ -165,16 +166,25 @@ final class PreviewDemo {
 
         private boolean acting;
 
-        /** Reels: the frosted strip shows (always, in the clear glass demo). */
+        /** Reels: the reel runs behind the bar (always, in the clear glass and frosted strip demos). */
         boolean reelsStrip(long ms) {
             if (stage.studio != null) return stage.studio.on();
-            return setting == LiquidGlassNavBarPatch.REELS_CLEAR_GLASS || valueAt(ms) != 0;
+            return setting == LiquidGlassNavBarPatch.REELS_CLEAR_GLASS
+                    || setting == LiquidGlassNavBarPatch.REELS_FROSTED_STRIP || valueAt(ms) != 0;
+        }
+
+        /** Reels: the strip behind the bar is frosted, not left sharp. */
+        boolean frostedStrip(long ms) {
+            if (stage.studio != null) return stage.studio.frostedStrip();
+            if (setting == LiquidGlassNavBarPatch.REELS_FROSTED_STRIP) return valueAt(ms) != 0;
+            return LiquidGlassNavBarPatch.REELS_FROSTED_STRIP.get();
         }
 
         /** Reels: the bar is clearer glass, as Instagram's would be with these settings. */
         private boolean clearGlass(long ms) {
             if (stage.studio != null) return stage.studio.on() && stage.studio.clear();
             if (setting == LiquidGlassNavBarPatch.REELS_CLEAR_GLASS) return valueAt(ms) != 0;
+            if (setting == LiquidGlassNavBarPatch.REELS_FROSTED_STRIP) return LiquidGlassNavBarPatch.REELS_CLEAR_GLASS.get();
             return valueAt(ms) != 0 && LiquidGlassNavBarPatch.REELS_CLEAR_GLASS.get();
         }
 
