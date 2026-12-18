@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { credit, label, loginOfEmail, repoOfUrl } from './release-notes.mjs';
+import { closes, credit, label, loginOfEmail, references, repoOfUrl } from './release-notes.mjs';
 
 const hash = (n) => String(n).repeat(40).slice(0, 40);
 const line = (scope, text, n) => `* ${scope ? `**${scope}:** ` : ''}${text} ([${hash(n).slice(0, 7)}](https://github.com/o/r/commit/${hash(n)}))`;
@@ -78,4 +78,44 @@ test('logins come from GitHub\'s noreply emails and repos from their URLs', () =
     assert.equal(repoOfUrl('https://github.com/southstar21dev/southstar21-patches.git'), 'southstar21dev/southstar21-patches');
     assert.equal(repoOfUrl('git@github.com:southstar21dev/southstar21-patches.git'), 'southstar21dev/southstar21-patches');
     assert.equal(repoOfUrl('https://example.com/a/b'), null);
+});
+
+test('an issue a commit only mentions is "refs", one it closes is "closes", each listed once', () => {
+    const issue = (n) => `[#${n}](https://github.com/o/r/issues/${n})`;
+    const messages = {
+        [hash(1)]: 'fix(Instagram): A fix\n\nThe crash in #115.\n\nRefs #115',
+        [hash(2)]: 'fix(Instagram): Another\n\nFixes #12, and see #7 and #7.',
+        [hash(3)]: 'feat(Instagram): Closes: #9',
+    };
+    const notes = [
+        '### Bug Fixes',
+        '',
+        line('Instagram', 'Only mentions', 1) + `, closes ${issue(115)} ${issue(115)}`,
+        line('Instagram', 'Closes one, mentions one', 2) + `, closes ${issue(12)} ${issue(7)} ${issue(7)}`,
+        line('Instagram', 'Closes with a colon', 3) + `, closes ${issue(9)}`,
+        line('Instagram', 'Unreadable', 4) + `, closes ${issue(5)} ${issue(5)}`,
+        line('Instagram', 'No issues', 1),
+    ].join('\n');
+    const { notes: out, changed } = references(notes, (h) => {
+        if (!messages[h]) throw new Error('bad object');
+        return messages[h];
+    });
+    assert.equal(changed, 3);
+    assert.deepEqual(out.split('\n').slice(2), [
+        line('Instagram', 'Only mentions', 1) + `, refs ${issue(115)}`,
+        line('Instagram', 'Closes one, mentions one', 2) + `, closes ${issue(12)}, refs ${issue(7)}`,
+        line('Instagram', 'Closes with a colon', 3) + `, closes ${issue(9)}`,
+        line('Instagram', 'Unreadable', 4) + `, refs ${issue(5)}`,
+        line('Instagram', 'No issues', 1),
+    ]);
+});
+
+test('closing words are read the way GitHub reads them', () => {
+    assert.ok(closes('Fixes #12', 12));
+    assert.ok(closes('resolved #12', 12));
+    assert.ok(closes('close: #12', 12));
+    assert.ok(!closes('Refs #12', 12));
+    assert.ok(!closes('Fixes #123', 12));
+    assert.ok(!closes('fix(Instagram): #12 crash', 12));
+    assert.ok(!closes(null, 12));
 });
