@@ -639,6 +639,7 @@ final class LiquidGlassController implements ViewTreeObserver.OnPreDrawListener 
         }
 
         glass.setDark(isDark());
+        keepIconsLight(lightOnReels());
         glass.setOverMedia(previewOverMedia != null ? previewOverMedia
                 : reelsBlurShown() && LiquidGlassNavBarPatch.REELS_CLEAR_GLASS.get());
 
@@ -823,6 +824,7 @@ final class LiquidGlassController implements ViewTreeObserver.OnPreDrawListener 
 
     private boolean isDark() {
         if (forcedDark != null) return forcedDark;
+        if (lightOnReels()) return false;
         Integer hint = glass.getHostColorHint();
         if (hint != null && Color.alpha(hint) > 0x80) {
             return ColorMath.luminance(hint) < 0.4f;
@@ -830,6 +832,69 @@ final class LiquidGlassController implements ViewTreeObserver.OnPreDrawListener 
         int mode = bar.getResources().getConfiguration().uiMode & Configuration.UI_MODE_NIGHT_MASK;
         return mode == Configuration.UI_MODE_NIGHT_YES;
     }
+
+    /**
+     * Light bar on Reels: Instagram paints its bar black on Reels (the color hint), which turns the
+     * glass dark with white icons even in light mode. With the setting on and the phone in light
+     * mode, the bar keeps its light look there instead.
+     */
+    private boolean lightOnReels() {
+        return forcedDark == null && LiquidGlassNavBarPatch.REELS_LIGHT_BAR.get() && !themeDark() && reelsHint();
+    }
+
+    /** Whether Instagram has painted its bar dark (Reels). */
+    private boolean reelsHint() {
+        Integer hint = glass.getHostColorHint();
+        return hint != null && Color.alpha(hint) > 0x80 && ColorMath.luminance(hint) < 0.4f;
+    }
+
+    /** Each tab icon's tint as last seen off Reels: Instagram's light one, or Look's color. */
+    private final java.util.WeakHashMap<android.widget.ImageView, android.content.res.ColorStateList> lightTints =
+            new java.util.WeakHashMap<>();
+    /** The tint put on each icon here, to tell it from one Instagram or Look set since. */
+    private final java.util.WeakHashMap<android.widget.ImageView, android.content.res.ColorStateList> keptTints =
+            new java.util.WeakHashMap<>();
+    private int tabIconId = -1;
+
+    /**
+     * On Reels Instagram tints its tab icons white for its dark bar. With the bar kept light they
+     * get the tint they had off Reels back; elsewhere that tint is noted, and an icon still
+     * holding ours gets it back too.
+     */
+    private void keepIconsLight(boolean light) {
+        if (tabIconId == -1) {
+            tabIconId = bar.getResources().getIdentifier("tab_icon", "id", bar.getContext().getPackageName());
+        }
+        if (tabIconId == 0) return;
+        for (int i = 0; i < bar.getChildCount(); i++) {
+            View child = bar.getChildAt(i);
+            View found = child.findViewById(tabIconId);
+            if (!(found instanceof android.widget.ImageView)) continue;
+            android.widget.ImageView icon = (android.widget.ImageView) found;
+            android.content.res.ColorStateList now = icon.getImageTintList();
+            android.content.res.ColorStateList kept = keptTints.get(icon);
+            if (!light) {
+                if (kept != null && now == kept) {
+                    android.content.res.ColorStateList back = lightTints.get(icon);
+                    icon.setImageTintList(back);
+                    now = back;
+                }
+                keptTints.remove(icon);
+                // Only a tint seen off Reels: on them it's Instagram's white one.
+                if (!reelsHint()) lightTints.put(icon, now);
+                continue;
+            }
+            android.content.res.ColorStateList want = lightTints.get(icon);
+            if (want == null) want = android.content.res.ColorStateList.valueOf(LIGHT_ICON);
+            if (now != want) {
+                icon.setImageTintList(want);
+                keptTints.put(icon, want);
+            }
+        }
+    }
+
+    /** Instagram's icon color in light mode, for an icon never seen off Reels. */
+    private static final int LIGHT_ICON = 0xFF0C1014;
 
     /**
      * Light or dark from Instagram's theme only, for the headers. The bar's color hint is

@@ -96,6 +96,7 @@ final class GlassStudio extends StudioBase {
         settings.add(GlassLook.REELS_STRIP);
         settings.add(LiquidGlassNavBarPatch.REELS_FROSTED_STRIP);
         settings.add(LiquidGlassNavBarPatch.REELS_CLEAR_GLASS);
+        settings.add(LiquidGlassNavBarPatch.REELS_LIGHT_BAR);
         settings.add(LiquidGlassNavBarPatch.REELS_FULL_SCREEN);
         settings.add(LiquidGlassNavBarPatch.REELS_GLASS_SEEK);
         settings.add(LiquidGlassNavBarPatch.REELS_SEEK_ALWAYS);
@@ -125,6 +126,7 @@ final class GlassStudio extends StudioBase {
         if (s == LiquidGlassNavBarPatch.REELS_BLUR || s == LiquidGlassNavBarPatch.REELS_FULL_SCREEN
                 || s == LiquidGlassNavBarPatch.REELS_FROSTED_STRIP
                 || s == LiquidGlassNavBarPatch.REELS_CLEAR_GLASS || s == LiquidGlassNavBarPatch.REELS_GLASS_SEEK
+                || s == LiquidGlassNavBarPatch.REELS_LIGHT_BAR
                 || s == LiquidGlassNavBarPatch.REELS_SEEK_ALWAYS
                 || s == LiquidGlassNavBarPatch.REELS_SEEK_HAPTICS
                 || s == GlassLook.REELS_STRIP) return GlassLook.REELS;
@@ -529,6 +531,8 @@ final class GlassStudio extends StudioBase {
                     LiquidGlassNavBarPatch.REELS_FROSTED_STRIP), sliderLp());
             partCard.addView(shownWhen(toggle(LiquidGlassNavBarPatch.REELS_CLEAR_GLASS, "Clear glass",
                     "The bar turns clearer over a reel"), LiquidGlassNavBarPatch.REELS_BLUR));
+            partCard.addView(toggle(LiquidGlassNavBarPatch.REELS_LIGHT_BAR, "Light bar on Reels",
+                    "In light mode, with dark icons"));
             partCard.addView(shownWhen(toggle(LiquidGlassNavBarPatch.REELS_FULL_SCREEN, "Full screen",
                     "Up behind the status bar"), LiquidGlassNavBarPatch.REELS_BLUR));
             partCard.addView(shownWhen(toggle(LiquidGlassNavBarPatch.REELS_GLASS_SEEK, "Glass seek bar",
