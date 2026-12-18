@@ -239,6 +239,13 @@ final class LiquidGlassDrawable extends Drawable {
     }
 
     private Behind behind;
+    /** What the backdrop recorded, so the glass never draws itself (see {@link RenderLoop}). */
+    private final RenderLoop.Recording loop = new RenderLoop.Recording("bar");
+
+    /** The glass's name in a crash report: "bar" unless set. */
+    void setLoopPart(String part) {
+        loop.named(part);
+    }
     /** Added to the host's place in the window to find the bounds' origin (a pill drawn by another view's drawable). */
     private int behindDx, behindDy;
     private final int[] hostLoc = new int[2];
@@ -440,6 +447,7 @@ final class LiquidGlassDrawable extends Drawable {
         refracted.discardDisplayList();
         clipped.discardDisplayList();
         backdrop = refracted = clipped = null;
+        loop.clear();
         effectsValid = false;
         // The new clip node needs its outline set again.
         outlineW = outlineH = -1;
@@ -584,6 +592,7 @@ final class LiquidGlassDrawable extends Drawable {
             backdrop.setUseCompositingLayer(true, null);
             refracted = new RenderNode("LiquidGlassRefraction");
             clipped = new RenderNode("LiquidGlassClip");
+            loop.nodes(backdrop, refracted, clipped);
         }
         backdrop.setPosition(0, 0, w, h);
 
@@ -609,6 +618,8 @@ final class LiquidGlassDrawable extends Drawable {
             }
         }
 
+        // Its own view inside what it recorded would make a loop the renderer walks until it crashes.
+        if (!loop.drawIn(host)) return false;
         drawRecorded(canvas, w, h, pad, radius, strength, refract, blurRadiusPx);
         return true;
     }
@@ -620,10 +631,12 @@ final class LiquidGlassDrawable extends Drawable {
         recordedX = originX;
         recordedY = originY;
         RecordingCanvas rc = backdrop.beginRecording(w, h);
+        loop.begin();
         try {
             rc.drawColor(dark ? Color.BLACK : Color.WHITE);
             behind.draw(rc, Math.round(originX) - pad, Math.round(originY) - pad);
         } finally {
+            loop.end();
             backdrop.endRecording();
         }
     }
@@ -635,6 +648,7 @@ final class LiquidGlassDrawable extends Drawable {
         recordedX = originX;
         recordedY = originY;
         RecordingCanvas rc = backdrop.beginRecording(w, h);
+        loop.begin();
         try {
             rc.translate(pad - originX, pad - originY);
             for (int i = 0; i < hostIndex; i++) {
@@ -645,6 +659,7 @@ final class LiquidGlassDrawable extends Drawable {
                 if (!intersects(child, originX - pad, originY - pad, w, h)) continue;
                 int save = rc.save();
                 rc.translate(child.getLeft() + child.getTranslationX(), child.getTop() + child.getTranslationY());
+                RenderLoop.recorded(child);
                 child.draw(rc);
                 rc.restoreToCount(save);
             }
@@ -658,6 +673,7 @@ final class LiquidGlassDrawable extends Drawable {
                 rc.drawColor(dark ? Color.BLACK : Color.WHITE, android.graphics.PorterDuff.Mode.DST_OVER);
             }
         } finally {
+            loop.end();
             backdrop.endRecording();
         }
     }

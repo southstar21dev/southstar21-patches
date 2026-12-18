@@ -1259,6 +1259,7 @@ final class ChatGlass {
             }
             // Drawn by the header's glass, which starts `above` px over the header.
             headerPill.setBehind(topGlass::drawBehind, 0, -above);
+            headerPill.setLoopPart("chat pill");
             int margin = Math.round(HEADER_PILL_MARGIN_DP * density);
             int ph = Math.min(h, Math.round(HEADER_PILL_DP * density));
             int top = (h - ph) / 2;
@@ -1392,6 +1393,7 @@ final class ChatGlass {
             LiquidGlassDrawable glass = new LiquidGlassDrawable(host, density, NavbarStyle::get);
             glass.setDark(dark);
             glass.setBehind(topGlass::drawBehind, 0, 0);
+            glass.setLoopPart("chat pill");
             return glass;
         }
 
@@ -1513,6 +1515,8 @@ final class ChatGlass {
         private final View host;
         private final View list;
         private final View backdropView;
+        /** What the glass recorded, so it never draws itself (see {@link RenderLoop}). */
+        private final RenderLoop.Recording loop = new RenderLoop.Recording("chat");
         private final boolean top;
         private final float density;
         private boolean dark;
@@ -1648,7 +1652,12 @@ final class ChatGlass {
                 int layer = fade ? canvas.saveLayer(0, 0, w, h, null) : -1;
                 if (full && !broken && canvas.isHardwareAccelerated()
                         && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-                    if (dirty || sheet == null || drawnW != w || drawnH != h) record(w, h);
+                    // A recording dropped for a loop (see RenderLoop) is made again.
+                    if (dirty || sheet == null || !sheet.hasDisplayList() || drawnW != w || drawnH != h) record(w, h);
+                }
+                // Inside a view it recorded, the glass would draw itself until the renderer crashes.
+                if (full && !broken && canvas.isHardwareAccelerated()
+                        && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && loop.drawIn(host)) {
                     canvas.drawRenderNode(sheet);
                 } else {
                     // Nothing blurred under it: a see-through tint shows the messages sharp
@@ -1752,6 +1761,7 @@ final class ChatGlass {
                 effect = null;
                 sheet = new RenderNode("ChatGlass");
                 sheet.setClipToBounds(true);
+                loop.nodes(backdrop, blurred, sheet);
             }
             float blur = BLUR_DP * frost * density;
             // The blur reaches into the messages, never past the screen's edge.
@@ -1770,6 +1780,7 @@ final class ChatGlass {
             if (edge || ln == null) ln = new RenderNode("ChatGlassList");
             if (!edge) listNode = ln;
             ln.setPosition(0, 0, nw, nh);
+            loop.begin();
             RecordingCanvas lc = ln.beginRecording(nw, nh);
             try {
                 lc.scale(SCALE, SCALE);
@@ -1791,6 +1802,7 @@ final class ChatGlass {
                 rc.drawRenderNode(ln);
                 rc.drawColor(dark ? Color.BLACK : Color.WHITE, PorterDuff.Mode.DST_OVER);
             } finally {
+                loop.end();
                 backdrop.endRecording();
             }
             int blurPx = Math.max(1, Math.round(blur * SCALE));
@@ -1905,6 +1917,7 @@ final class ChatGlass {
         /** A SurfaceView draws a hole through the glass, so views holding one are drawn piece by piece. */
         private void drawWithoutSurfaces(RecordingCanvas rc, View v) {
             if (v instanceof SurfaceView) return;
+            RenderLoop.recorded(v);
             if (surfaces.isEmpty() || !(v instanceof ViewGroup) || !holdsSurface(v)) {
                 v.draw(rc);
                 return;

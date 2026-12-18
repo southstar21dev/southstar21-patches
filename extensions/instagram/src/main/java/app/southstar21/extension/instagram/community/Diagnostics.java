@@ -319,7 +319,9 @@ final class Diagnostics {
         String safe = safeMessage(f.message);
         // A crash keeps the frames where it happened, Instagram's too: they're what says why.
         List<String> frames = Crashes.isCrash(f) ? crashFrames(f.frames) : topFrames(f.frames);
-        return new Stopped(f.feature, f.patch, f.typeLine() + (safe != null ? ": " + safe : ""), frames,
+        // A crash's context is our own words (the glass parts drawing then): safe to send as it is.
+        String context = Crashes.isCrash(f) && f.context != null ? "; " + f.context : "";
+        return new Stopped(f.feature, f.patch, f.typeLine() + (safe != null ? ": " + safe : "") + context, frames,
                 f.lastSession);
     }
 

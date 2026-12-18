@@ -99,6 +99,8 @@ final class GlassSeekBar extends Drawable {
     /** Whether the seek bar is another one than last frame's (Litho swapped it): the glide starts over. */
     private boolean swapped;
     private WeakReference<View> page;
+    /** What the lens recorded, so it never draws itself (see {@link RenderLoop}). */
+    private final RenderLoop.Recording loop = new RenderLoop.Recording("seek bar");
     private WeakReference<View> video;
     /** What is drawn: Instagram's progress, run on smoothly between its steps (see {@link #stepProgress}). */
     private float progress = -1f;
@@ -318,6 +320,7 @@ final class GlassSeekBar extends Drawable {
         float nodeTop = cy - nh / 2f;
         if (lens == null) {
             lens = new RenderNode("GlassSeekLens");
+            loop.nodes(lens);
             shader = new RuntimeShader(LENS_SHADER);
             shader.setColorUniform("sdrWhite", Color.WHITE);
             shader.setFloatUniform("dp", density);
@@ -330,6 +333,7 @@ final class GlassSeekBar extends Drawable {
         lens.setRenderEffect(RenderEffect.createRuntimeShaderEffect(shader, "content"));
         lens.setPosition(0, 0, nw, nh);
         RecordingCanvas rc = lens.beginRecording(nw, nh);
+        loop.begin();
         try {
             rc.drawColor(Color.BLACK);
             int save = rc.save();
@@ -340,8 +344,11 @@ final class GlassSeekBar extends Drawable {
             rc.translate(-nodeLeft, -nodeTop);
             drawTrack(rc, track.left + track.width() * progress, bar.height());
         } finally {
+            loop.end();
             lens.endRecording();
         }
+        // Inside the video it recorded, the lens would draw itself until the renderer crashes.
+        if (getCallback() instanceof View && !loop.drawIn((View) getCallback())) return;
         int save = canvas.save();
         canvas.translate(nodeLeft, nodeTop);
         canvas.drawRenderNode(lens);

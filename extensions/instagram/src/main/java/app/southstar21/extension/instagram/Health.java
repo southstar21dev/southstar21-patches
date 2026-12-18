@@ -62,9 +62,19 @@ public final class Health {
         public final long time;
         /** From the session before this one. */
         public final boolean lastSession;
+        /**
+         * A crash's circumstances in our own words (which glass parts were drawing, say); null
+         * for none. Never anything from Instagram.
+         */
+        public final String context;
 
         Failure(String patch, String feature, String type, String cause, String message, List<String> frames,
                 long build, long time, boolean lastSession) {
+            this(patch, feature, type, cause, message, frames, build, time, lastSession, null);
+        }
+
+        Failure(String patch, String feature, String type, String cause, String message, List<String> frames,
+                long build, long time, boolean lastSession, String context) {
             this.patch = patch;
             this.feature = feature;
             this.type = type;
@@ -74,6 +84,7 @@ public final class Health {
             this.build = build;
             this.time = time;
             this.lastSession = lastSession;
+            this.context = context;
         }
 
         /** "NullPointerException", or "InvocationTargetException caused by NoSuchFieldException". */

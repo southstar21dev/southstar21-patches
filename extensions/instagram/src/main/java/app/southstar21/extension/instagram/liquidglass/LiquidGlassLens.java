@@ -1758,6 +1758,9 @@ final class LiquidGlassLens extends View implements GlassTouchRouter.Lens {
      * px to spare for samples outside it, and draws it through {@code effect} clipped to the lens.
      * Sets the {@code center}, {@code halfSize} and {@code radius} uniforms.
      */
+    /** What the drop recorded, so it never draws itself (see {@link RenderLoop}). */
+    private final RenderLoop.Recording loop = new RenderLoop.Recording("bar lens");
+
     private void drawThroughShader(Canvas canvas, float r, boolean dark, RuntimeShader effect, int pad, float alpha) {
         if (!(bar.getParent() instanceof ViewGroup)) return;
         ViewGroup parent = (ViewGroup) bar.getParent();
@@ -1772,6 +1775,7 @@ final class LiquidGlassLens extends View implements GlassTouchRouter.Lens {
             scene = new RenderNode("LiquidGlassLensScene");
             scene.setUseCompositingLayer(true, null);
             clip = new RenderNode("LiquidGlassLensClip");
+            loop.nodes(scene, clip);
         }
 
         float originX = getLeft() + lens.left - pad;
@@ -1779,6 +1783,7 @@ final class LiquidGlassLens extends View implements GlassTouchRouter.Lens {
 
         scene.setPosition(0, 0, w, h);
         RecordingCanvas rc = scene.beginRecording(w, h);
+        loop.begin();
         try {
             rc.translate(-originX, -originY);
             // The bar is recorded too (i <= barIndex), on purpose: the drop is opaque and sits over
@@ -1792,6 +1797,7 @@ final class LiquidGlassLens extends View implements GlassTouchRouter.Lens {
                 if (child.getVisibility() != VISIBLE || child.getAlpha() == 0f) continue;
                 int save = rc.save();
                 rc.translate(child.getLeft() + child.getTranslationX(), child.getTop() + child.getTranslationY());
+                RenderLoop.recorded(child);
                 if (child instanceof EdgeBlurView) ((EdgeBlurView) child).drawRecorded(rc);
                 else child.draw(rc);
                 rc.restoreToCount(save);
@@ -1807,8 +1813,11 @@ final class LiquidGlassLens extends View implements GlassTouchRouter.Lens {
                 rc.drawColor(dark ? Color.BLACK : Color.WHITE, android.graphics.PorterDuff.Mode.DST_OVER);
             }
         } finally {
+            loop.end();
             scene.endRecording();
         }
+        // Inside a view it recorded, the drop would draw itself until the renderer crashes.
+        if (!loop.drawIn(this)) return;
 
         // A RenderEffect only picks up changed uniforms when recreated, so do that only when an
         // input moved since the last frame; a static drop keeps its effect.

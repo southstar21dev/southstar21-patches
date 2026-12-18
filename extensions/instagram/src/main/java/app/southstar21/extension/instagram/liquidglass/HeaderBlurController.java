@@ -210,6 +210,7 @@ final class HeaderBlurController {
                 if (child instanceof EdgeBlurView || child instanceof HeaderButtonsOverlay) continue;
                 int save = rc.save();
                 rc.translate(child.getLeft() + child.getTranslationX(), child.getTop() + child.getTranslationY());
+                RenderLoop.recorded(child);
                 child.draw(rc);
                 rc.restoreToCount(save);
             }
@@ -489,6 +490,10 @@ final class HeaderBlurController {
         if (wrapper.getParent() != h.page || h.blur.getParent() != h.page || !h.page.isAttachedToWindow()) {
             if (h.blur.getVisibility() != View.GONE) h.blur.setVisibility(View.GONE);
             clearScrollHide(h);
+            // The buttons' circles draw a recording of this page. Moved to another page, or
+            // deeper into this one, they could end up drawing themselves: give them back. (Not
+            // for a page that is only off screen: nothing of it draws.)
+            if (wrapper.getParent() != h.page || h.blur.getParent() != h.page) releaseButtons(h);
             return;
         }
         // Keep the blur right under the header if Instagram reorders the page.
@@ -749,8 +754,18 @@ final class HeaderBlurController {
         h.glass.addAll(glass);
     }
 
+    /** Gives every button of {@code h} back what it had; found again if the header comes back. */
+    private void releaseButtons(Header h) {
+        if (h.buttons.isEmpty()) return;
+        for (int i = 0; i < h.buttons.size(); i++) releaseButton(h.buttons.get(i), h.glass.get(i));
+        h.buttons.clear();
+        h.glass.clear();
+        h.buttonsFoundAt = 0;
+    }
+
     /** Gives a button back its own background, place and size. */
     private void releaseButton(View button, GlassButtonDrawable glass) {
+        glass.released(button);
         if (button.getBackground() == glass) putBackBackground(button);
         if (button.getTranslationX() != 0f) button.setTranslationX(0f);
         if (glass.appliedScale != 1f) {

@@ -65,9 +65,17 @@ final class HeaderButtonsOverlay extends View {
         rightY = pageRightY - oy;
     }
 
+    /** The rows it draws, so it never draws itself (see {@link RenderLoop}). */
+    private final RenderLoop.Recording loop = new RenderLoop.Recording("header button rows");
+
     @Override
     protected void onDraw(Canvas canvas) {
         place();
+        loop.begin();
+        RenderLoop.recorded(left);
+        RenderLoop.recorded(right);
+        loop.end();
+        if (!loop.drawIn(this)) return;
         drawRow(canvas, left, leftX, leftY);
         drawRow(canvas, right, rightX, rightY);
     }
