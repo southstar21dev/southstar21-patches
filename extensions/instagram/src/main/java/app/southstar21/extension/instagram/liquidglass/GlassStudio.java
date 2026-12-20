@@ -430,7 +430,19 @@ final class GlassStudio extends StudioBase {
     // region Page
 
     private void buildContent(LinearLayout list) {
+        list.addView(GlassIconHero.create(activity),
+                new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(GlassIconHero.HEIGHT_DP)));
         subtitle = addPageHead(list, "Liquid Glass", "");
+
+        // Centered under the header, as every page's title is.
+        if (subtitle.getParent() instanceof LinearLayout) {
+            LinearLayout head = (LinearLayout) subtitle.getParent();
+            head.setGravity(android.view.Gravity.CENTER_HORIZONTAL);
+            for (int k = 0; k < head.getChildCount(); k++) {
+                View v = head.getChildAt(k);
+                if (v instanceof TextView) ((TextView) v).setGravity(android.view.Gravity.CENTER);
+            }
+        }
 
         // The patch's own switch, with its icon, as on every patch's page.
         masterCard = card();
@@ -516,10 +528,9 @@ final class GlassStudio extends StudioBase {
     }
 
     private LinearLayout card() {
-        LinearLayout card = new LinearLayout(activity);
-        card.setOrientation(LinearLayout.VERTICAL);
+        // Its rows' presses stay inside its corners and reach its edges.
+        LinearLayout card = new Fluid.RowCard(activity, dp(4), dp(10));
         card.setBackground(Fluid.card(activity, p, 24));
-        card.setPadding(0, dp(4), 0, dp(10));
         return card;
     }
 
@@ -906,41 +917,49 @@ final class GlassStudio extends StudioBase {
                     return true;
                 }
             };
-            frame.setBackground(Fluid.card(activity, p, 26));
-            frame.setPadding(dp(4), dp(4), dp(4), dp(4));
-            frame.setElevation(dp(10));
+            frame.setClipChildren(false);
+            frame.setClipToPadding(false);
             frame.setOnClickListener(v -> {
                 if (which == part) return;
                 tick(v);
                 pick(which);
             });
-            FrameLayout clip = new FrameLayout(activity);
-            clip.setOutlineProvider(new ViewOutlineProvider() {
-                @Override
-                public void getOutline(View view, Outline outline) {
-                    outline.setRoundRect(0, 0, view.getWidth(), view.getHeight(), dp(22));
-                }
-            });
-            clip.setClipToOutline(true);
-            // The preview is laid out at a phone-like size and shrunk to fit.
+            // The preview is laid out at a phone's size and shrunk into a phone, its screen shaped
+            // like the user's own.
             NavbarPreview preview = NavbarPreview.studio(activity, i, studioFor(i));
+            preview.framed = true;
             allPreviews.add(preview);
             previews[i] = preview;
-            float scale = 142f / 300f;
-            // A picture of Instagram, placed by its top left corner: left to right whatever the page is.
-            clip.setLayoutDirection(View.LAYOUT_DIRECTION_LTR);
-            preview.setPivotX(0);
-            preview.setPivotY(0);
-            preview.setScaleX(scale);
-            preview.setScaleY(scale);
-            clip.addView(preview, new FrameLayout.LayoutParams(dp(300), dp(554)));
-            frame.addView(clip, new FrameLayout.LayoutParams(dp(142), dp(262)));
+            // Only the place shown first goes on screen now: four live stages starting in one frame
+            // stalled the studio as it opened. The others follow one a frame once it's in.
+            FrameLayout screen = new FrameLayout(activity);
+            View scaled = PhoneFrame.scaled(activity, preview, dp(300));
+            if (i == part) {
+                screen.addView(scaled);
+            } else {
+                later.add(() -> screen.addView(scaled));
+            }
+            PhoneFrame phone = new PhoneFrame(activity, screen, p.dark, dp(266), dp(300));
+            phone.setElevation(dp(10));
+            frame.addView(phone, new FrameLayout.LayoutParams(phone.fullWidth(), dp(266), Gravity.CENTER));
             frame.setContentDescription(NAMES[i] + " preview");
             frames[i] = frame;
             box.addView(frame, new FrameLayout.LayoutParams(dp(150), dp(270), Gravity.TOP | Gravity.CENTER_HORIZONTAL));
         }
         placeFrames(false);
+        box.postDelayed(this::addLater, 460);
         return box;
+    }
+
+    /** The previews still to go on screen, see the carousel. */
+    private final List<Runnable> later = new ArrayList<>();
+
+    /** One of {@link #later} now, the next on the frame after. */
+    private void addLater() {
+        if (later.isEmpty() || closing) return;
+        later.remove(0).run();
+        // Apart, so their first frames never land one after another.
+        if (!later.isEmpty()) root.postDelayed(this::addLater, 260);
     }
 
     /** What a preview of place {@code which} shows: the draft, or Instagram's own while comparing. */

@@ -65,8 +65,14 @@ final class PreviewCards {
                     : "for newer, faster phones") + (chosen ? ", chosen" : ""));
             card.setOnClickListener(v -> {
                 if (LiquidGlassNavBarPatch.SOLID.get() == isSolid) return;
+                // The tap answers at once: the ring and the check move to this card. The page,
+                // made again for the new style, fades in just after.
+                for (int k = 0; k < row.getChildCount(); k++) {
+                    View other = row.getChildAt(k);
+                    if (other instanceof PresetCard) ((PresetCard) other).setActive(other == v, true);
+                }
                 LiquidGlassNavBarPatch.SOLID.set(isSolid);
-                refresh.run();
+                v.postDelayed(refresh, 200);
             });
             LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, ui.dp(176), 1f);
             if (i > 0) lp.setMarginStart(ui.dp(10));
@@ -423,7 +429,30 @@ final class PreviewCards {
         private String name;
         private NavbarStyle style;
         boolean dark;
-        private final boolean active;
+        private boolean active;
+        /** How chosen it shows, 0 to 1: the ring and the check come and go with it. */
+        private float on;
+        private android.animation.ValueAnimator onAnim;
+
+        /** Chosen or not; {@code animate}: the ring and the check fade over, the name's color with them. */
+        void setActive(boolean chosen, boolean animate) {
+            if (onAnim != null) onAnim.cancel();
+            active = chosen;
+            float to = chosen ? 1f : 0f;
+            if (!animate) {
+                on = to;
+                invalidate();
+                return;
+            }
+            onAnim = android.animation.ValueAnimator.ofFloat(on, to);
+            onAnim.setDuration(200);
+            onAnim.setInterpolator(app.southstar21.extension.shared.settings.Motion.EASE);
+            onAnim.addUpdateListener(a -> {
+                on = (float) a.getAnimatedValue();
+                invalidate();
+            });
+            onAnim.start();
+        }
         final float density;
         private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
         private final Paint text = new Paint(Paint.ANTI_ALIAS_FLAG);
@@ -469,6 +498,7 @@ final class PreviewCards {
             this.style = style;
             this.dark = dark;
             this.active = active;
+            this.on = active ? 1f : 0f;
             this.density = activity.getResources().getDisplayMetrics().density;
             text.setTextSize(13 * density);
             text.setTextAlign(Paint.Align.CENTER);
@@ -603,10 +633,11 @@ final class PreviewCards {
             }
 
             // Ring around the chosen one, inside the card so nothing cuts it.
-            if (active) {
+            if (on > 0f) {
                 paint.setStyle(Paint.Style.STROKE);
                 paint.setStrokeWidth(2.5f * d);
                 paint.setColor(pal.accent);
+                paint.setAlpha(Math.round(255 * on));
                 rect.set(1.25f * d, 1.25f * d, w - 1.25f * d, h - 1.25f * d);
                 canvas.drawRoundRect(rect, outer - 1.25f * d, outer - 1.25f * d, paint);
                 paint.setStyle(Paint.Style.FILL);
@@ -615,20 +646,24 @@ final class PreviewCards {
             // The name, with a check when chosen.
             text.setTextSize(15 * d);
             text.setTypeface(NAME_FACE);
-            text.setColor(active ? pal.accent : pal.text);
+            text.setColor(android.graphics.Color.argb(255,
+                    Math.round(android.graphics.Color.red(pal.text) + (android.graphics.Color.red(pal.accent) - android.graphics.Color.red(pal.text)) * on),
+                    Math.round(android.graphics.Color.green(pal.text) + (android.graphics.Color.green(pal.accent) - android.graphics.Color.green(pal.text)) * on),
+                    Math.round(android.graphics.Color.blue(pal.text) + (android.graphics.Color.blue(pal.accent) - android.graphics.Color.blue(pal.text)) * on)));
             Paint.FontMetrics fm = text.getFontMetrics();
             float baseline = h - labelH / 2f - (fm.ascent + fm.descent) / 2f;
             float tw = text.measureText(name);
-            float check = active ? 22 * d : 0f;
+            float check = 22 * d * on;
             float cx = w / 2f + check / 2f;
             canvas.drawText(name, cx, baseline, text);
-            if (active) {
+            if (on > 0f) {
                 float x0 = cx - tw / 2f - check, ly = h - labelH / 2f;
                 paint.setStyle(Paint.Style.STROKE);
                 paint.setStrokeWidth(2.4f * d);
                 paint.setStrokeCap(Paint.Cap.ROUND);
                 paint.setStrokeJoin(Paint.Join.ROUND);
                 paint.setColor(pal.accent);
+                paint.setAlpha(Math.round(255 * on));
                 tick.rewind();
                 tick.moveTo(x0 + 3 * d, ly);
                 tick.lineTo(x0 + 7 * d, ly + 4 * d);

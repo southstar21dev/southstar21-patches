@@ -48,6 +48,19 @@ public abstract class Setting {
         return (T) this;
     }
 
+    /**
+     * Where the setting acts, shown as chips in its "?" sheet; a name starting with "!" is a place
+     * it leaves alone. Null for none.
+     */
+    public String[] places;
+
+    /** Sets the places shown in the setting's "?" sheet; "!Reels tab" marks one it leaves alone. */
+    @SuppressWarnings("unchecked")
+    public <T extends Setting> T places(String... places) {
+        this.places = places;
+        return (T) this;
+    }
+
     /** Whether a value is stored that differs from the default, for the menu's "changed" dot. */
     public boolean isChanged() {
         android.content.SharedPreferences prefs = Settings.preferencesOrNull();

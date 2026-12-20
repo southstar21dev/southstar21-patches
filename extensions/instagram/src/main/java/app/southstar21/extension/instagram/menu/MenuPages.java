@@ -61,11 +61,8 @@ final class MenuPages {
     View buildPatchList() {
         LinearLayout list = settingsMenu.pageList();
 
-        // southstar21.dev logo, centered, the glass one from the README for this theme. Its view
-        // is taller than the 26dp lettering, to leave room for the shadow.
-        ImageView logo = new ImageView(settingsMenu.activity);
-        logo.setImageDrawable(new Logo(settingsMenu.dark));
-        logo.setScaleType(ImageView.ScaleType.FIT_CENTER);
+        // southstar21.dev's logo as a banner: the mark large, a star circling it, the wordmark under it.
+        LogoHero logo = new LogoHero(settingsMenu.activity, settingsMenu.pal().accent);
         logo.setContentDescription("southstar21.dev");
         // Holding the logo replays the first-launch welcome.
         logo.setOnLongClickListener(v -> {
@@ -73,11 +70,8 @@ final class MenuPages {
             WhatsNew.showWelcome(settingsMenu.activity, settingsMenu.dialog != null ? settingsMenu.dialog.getWindow() : settingsMenu.activity.getWindow(), settingsMenu::closeThen);
             return true;
         });
-        float logoUnit = dp(26) / Logo.HEIGHT;
-        LinearLayout.LayoutParams logoParams = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
-                Math.round((Logo.HEIGHT + Logo.PAD_TOP + Logo.PAD_BOTTOM) * logoUnit));
-        logoParams.setMargins(dp(12), Math.max(0, dp(8) - Math.round(Logo.PAD_TOP * logoUnit)), dp(12), 0);
-        list.addView(logo, logoParams);
+        float logoUnit = 0f;
+        list.addView(logo, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(LogoHero.HEIGHT_DP)));
         settingsMenu.buildHome(list, logoUnit);
         return settingsMenu.shell(settingsMenu.rootBackLabel, true, "Patches", list, null, null,
                 settingsMenu.topButton("help", "Welcome guide", () -> WhatsNew.showWelcome(settingsMenu.activity,
@@ -177,6 +171,38 @@ final class MenuPages {
         });
     }
 
+    /** Performance: switches for older phones, to turn off what costs the most to draw. */
+    View buildPerformancePage() {
+        LinearLayout list = settingsMenu.pageList();
+        list.addView(app.southstar21.extension.instagram.preview.HeroHeader.build(settingsMenu.activity,
+                app.southstar21.extension.instagram.preview.PageHeroes.performance(settingsMenu.activity),
+                "Performance", Performance.LINE, null, null));
+        list.addView(settingsMenu.sectionHeader("Menu"));
+        LinearLayout card = settingsMenu.cardView();
+        card.addView(settingsMenu.rowKit.switchRow(Performance.LIGHTER_MENU, Performance.LIGHTER_MENU.title,
+                Performance.LIGHTER_MENU.summary, on -> {
+                    app.southstar21.extension.instagram.preview.Hero.refreshAll();
+                    app.southstar21.extension.instagram.liquidglass.BarCard.refreshAll();
+                }));
+        list.addView(card);
+        // A shortcut to Navigation bar's Solid style: by far the lightest bar.
+        if (app.southstar21.extension.instagram.liquidglass.LiquidGlassNavBarPatch.isIncluded()) {
+            list.addView(settingsMenu.sectionHeader("Navigation bar"));
+            LinearLayout bar = settingsMenu.cardView();
+            bar.addView(settingsMenu.rowKit.switchRow(
+                    app.southstar21.extension.instagram.liquidglass.LiquidGlassNavBarPatch.SOLID,
+                    "Solid navigation bar", "A plain floating bar instead of Liquid Glass: nothing behind it is "
+                            + "blurred or bent, so it's by far the lightest. The same as Solid on the Navigation bar "
+                            + "page.", on -> {
+                        // The menu's own switches and buttons are glass or solid with the bar: the page
+                        // is made again (fading over), so the ones on it change too, as on Navigation bar.
+                        settingsMenu.replaceTopFading();
+                    }));
+            list.addView(bar);
+        }
+        return settingsMenu.page("Patches", "Performance", list, null);
+    }
+
     /**
      * Health: every included patch and whether it works, the parts that stopped (a tap says what
      * happened), and what stopped in the session before this one.
@@ -184,8 +210,10 @@ final class MenuPages {
     View buildHealthPage() {
         Fluid.Palette p = settingsMenu.pal();
         LinearLayout list = settingsMenu.pageList();
-        list.addView(settingsMenu.bigTitle("Health", "If a part of a patch runs into something Instagram changed, "
-                + "it switches itself off so Instagram keeps working, and shows up here."));
+        list.addView(app.southstar21.extension.instagram.preview.HeroHeader.build(settingsMenu.activity,
+                app.southstar21.extension.instagram.preview.PageHeroes.health(settingsMenu.activity, Health.stoppedCount()), "Health",
+                "If a part of a patch runs into something Instagram changed, it switches itself off so Instagram keeps "
+                        + "working, and shows up here.", null, null));
         int orange = StoppedNote.color(settingsMenu.dark);
 
         List<PatchSettings> patches = PatchRegistry.includedPatches();
@@ -328,7 +356,10 @@ final class MenuPages {
     View buildChangelogPage() {
         Fluid.Palette p = settingsMenu.pal();
         LinearLayout list = settingsMenu.pageList();
-        list.addView(settingsMenu.bigTitle("Changelog", "Instagram changes only"));
+        list.addView(app.southstar21.extension.instagram.preview.HeroHeader.build(settingsMenu.activity,
+                app.southstar21.extension.instagram.preview.PageHeroes.changelog(settingsMenu.activity,
+                        app.southstar21.extension.instagram.BuildConfig.PATCHES_VERSION), "Changelog",
+                "Instagram changes only", null, null));
 
         // Pre-releases or releases: opens on the kind that's installed.
         List<Changelog.Version> all = Changelog.all();
@@ -786,7 +817,13 @@ final class MenuPages {
 
     View buildPatchPage(PatchSettings patch) {
         LinearLayout list = settingsMenu.pageList();
-        list.addView(settingsMenu.bigTitle(patch.title, patch.description, patch.beta));
+        if (patch.hero != null) {
+            View header = heroHeader(patch);
+            if (header != null) list.addView(header);
+            else list.addView(settingsMenu.bigTitle(patch.title, patch.description, patch.beta));
+        } else {
+            list.addView(settingsMenu.bigTitle(patch.title, patch.description, patch.beta));
+        }
 
         List<View> dependent = new ArrayList<>();
 
@@ -835,7 +872,7 @@ final class MenuPages {
         if (patch.header != null) {
             View block = null;
             try {
-                block = patch.header.create(settingsMenu.activity, settingsMenu::replaceTop);
+                block = patch.header.create(settingsMenu.activity, settingsMenu::replaceTopFading);
             } catch (Throwable t) {
                 android.util.Log.e(app.southstar21.extension.instagram.InstagramHooks.TAG, "Header failed", t);
             }
@@ -882,6 +919,25 @@ final class MenuPages {
                 : settingsMenu.page("Patches", patch.title, list, null, settingsMenu.topButton("help", "What " + patch.title + " is",
                 () -> settingsMenu.push(() -> buildAboutPage(patch), true)));
         return tagged(built, patch.title, tile);
+    }
+
+    /**
+     * The top of a patch's page with a header: the object that stands for the patch (it moves as
+     * the options below change), then its name, a line on what it's for and "Learn more", centered.
+     * Null if the object can't be made.
+     */
+    private View heroHeader(PatchSettings patch) {
+        View hero;
+        try {
+            hero = patch.hero.create(settingsMenu.activity);
+        } catch (Throwable t) {
+            android.util.Log.e(app.southstar21.extension.instagram.InstagramHooks.TAG, "Header failed", t);
+            return null;
+        }
+        settingsMenu.watchScene(hero);
+        String line = patch.tagline != null ? patch.tagline + "." : patch.description;
+        return app.southstar21.extension.instagram.preview.HeroHeader.build(settingsMenu.activity, hero, patch.title, line,
+                "Learn more", TextUtils.isEmpty(patch.aboutWhat) ? null : () -> settingsMenu.push(() -> buildAboutPage(patch), true));
     }
 
     /**

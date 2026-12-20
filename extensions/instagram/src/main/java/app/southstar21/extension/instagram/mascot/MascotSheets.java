@@ -128,7 +128,8 @@ public final class MascotSheets {
         LinearLayout.LayoutParams stageLp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
                 dp(activity, STAGE_DP));
         stageLp.setMargins(dp(activity, STAGE_INSET_DP), dp(activity, STAGE_INSET_DP), dp(activity, STAGE_INSET_DP), 0);
-        card.addView(stageWrap, stageLp);
+        // The page's header shows the mascot now, large and live: the card keeps the way into the studio.
+        if (MascotPatch.SETTINGS.hero == null) card.addView(stageWrap, stageLp);
 
         // While it's hidden for an hour or tucked away: when it's back, and a way back now.
         LinearLayout away = new LinearLayout(activity);

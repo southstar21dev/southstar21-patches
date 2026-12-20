@@ -22,6 +22,7 @@ import app.southstar21.extension.instagram.settings.PatchSettings;
 import app.southstar21.extension.instagram.settings.Setting;
 import app.southstar21.extension.instagram.settings.StringSetting;
 import app.southstar21.extension.instagram.settings.TimeSetting;
+import app.southstar21.extension.instagram.preview.Demo;
 
 /** The menu's sheets: help, confirm, a setting's long-press menu, and the parts they are built from. */
 final class MenuSheets {
@@ -46,7 +47,9 @@ final class MenuSheets {
         sheet.addView(sheetTitle(nameOf(patch, setting)));
 
         View demo = null;
-        if (patch != null && patch.demo != null && setting != patch.enabled) {
+        // A patch with a scene shows it for its own switch too: the whole patch, off and on.
+        boolean scenes = patch != null && patch.scene != null;
+        if (patch != null && patch.demo != null && (setting != patch.enabled || scenes)) {
             try {
                 demo = patch.demo.create(settingsMenu.activity, setting);
             } catch (Throwable t) {
@@ -54,11 +57,29 @@ final class MenuSheets {
             }
         }
         if (demo != null) {
+            boolean drawn = demo instanceof Demo;
             LinearLayout.LayoutParams demoLp = new LinearLayout.LayoutParams(
-                    ViewGroup.LayoutParams.MATCH_PARENT, dp(210));
+                    ViewGroup.LayoutParams.MATCH_PARENT, dp(drawn ? 220 : 210));
             demoLp.setMargins(dp(16), dp(16), dp(16), 0);
-            sheet.addView(demo, demoLp);
-            TextView hint = Fluid.text(settingsMenu.activity, "Plays on its own. Touch it to try it yourself.", 12, p.sub,
+            sheet.addView(drawn ? rounded(demo) : demo, demoLp);
+            String hintText = "Plays on its own. Touch it to try it yourself.";
+            if (drawn && setting instanceof BooleanSetting) {
+                // Off and On, as the switch would be: the picture follows, and a tap on it flips them.
+                Demo scene = (Demo) demo;
+                BooleanSetting toggle = (BooleanSetting) setting;
+                Fluid.Segmented pick = new Fluid.Segmented(settingsMenu.activity, p, new String[]{"Off", "On"}, 1, 36, 14);
+                pick.setListener(i -> scene.force(toggle, i == 1));
+                scene.setOnToggled(on -> pick.setChosen(on ? 1 : 0, true));
+                LinearLayout.LayoutParams pickLp = new LinearLayout.LayoutParams(dp(190), dp(36));
+                pickLp.gravity = Gravity.CENTER_HORIZONTAL;
+                pickLp.topMargin = dp(14);
+                sheet.addView(pick, pickLp);
+                hintText = "Pick Off or On, or tap the picture, to compare.";
+            } else if (drawn) {
+                hintText = setting instanceof IntSetting ? "Plays from the lowest value to the highest."
+                        : "Plays on its own.";
+            }
+            TextView hint = Fluid.text(settingsMenu.activity, hintText, 12, p.sub,
                     Typeface.DEFAULT);
             hint.setGravity(Gravity.CENTER);
             hint.setPadding(dp(24), dp(8), dp(24), 0);
@@ -71,12 +92,35 @@ final class MenuSheets {
         body.setPadding(dp(28), dp(demo != null ? 14 : 10), dp(28), 0);
         sheet.addView(body);
 
+        if (setting.places != null && setting.places.length > 0) {
+            LinearLayout.LayoutParams placesLp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
+                    ViewGroup.LayoutParams.WRAP_CONTENT);
+            placesLp.setMargins(dp(20), dp(16), dp(20), 0);
+            sheet.addView(new PlaceChips(settingsMenu.activity, p, setting.places), placesLp);
+        }
+
         Runnable[] close = new Runnable[1];
         TextView done = sheetButton("Got it", true, () -> close[0].run());
         LinearLayout.LayoutParams doneLp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(52));
         doneLp.setMargins(dp(16), dp(20), dp(16), 0);
         sheet.addView(done, doneLp);
         close[0] = presentSheet(sheet, settingsMenu.dark ? 0.45f : 0.3f);
+    }
+
+    /** A drawn demo in a frame with the menu's round corners. */
+    private View rounded(View demo) {
+        android.widget.FrameLayout frame = new android.widget.FrameLayout(settingsMenu.activity);
+        float radius = dp(20);
+        frame.setOutlineProvider(new android.view.ViewOutlineProvider() {
+            @Override
+            public void getOutline(View view, android.graphics.Outline outline) {
+                outline.setRoundRect(0, 0, view.getWidth(), view.getHeight(), radius);
+            }
+        });
+        frame.setClipToOutline(true);
+        frame.addView(demo, new android.widget.FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.MATCH_PARENT));
+        return frame;
     }
 
     /** Shows {@code content} as the menu's bottom sheet; returns what closes it with its slide down. */

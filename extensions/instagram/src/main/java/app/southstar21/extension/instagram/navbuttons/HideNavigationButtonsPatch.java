@@ -28,17 +28,29 @@ public final class HideNavigationButtonsPatch {
     private static final Health.Feature ACTIVITY = Health.feature("Navigation buttons", "Activity");
 
     static final BooleanSetting HIDE_SEARCH = new BooleanSetting("nav_buttons_hide_search",
-            "Search", "The Search and Explore tab.", true, false);
+            "Search", "The Search and Explore tab.", true, false)
+            .help("Takes the Search tab out of the bar, and with it the Explore grid of posts picked for you. "
+                    + "Like every change here, it shows after Instagram restarts.");
     static final BooleanSetting HIDE_REELS = new BooleanSetting("nav_buttons_hide_reels",
-            "Reels", "The Reels tab.", true, false);
+            "Reels", "The Reels tab.", true, false)
+            .help("Takes the Reels tab out of the bar, so the endless reels feed is no longer one tap away. "
+                    + "Reels in the home feed, in Explore and in chats are in Disable Reels.");
     static final BooleanSetting HIDE_CREATE = new BooleanSetting("nav_buttons_hide_create",
-            "Create", "The + button for new posts, shown in the bar on some accounts.", true, false);
+            "Create", "The + button for new posts, shown in the bar on some accounts.", true, false)
+            .help("Some accounts have a + button in the bar for new posts. This takes it out; you can still "
+                    + "post with the + at the top of your profile.");
     static final BooleanSetting HIDE_MESSAGES = new BooleanSetting("nav_buttons_hide_messages",
-            "Messages", "Direct messages are still reachable from the home page.", true, false);
+            "Messages", "Direct messages are still reachable from the home page.", true, false)
+            .help("Takes Messages out of the bar. Your chats stay close: the messages button at the top of Home "
+                    + "still opens them.");
     static final BooleanSetting HIDE_ACTIVITY = new BooleanSetting("nav_buttons_hide_activity",
-            "Activity", "The heart, at the top of the home page or in the bar.", true, false);
+            "Activity", "The heart, at the top of the home page or in the bar.", true, false)
+            .help("Hides the heart that opens your likes, comments and new followers, at the top of Home or, on "
+                    + "some accounts, in the bar.");
     static final BooleanSetting HIDE_DYNAMIC = new BooleanSetting("nav_buttons_hide_dynamic",
-            "Rotating tab", "The tab Instagram swaps between features on some accounts.", true, false);
+            "Rotating tab", "The tab Instagram swaps between features on some accounts.", true, false)
+            .help("On some accounts Instagram fills one tab with whatever it is trying out, and swaps it now "
+                    + "and then. This takes that tab away.");
 
     public static final PatchSettings SETTINGS = new PatchSettings("nav_buttons",
             "Navigation buttons",
@@ -47,6 +59,8 @@ public final class HideNavigationButtonsPatch {
             new SettingsGroup("Hide",
                     "Home and Profile always stay: the southstar21 Patches menu lives on Profile.",
                     HIDE_REELS, HIDE_MESSAGES, HIDE_SEARCH, HIDE_CREATE, HIDE_ACTIVITY, HIDE_DYNAMIC))
+            .scenes(NavButtonsScene::create)
+            .heroes(NavHero::create, "Only the tabs you want")
             .icon(Icons.Glyph.TABS, SystemColors.GREEN_LIGHT)
             .about("Hides the tabs you pick from the bottom bar: Search and Explore, Reels, Create, Messages, "
                     + "Activity and the tab Instagram rotates between features. Home and Profile always stay. "

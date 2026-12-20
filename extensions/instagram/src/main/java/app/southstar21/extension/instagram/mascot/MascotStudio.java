@@ -629,10 +629,8 @@ final class MascotStudio extends StudioBase {
         });
         segBox.addView(tabs, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(40)));
         list.addView(segBox);
-        tuneCard = new LinearLayout(activity);
-        tuneCard.setOrientation(LinearLayout.VERTICAL);
+        tuneCard = new Fluid.RowCard(activity, dp(6), dp(6));
         tuneCard.setBackground(Fluid.card(activity, p, 24));
-        tuneCard.setPadding(0, dp(6), 0, dp(6));
         LinearLayout.LayoutParams cardLp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.WRAP_CONTENT);
         cardLp.setMargins(dp(16), dp(12), dp(16), 0);

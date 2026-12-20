@@ -57,6 +57,8 @@ public final class ViewProfilePicturePatch {
             "A button on profile pictures that shows them in full size and saves them.",
             ViewProfilePicturePatch::isIncluded,
             new Setting[0])
+            .scenes(ProfilePictureScene::create)
+            .heroes(PicHero::create, "Every profile picture, full size")
             .icon(Icons.Glyph.PICTURE, SystemColors.PURPLE_LIGHT)
             .about("Adds a small button on the profile picture of every profile page. It opens the picture "
                     + "full screen in its original size, where you can zoom in and save it to Pictures/Instagram "

@@ -45,14 +45,27 @@ public final class DisableReelsPatch {
     private static final String TAG = "southstar21/DisableReels";
 
     static final BooleanSetting HIDE_IN_FEED = new BooleanSetting("reels_hide_in_feed",
-            "Home feed", "Reel posts and suggested reels carousels.", false, false);
+            "Home feed", "Reel posts and suggested reels carousels.", false, false)
+            .help("Reel posts and the Suggested reels rows are left out of the home feed as it loads, and the "
+                    + "posts around them close up. Posts loaded before you switch it on may still show once.")
+            .places("Home feed", "!Reels tab", "!Chats");
     static final BooleanSetting HIDE_IN_EXPLORE = new BooleanSetting("reels_hide_in_explore",
-            "Explore", "Grid sections that contain a reel.", false, false);
+            "Explore", "Grid sections that contain a reel.", false, false)
+            .help("Explore's grid comes in sections. Every section with a reel in it is left out, so the grid "
+                    + "holds only photos and carousels. Whole sections go, because Instagram's fixed grid can't "
+                    + "lose single tiles.")
+            .places("Explore grid", "!Search results");
     static final BooleanSetting NO_SCROLLING = new BooleanSetting("reels_no_scrolling",
             "Stop scrolling", "A reel opened outside the Reels tab plays alone, no swiping to the next one.",
-            false, false);
+            false, false)
+            .help("A reel you open outside the Reels tab plays on its own. Swiping up does nothing, so one reel "
+                    + "from a chat doesn't turn into twenty. The Reels tab itself still scrolls.")
+            .places("Reels in posts", "Sent in chats", "Opened from Explore", "!Reels tab");
     static final BooleanSetting BLOCK_PLAYER = new BooleanSetting("reels_block_player",
-            "Block Reels player", "Reels don't open at all, including ones sent in messages.", false, false);
+            "Block Reels player", "Reels don't open at all, including ones sent in messages.", false, false)
+            .help("Reels don't open at all, wherever you tap one, also when a friend sends you one. Switch it "
+                    + "off for a moment to watch a reel someone sent you.")
+            .places("Posts", "Chats", "Explore");
 
     public static final PatchSettings SETTINGS = new PatchSettings("reels",
             "Disable Reels",
@@ -62,6 +75,8 @@ public final class DisableReelsPatch {
                     "Changes apply to newly loaded posts. The Reels tab is in Navigation buttons.",
                     HIDE_IN_FEED, HIDE_IN_EXPLORE),
             new SettingsGroup("Player", NO_SCROLLING, BLOCK_PLAYER))
+            .scenes(ReelsScene::create)
+            .heroes(ReelsHero::create, "Instagram without the endless reels")
             .icon(Icons.Glyph.NO_REELS, SystemColors.PINK_LIGHT)
             .about("Takes Reels out of the places they show up uninvited: reel posts and suggested reels in "
                     + "the home feed, and grid sections with reels in Explore. A reel someone sends you can play "

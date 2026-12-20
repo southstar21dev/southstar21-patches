@@ -169,12 +169,9 @@ final class Ui {
 
     /** A solid card of the kit: rounded, a thin light edge, its rows' presses kept inside it. */
     LinearLayout card() {
-        LinearLayout card = new LinearLayout(activity);
-        card.setOrientation(LinearLayout.VERTICAL);
+        // As the menu's cards: a little room above the first row and below the last, inside them.
+        LinearLayout card = new Fluid.RowCard(activity, dp(4), dp(4));
         card.setBackground(Fluid.card(activity, p, 24));
-        card.setClipToOutline(true);
-        // As the menu's cards: a little room above the first row and below the last.
-        card.setPadding(0, dp(4), 0, dp(4));
         return card;
     }
 

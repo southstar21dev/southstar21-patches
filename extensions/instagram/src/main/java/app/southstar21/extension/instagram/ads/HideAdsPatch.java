@@ -34,16 +34,23 @@ public final class HideAdsPatch {
     private static final String TAG = "southstar21/HideAds";
 
     static final BooleanSetting HIDE_SPONSORED = new BooleanSetting("ads_hide_sponsored",
-            "Sponsored posts", "Ads in the home feed, Stories, Reels and feeds opened from Explore.", false, true);
+            "Sponsored posts", "Ads in the home feed, Stories, Reels and feeds opened from Explore.", false, true)
+            .help("Sponsored posts, stories and reels are dropped before Instagram shows them, so the next post "
+                    + "just moves up. It works on newly loaded posts: an ad loaded earlier may still show once.")
+            .places("Home feed", "Stories", "Reels", "Feeds from Explore");
     static final BooleanSetting HIDE_FEED_UNITS = new BooleanSetting("ads_hide_feed_units",
-            "Ad units in the feed", "Ad carousels, and \"Why am I seeing ads\" prompts.", false, true);
+            "Ad units in the feed", "Ad carousels, and \"Why am I seeing ads\" prompts.", false, true)
+            .help("Takes the ad carousels out of the home feed, along with the \"Why am I seeing ads\" prompts "
+                    + "between posts.")
+            .places("Home feed");
 
     static final BooleanSetting HIDE_GROUP_CHAT = new BooleanSetting("ads_hide_group_chat",
             "Group chat button", "Hides \"Send to new group chat\" when you share with more than one person.",
             false, false)
             .help("When you pick more than one person in the share sheet, Instagram offers to start a new group "
                     + "chat with them under \"Send separately\". With this on, only \"Send separately\" is left, "
-                    + "so a post can't end up in a new group by mistake.");
+                    + "so a post can't end up in a new group by mistake.")
+            .places("Share sheet");
 
     public static final PatchSettings SETTINGS = new PatchSettings("ads",
             "Hide ads",
@@ -53,6 +60,8 @@ public final class HideAdsPatch {
                     "Changes apply to newly loaded posts. Ads loaded earlier may still show once.",
                     HIDE_SPONSORED, HIDE_FEED_UNITS),
             new SettingsGroup("Share sheet", HIDE_GROUP_CHAT))
+            .scenes(AdsScene::create)
+            .heroes(AdsHero::create, "Your feed, without the ads")
             .icon(Icons.Glyph.NO_ADS, SystemColors.ORANGE_LIGHT)
             .about("Removes sponsored posts, stories and reels, and the ad carousels and \"Why am I seeing ads\" "
                     + "prompts in the home feed. Each part can be switched off on its own. Ads Instagram had "

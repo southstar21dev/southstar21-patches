@@ -41,9 +41,11 @@ final class CrashLogs {
     View buildList() {
         Fluid.Palette p = menu.pal();
         LinearLayout list = menu.pageList();
-        list.addView(menu.bigTitle("Crash logs", "When Instagram closes unexpectedly, where it crashed is kept "
-                + "here. Open one to read its log, copy it, or send it in a bug report."));
         List<Crashes.Entry> entries = Crashes.entries();
+        list.addView(app.southstar21.extension.instagram.preview.HeroHeader.build(menu.activity,
+                app.southstar21.extension.instagram.preview.PageHeroes.crashes(menu.activity, entries.size()), "Crash logs",
+                "When Instagram closes unexpectedly, where it crashed is kept here. Open one to read its log, copy it, "
+                        + "or send it in a bug report.", null, null));
         boolean clock24 = android.text.format.DateFormat.is24HourFormat(menu.activity);
         int orange = StoppedNote.color(menu.dark);
         LinearLayout card = menu.cardView();

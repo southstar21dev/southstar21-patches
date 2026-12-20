@@ -1,6 +1,8 @@
 package app.southstar21.extension.instagram.menu;
 
 import static app.southstar21.extension.instagram.menu.MenuSearch.searchIndex;
+
+import app.southstar21.extension.instagram.liquidglass.BarCard;
 import static app.southstar21.extension.instagram.menu.MenuUndo.restartValues;
 
 import android.animation.TimeInterpolator;
@@ -564,6 +566,26 @@ public final class SettingsMenu {
         copyBackdrop(app, decor, then);
     }
 
+    /**
+     * A copy of part of Instagram as it was when the menu opened over it, {@code rect} in its
+     * window's pixels, or null if there's no picture of it (the menu isn't open, or it's gone).
+     */
+    public static android.graphics.Bitmap copyOfApp(android.graphics.Rect rect) {
+        try {
+            SettingsMenu menu = current != null ? current.get() : null;
+            if (menu == null || menu.backdrop == null) return null;
+            android.graphics.drawable.Drawable d = menu.backdrop.getDrawable();
+            if (!(d instanceof android.graphics.drawable.BitmapDrawable)) return null;
+            android.graphics.Bitmap shot = ((android.graphics.drawable.BitmapDrawable) d).getBitmap();
+            if (shot == null || shot.isRecycled()) return null;
+            android.graphics.Rect r = new android.graphics.Rect(rect);
+            if (!r.intersect(0, 0, shot.getWidth(), shot.getHeight()) || r.isEmpty()) return null;
+            return android.graphics.Bitmap.createBitmap(shot, r.left, r.top, r.width(), r.height());
+        } catch (Throwable t) {
+            return null;
+        }
+    }
+
     private void copyBackdrop(Window app, View decor, Runnable then) {
         try {
             android.graphics.Bitmap shot = android.graphics.Bitmap.createBitmap(decor.getWidth(), decor.getHeight(),
@@ -730,6 +752,8 @@ public final class SettingsMenu {
         view.setTranslationX(slide() * width);
         view.setElevation(dp(2));
         animating = true;
+        // Live bars on the page start as the slide settles, not during it.
+        BarCard.slideEndsAt = android.os.SystemClock.uptimeMillis() + PUSH_MS;
         view.animate().translationX(0f).setDuration(PUSH_MS).setInterpolator(ease())
                 .withEndAction(this::animationDone).start();
         previous.animate().translationX(-slide() * width * 0.3f).alpha(0.6f).setDuration(PUSH_MS).setInterpolator(ease())
@@ -949,6 +973,8 @@ public final class SettingsMenu {
 
     /** Ends the icon flight running now at once: the copy goes and both real icons show again. */
     private void endFlight() {
+        // Moving on (a push, Back, a close) finishes a page fade first, so only one page is there.
+        endReplaceFade();
         android.animation.ValueAnimator running = flight;
         View copy = flightCopy, from = flightFrom, to = flightTo;
         flight = null;
@@ -1222,8 +1248,8 @@ public final class SettingsMenu {
     View topButton(String kind, String description, Runnable action) {
         Fluid.Palette p = pal();
         FrameLayout b = new FrameLayout(activity);
-        if ("back".equals(kind) || "close".equals(kind)) Fluid.floatingDisc(activity, p, b);
-        else b.setBackground(Fluid.pressWash(activity, p, true));
+        // Every round button at the top is the same piece of glass as Back and Close.
+        Fluid.floatingDisc(activity, p, b);
         ImageView icon = new ImageView(activity);
         icon.setImageDrawable(PatchIcons.line(kind, p.icon, density, 22, 2f));
         b.addView(icon, new FrameLayout.LayoutParams(dp(22), dp(22), Gravity.CENTER));
@@ -1373,17 +1399,13 @@ public final class SettingsMenu {
      */
     void buildHome(LinearLayout list, float logoUnit) {
         Fluid.Palette p = pal();
-        TextView subtitle = Fluid.text(activity, "southstar21 Patches for Instagram", 14, p.sub, Typeface.DEFAULT);
-        subtitle.setTag("bar_anchor");
-        subtitle.setGravity(Gravity.CENTER);
-        subtitle.setPadding(dp(4), Math.max(0, dp(8) - Math.round(Logo.PAD_BOTTOM * logoUnit)), dp(4), 0);
-        list.addView(subtitle, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
-                ViewGroup.LayoutParams.WRAP_CONTENT));
         String version = app.southstar21.extension.instagram.BuildConfig.PATCHES_VERSION;
         TextView versionLine = Fluid.text(activity, version.startsWith("v") ? version : "v" + version, 12, p.sub,
                 Typeface.DEFAULT);
+        // The small title fades into the top bar once this has scrolled under it.
+        versionLine.setTag("bar_anchor");
         versionLine.setGravity(Gravity.CENTER);
-        versionLine.setPadding(dp(4), dp(6), dp(4), dp(2));
+        versionLine.setPadding(dp(4), 0, dp(4), dp(2));
         list.addView(versionLine, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.WRAP_CONTENT));
 
@@ -1458,6 +1480,18 @@ public final class SettingsMenu {
             app.addView(healthRow());
             app.addView(homeDivider(false));
         }
+        View performance = homeRow(PatchIcons.line("bolt", p.icon, density, 22), false, "Performance",
+                Performance.LINE, null, p.text, true, () -> push(pageBuilders::buildPerformancePage, true));
+        // Its line in full, on two lines.
+        View words = ((ViewGroup) performance).getChildAt(1);
+        if (words instanceof ViewGroup && ((ViewGroup) words).getChildCount() > 1
+                && ((ViewGroup) words).getChildAt(1) instanceof TextView) {
+            TextView line = (TextView) ((ViewGroup) words).getChildAt(1);
+            line.setSingleLine(false);
+            line.setMaxLines(2);
+        }
+        app.addView(performance);
+        app.addView(homeDivider(false));
         app.addView(restartRow());
         if (!patches.isEmpty()) {
             app.addView(homeDivider(false));
@@ -1565,11 +1599,8 @@ public final class SettingsMenu {
 
     /** A solid card for the home's rows. */
     LinearLayout homeCard() {
-        LinearLayout card = new LinearLayout(activity);
-        card.setOrientation(LinearLayout.VERTICAL);
+        LinearLayout card = new Fluid.RowCard(activity, dp(4), dp(4));
         card.setBackground(Fluid.card(activity, pal(), Fluid.CARD_RADIUS));
-        card.setClipToOutline(true);
-        card.setPadding(0, dp(4), 0, dp(4));
         return card;
     }
 
@@ -1747,7 +1778,17 @@ public final class SettingsMenu {
         return pages.getChildCount() > 0 ? pages.getChildAt(pages.getChildCount() - 1) : null;
     }
 
+    /** Builds the page on top again and swaps it in at once (a studio closed, an undo). */
     void replaceTop() {
+        replaceTop(false);
+    }
+
+    /** As {@link #replaceTop()}, the new page fading in over the old (a change of look, like Solid to Liquid Glass). */
+    void replaceTopFading() {
+        replaceTop(true);
+    }
+
+    private void replaceTop(boolean fading) {
         Page page = stack.peek();
         if (page == null) return;
         endFlight();
@@ -1755,9 +1796,65 @@ public final class SettingsMenu {
         if (old == leaving && pages.getChildCount() > 1) old = pages.getChildAt(pages.getChildCount() - 2);
         int index = pages.indexOfChild(old);
         View fresh = page.build();
-        pages.removeView(old);
-        pages.addView(fresh, index);
         restoreScroll(old, fresh);
+        if (!fading || old == null || !android.animation.ValueAnimator.areAnimatorsEnabled()) {
+            pages.removeView(old);
+            pages.addView(fresh, index);
+            return;
+        }
+        // The page as it is now fades in over the one before (e.g. Solid to Liquid Glass), and only
+        // then does the old one go: the screen never dims between them. It's drawn, all but
+        // invisible, for a few frames first, so its heavy first frames (a live bar starting) are
+        // done before anything moves.
+        pages.addView(fresh, index + 1);
+        fresh.setAlpha(0.01f);
+        View before = old;
+        replaced = before;
+        replacedBy = fresh;
+        android.animation.ValueAnimator fade = android.animation.ValueAnimator.ofFloat(0f, 1f);
+        fade.setDuration(320);
+        fade.setInterpolator(new android.view.animation.DecelerateInterpolator(1.4f));
+        fade.addUpdateListener(a -> {
+            float f = (float) a.getAnimatedValue();
+            fresh.setAlpha(Math.min(1f, f / 0.6f));
+            before.setAlpha(Math.max(0f, Math.min(1f, (1f - f) / 0.4f)));
+        });
+        fade.addListener(new android.animation.AnimatorListenerAdapter() {
+            @Override
+            public void onAnimationEnd(android.animation.Animator animation) {
+                if (replaceFade == animation) endReplaceFade();
+            }
+        });
+        replaceFade = fade;
+        int[] warm = {3};
+        Runnable[] wait = new Runnable[1];
+        wait[0] = () -> {
+            if (replaceFade != fade) return;
+            if (--warm[0] > 0) {
+                fresh.postOnAnimation(wait[0]);
+                return;
+            }
+            fade.start();
+        };
+        fresh.postOnAnimation(wait[0]);
+    }
+
+    /** The page {@link #replaceTop} is fading out, the one it fades in, and the fade. */
+    private View replaced, replacedBy;
+    private android.animation.ValueAnimator replaceFade;
+
+    /** Ends a page fade at once: the old page goes, the new one shows fully. */
+    private void endReplaceFade() {
+        android.animation.ValueAnimator fade = replaceFade;
+        replaceFade = null;
+        if (fade != null) {
+            fade.removeAllListeners();
+            fade.removeAllUpdateListeners();
+            fade.cancel();
+        }
+        if (replaced != null) pages.removeView(replaced);
+        if (replacedBy != null) replacedBy.setAlpha(1f);
+        replaced = replacedBy = null;
     }
 
     /** Marks a page and its header icon so the icon can fly to and from the row that opened it. */
@@ -1915,11 +2012,9 @@ public final class SettingsMenu {
 
     /** A solid card with big round corners, for a group of rows. */
     LinearLayout cardView() {
-        LinearLayout cardView = new LinearLayout(activity);
-        cardView.setOrientation(LinearLayout.VERTICAL);
+        // A little room above the first row and below the last, inside those rows.
+        LinearLayout cardView = new Fluid.RowCard(activity, dp(4), dp(4));
         cardView.setBackground(Fluid.card(activity, pal(), Fluid.CARD_RADIUS));
-        cardView.setPadding(0, dp(4), 0, dp(4));
-        cardView.setClipToOutline(true);
         return cardView;
     }
 
@@ -2105,11 +2200,12 @@ public final class SettingsMenu {
             titleRow.setGravity(Gravity.CENTER_VERTICAL);
             titleRow.addView(name, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT,
                     ViewGroup.LayoutParams.WRAP_CONTENT, 0f));
-            titleRow.addView(changedDot(setting));
             if (!TextUtils.isEmpty(setting.help) && !(setting instanceof IntSetting
                     && !":00".equals(((IntSetting) setting).unit))) {
                 titleRow.addView(helpButton(title, setting));
             }
+            // Last, so the "?" sits right by the name; the dot keeps its room even while hidden.
+            titleRow.addView(changedDot(setting));
             labels.addView(titleRow);
         } else {
             labels.addView(name);
@@ -2130,13 +2226,7 @@ public final class SettingsMenu {
 
     /** A small accent dot after a setting's name while it differs from its default. */
     private View changedDot(Setting setting) {
-        View dot = new View(activity);
-        dot.setBackground(Fluid.pill(pal().accent));
-        dot.setContentDescription("Changed");
-        dot.setVisibility(setting.isChanged() ? View.VISIBLE : View.GONE);
-        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(dp(7), dp(7));
-        lp.setMarginStart(dp(7));
-        dot.setLayoutParams(lp);
+        View dot = Fluid.changedDot(activity, pal().accent, density, setting.isChanged());
         List<View> list = dots.get(setting.key);
         if (list == null) dots.put(setting.key, list = new ArrayList<>());
         list.add(dot);
@@ -2174,26 +2264,33 @@ public final class SettingsMenu {
     }
 
     /** Fades the setting's dots in or out as it moves off or back onto its default. */
+    /** The patch pages' headers, told about each change so they can play it. */
+    private final List<java.lang.ref.WeakReference<View>> scenes = new ArrayList<>();
+
+    void watchScene(View scene) {
+        scenes.add(new java.lang.ref.WeakReference<>(scene));
+    }
+
     void refreshDots(Setting setting) {
+        for (java.util.Iterator<java.lang.ref.WeakReference<View>> it = scenes.iterator(); it.hasNext(); ) {
+            View scene = it.next().get();
+            if (scene == null) {
+                it.remove();
+            } else if (scene instanceof app.southstar21.extension.instagram.preview.Changes) {
+                ((app.southstar21.extension.instagram.preview.Changes) scene).changed(setting);
+            }
+        }
         refreshApplies();
         List<View> list = dots.get(setting.key);
         if (list == null) return;
         boolean changed = setting.isChanged();
         // Pages that were rebuilt leave their dots behind: forget the ones no longer on screen.
         list.removeIf(dot -> !dot.isAttachedToWindow());
-        for (View dot : list) {
-            dot.animate().cancel();
-            if (changed) {
-                if (dot.getVisibility() == View.VISIBLE && dot.getAlpha() == 1f) continue;
-                dot.setVisibility(View.VISIBLE);
-                dot.setAlpha(0f);
-                dot.animate().alpha(1f).setDuration(200).setInterpolator(Motion.SPRING).start();
-            } else if (dot.getVisibility() == View.VISIBLE) {
-                dot.animate().alpha(0f).setDuration(160).setInterpolator(Motion.SPRING)
-                        .withEndAction(() -> dot.setVisibility(View.GONE)).start();
-            }
-        }
+        for (View dot : list) Fluid.showDot(dot, changed);
     }
+
+    /** Marks a setting's "?", which stays usable while its patch is off. */
+    static final String HELP_TAG = "setting_help";
 
     /** A thin "?" after a setting's name that opens what it does. */
     View helpButton(String title, Setting setting) {
@@ -2201,9 +2298,16 @@ public final class SettingsMenu {
         help.setImageDrawable(LineIcons.drawable(activity, "help", pal().sub, 18));
         help.setScaleType(ImageView.ScaleType.CENTER);
         help.setContentDescription("What " + title + " does");
+        help.setTag(HELP_TAG);
         PatchSettings patch = helpPatch;
         help.setOnClickListener(v -> sheets.showHelp(patch, setting));
-        help.setBackground(ripple());
+        // Pressed, a small circle lights up around the "?", not the button's whole wide box.
+        android.graphics.drawable.GradientDrawable dot = new android.graphics.drawable.GradientDrawable();
+        dot.setShape(android.graphics.drawable.GradientDrawable.OVAL);
+        dot.setColor(0xFFFFFFFF);
+        help.setBackground(new android.graphics.drawable.RippleDrawable(
+                android.content.res.ColorStateList.valueOf((pal().text & 0x00FFFFFF) | 0x24000000), null,
+                new android.graphics.drawable.InsetDrawable(dot, dp(8), dp(1), dp(8), dp(1))));
         LinearLayout.LayoutParams helpLp = new LinearLayout.LayoutParams(dp(44), dp(30));
         // Wider than it looks, so the "?" is easy to hit; the icon stays where it was.
         helpLp.setMarginStart(dp(-5));
@@ -2305,6 +2409,8 @@ public final class SettingsMenu {
     }
 
     private static void setEnabledRecursive(View view, boolean enabled) {
+        // A "?" keeps working while its patch is off: what an option does is worth reading first.
+        if (HELP_TAG.equals(view.getTag())) return;
         view.setEnabled(enabled);
         if (view instanceof ViewGroup) {
             ViewGroup group = (ViewGroup) view;
