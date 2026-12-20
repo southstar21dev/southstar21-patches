@@ -41,7 +41,7 @@ public final class PlayerFade {
     public static final String[] FADE_IN_NAMES = {"Off", "1 s", "2 s", "3 s", "5 s"};
     public static final String[] FADE_OUT_NAMES = {"Off", "2 s", "3 s", "5 s", "8 s"};
     /** How low a fade goes: to half the volume, a quarter, or silence. */
-    public static final String[] DEPTH_NAMES = {"Light", "Medium", "Full"};
+    public static final String[] DEPTH_NAMES = {"Soft", "Medium", "Full"};
     private static final float[] IN_SECONDS = {0f, 1f, 2f, 3f, 5f};
     private static final float[] OUT_SECONDS = {0f, 2f, 3f, 5f, 8f};
     private static final float[] FLOOR = {0.5f, 0.25f, 0f};

@@ -20,6 +20,7 @@ import java.util.List;
 import java.util.Map;
 
 import app.southstar21.extension.shared.settings.Fluid;
+import app.southstar21.extension.shared.settings.Tr;
 
 /**
  * A moving picture of a patch, at the top of its page (a header) or in an option's "?" sheet (a
@@ -279,8 +280,8 @@ abstract class Art extends View implements Changes {
         capsule.to(1f);
         removeCallbacks(closeCapsule);
         postDelayed(closeCapsule, 1900);
-        setContentDescription(s);
-        announceForAccessibility(s);
+        setContentDescription(Tr.t(s));
+        announceForAccessibility(Tr.t(s));
     }
 
     // endregion

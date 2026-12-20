@@ -37,6 +37,7 @@ import java.util.concurrent.CopyOnWriteArraySet;
 
 import app.southstar21.extension.youtubemusic.YouTubeMusicHooks;
 import app.southstar21.extension.youtubemusic.settings.Settings;
+import app.southstar21.extension.shared.settings.Tr;
 
 /**
  * Notification tweaks: the album art on the lock screen.
@@ -278,9 +279,9 @@ final class LockScreenArt {
         } catch (Throwable t) {
             try {
                 activity.startActivity(new Intent(WallpaperManager.ACTION_LIVE_WALLPAPER_CHOOSER));
-                Toast.makeText(activity, "Pick YouTube Music album art from the list.", Toast.LENGTH_LONG).show();
+                Toast.makeText(activity, Tr.t("Pick YouTube Music album art from the list."), Toast.LENGTH_LONG).show();
             } catch (Throwable t2) {
-                Toast.makeText(activity, "Your phone has no way to pick a live wallpaper.", Toast.LENGTH_LONG).show();
+                Toast.makeText(activity, Tr.t("Your phone has no way to pick a live wallpaper."), Toast.LENGTH_LONG).show();
             }
         }
     }
@@ -355,7 +356,7 @@ final class LockScreenArt {
                 pictureRevision++;
                 notifyChanged();
             } else {
-                main.post(() -> Toast.makeText(app, "Couldn't open that picture.", Toast.LENGTH_LONG).show());
+                main.post(() -> Toast.makeText(app, Tr.t("Couldn't open that picture."), Toast.LENGTH_LONG).show());
             }
             main.post(done);
         });

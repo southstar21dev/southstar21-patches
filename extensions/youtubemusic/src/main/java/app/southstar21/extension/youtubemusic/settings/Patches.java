@@ -216,7 +216,7 @@ public final class Patches {
             + "songs start at full volume as usual.";
     static final String FADE_OUT_HELP = "How long the volume takes to fall at the end of each song, before "
             + "the next one starts.";
-    static final String FADE_DEPTH_HELP = "How low the fades go: Light to half the volume, Medium to a "
+    static final String FADE_DEPTH_HELP = "How low the fades go: Soft to half the volume, Medium to a "
             + "quarter, Full to silence.";
     static final String BUTTON_ORDER_FOOTER = "The order you like the buttons under the song in. Each song's "
             + "buttons follow it: one a song doesn't have is skipped, and one not listed here goes after these. It "

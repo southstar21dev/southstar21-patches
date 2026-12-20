@@ -82,6 +82,10 @@ public final class PatchIcons {
         // Thin line icons, stroked.
         LINES.put("back", "<path d=\"M15 4l-8 8 8 8\"/>");
         LINES.put("chev", "<path d=\"M9 5l7 7-7 7\"/>");
+        // The menu's language: its row, and the tick on the chosen one.
+        LINES.put("globe", "<circle cx=\"12\" cy=\"12\" r=\"8.4\"/><path d=\"M3.8 12h16.4M12 3.6c2.3 2.4 3.4 5.2 3.4 8.4"
+                + "s-1.1 6-3.4 8.4M12 3.6C9.7 6 8.6 8.8 8.6 12s1.1 6 3.4 8.4\"/>");
+        LINES.put("tick", "<path d=\"M5 12.5l4.5 4.5L19 7.5\"/>");
         LINES.put("close", "<path d=\"M6 6l12 12M18 6L6 18\"/>");
         LINES.put("search", "<circle cx=\"11\" cy=\"11\" r=\"6\"/><path d=\"M16 16l4 4\"/>");
         LINES.put("help", "<circle cx=\"12\" cy=\"12\" r=\"8.5\"/><path d=\"M9.6 9.6a2.5 2.5 0 1 1 3.4 2.3c-.7.3-1 .8-1 1.5v.4\"/>"
