@@ -129,6 +129,9 @@ final class LookStudio extends StudioBase {
     private final List<View> styleTiles = new ArrayList<>();
     private SpringSwitch master;
     private LinearLayout masterRow;
+    /** The patch's icon in the menu row the studio was opened from, and its tile on the switch card. */
+    private View fromIcon;
+    private ImageView headTile;
     /** Every set of previews, the home page's and each part's. */
     private final List<Stage> stages = new ArrayList<>();
     /** Every Day and Night switch, one under each set of previews; they move together. */
@@ -209,7 +212,8 @@ final class LookStudio extends StudioBase {
 
     /**
      * Opens the studio and, once it is in, scrolls to {@code focus} and points it out (search
-     * opens it this way). {@code fromIcon} is not used: the studio fades in on its own.
+     * opens it this way). {@code fromIcon} is the patch's icon it was opened from, which flies
+     * into the studio's own, or null.
      */
     static void open(Activity activity, Setting focus, Runnable onClose, View fromIcon) {
         if (activity == null || activity.isFinishing() || activity.isDestroyed()) return;
@@ -217,6 +221,7 @@ final class LookStudio extends StudioBase {
         if (open != null && !open.closing && open.dialog != null && open.dialog.isShowing()
                 && !open.activity.isDestroyed()) return;
         LookStudio studio = new LookStudio(activity, onClose);
+        studio.fromIcon = fromIcon;
         showing = new WeakReference<>(studio);
         studio.show();
         if (focus != null) studio.root.postDelayed(() -> studio.reveal(focus), 480);
@@ -582,6 +587,21 @@ final class LookStudio extends StudioBase {
         root.setScaleX(0.94f);
         root.setScaleY(0.94f);
         dialog.show();
+        // The patch's icon flies in from its row once the page is laid out.
+        if (fromIcon != null) {
+            root.getViewTreeObserver().addOnPreDrawListener(new android.view.ViewTreeObserver.OnPreDrawListener() {
+                @Override
+                public boolean onPreDraw() {
+                    root.getViewTreeObserver().removeOnPreDrawListener(this);
+                    // After the first frame, which is a heavy one: started now, it would skip ahead.
+                    if (headTile != null) headTile.setAlpha(0f);
+                    root.post(() -> root.postOnAnimation(() -> {
+                        if (!flyIcon(true, null) && headTile != null) headTile.setAlpha(1f);
+                    }));
+                    return true;
+                }
+            });
+        }
         growIn()
                 // Over the whole screen now: the live previews under it pause.
                 // Not if it went with its activity meanwhile: nothing would uncover them then.
@@ -610,10 +630,64 @@ final class LookStudio extends StudioBase {
         closing = true;
         cancelReveals();
         uncover();
-        shrinkOut()
-                .withEndAction(() -> {
-                    if (dialog.isShowing()) dialog.dismiss();
-                }).start();
+        Runnable dismiss = () -> {
+            if (dialog.isShowing()) dialog.dismiss();
+        };
+        // The icon flies back into its row as the studio fades; it closes once it has landed.
+        boolean flying = flyIcon(false, dismiss);
+        shrinkOut().withEndAction(flying ? null : dismiss).start();
+    }
+
+    /**
+     * Flies a copy of the patch's icon between its menu row and the studio's switch card, over
+     * the page, hiding both meanwhile. Both ends are looked up every frame, as the page grows in
+     * or shrinks away while it flies.
+     *
+     * @return false if there's nothing to fly (no row, or it's off screen): nothing runs then
+     */
+    private boolean flyIcon(boolean in, Runnable end) {
+        if (fromIcon == null || headTile == null || !fromIcon.isAttachedToWindow() || fromIcon.getWidth() == 0
+                || headTile.getWidth() == 0) return false;
+        int[] at = new int[2];
+        fromIcon.getLocationOnScreen(at);
+        if (at[1] + fromIcon.getHeight() < 0 || at[1] > root.getHeight()) return false;
+        ImageView copy = new ImageView(activity);
+        copy.setImageDrawable(PatchIcons.tile(LookPatch.SETTINGS, density, 34));
+        copy.setPivotX(0f);
+        copy.setPivotY(0f);
+        copy.setElevation(dp(8));
+        host.addView(copy, new FrameLayout.LayoutParams(headTile.getWidth(), headTile.getHeight()));
+        fromIcon.setAlpha(0f);
+        headTile.setAlpha(0f);
+        int[] hostAt = new int[2], rowAt = new int[2], tileAt = new int[2];
+        android.animation.ValueAnimator flight = android.animation.ValueAnimator.ofFloat(0f, 1f);
+        flight.setDuration(in ? 440 : 300);
+        flight.setInterpolator(Motion.SPRING);
+        flight.addUpdateListener(a -> {
+            host.getLocationOnScreen(hostAt);
+            fromIcon.getLocationOnScreen(rowAt);
+            headTile.getLocationOnScreen(tileAt);
+            float f = (float) a.getAnimatedValue();
+            if (!in) f = 1f - f;
+            float rowScale = fromIcon.getWidth() / (float) headTile.getWidth();
+            float tileScale = root.getScaleX();
+            copy.setX(rowAt[0] + (tileAt[0] - rowAt[0]) * f - hostAt[0]);
+            copy.setY(rowAt[1] + (tileAt[1] - rowAt[1]) * f - hostAt[1]);
+            float scale = rowScale + (tileScale - rowScale) * f;
+            copy.setScaleX(scale);
+            copy.setScaleY(scale);
+        });
+        flight.addListener(new android.animation.AnimatorListenerAdapter() {
+            @Override
+            public void onAnimationEnd(android.animation.Animator animation) {
+                headTile.setAlpha(1f);
+                fromIcon.setAlpha(1f);
+                host.removeView(copy);
+                if (end != null) end.run();
+            }
+        });
+        flight.start();
+        return true;
     }
 
     /** Back: a part's page goes back to the home page; the home page closes, first asking about changes. */
@@ -671,6 +745,7 @@ final class LookStudio extends StudioBase {
             Fluid.setRowSub(masterRow, masterSub());
         });
         ImageView tile = new ImageView(activity);
+        headTile = tile;
         tile.setImageDrawable(PatchIcons.tile(LookPatch.SETTINGS, density, 34));
         LinearLayout.LayoutParams tileLp = new LinearLayout.LayoutParams(dp(34), dp(34));
         tileLp.setMarginEnd(dp(14));
