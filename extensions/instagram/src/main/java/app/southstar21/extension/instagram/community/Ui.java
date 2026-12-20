@@ -33,6 +33,7 @@ import app.southstar21.extension.shared.settings.SystemColors;
 import java.util.Locale;
 
 import app.southstar21.extension.shared.settings.Fluid;
+import app.southstar21.extension.shared.settings.Tr;
 
 /**
  * Community's look, from the menu's kit ({@link Fluid}): a flat page with a big title on the
@@ -260,7 +261,7 @@ final class Ui {
         words.addView(text(name, 16, nameColor, true));
         if (body != null) {
             TextView b = text("", 13, text2, false);
-            b.setText(body);
+            b.setText(Tr.t(body));
             b.setLineSpacing(0, 1.2f);
             b.setPadding(0, dp(3), 0, 0);
             words.addView(b);
@@ -354,7 +355,7 @@ final class Ui {
         t.setPaddingRelative(dp(10), 0, 0, 0);
         b.addView(t);
         b.setClickable(true);
-        b.setContentDescription(label);
+        b.setContentDescription(Tr.t(label));
         b.setOnClickListener(v -> onClick.run());
         Fluid.press(b, 0.96f, 0.96f);
         return b;
@@ -395,7 +396,7 @@ final class Ui {
         ImageView i = new ImageView(activity);
         i.setImageDrawable(icon);
         b.addView(i, new FrameLayout.LayoutParams(dp(21), dp(21), Gravity.CENTER));
-        b.setContentDescription(description);
+        b.setContentDescription(Tr.t(description));
         b.setClickable(true);
         b.setFocusable(true);
         b.setOnClickListener(v -> {
@@ -444,7 +445,7 @@ final class Ui {
     /** A text field as a pill, ringed in indigo while typing. */
     EditText field(String hint) {
         EditText f = new EditText(activity);
-        f.setHint(hint);
+        f.setHint(Tr.t(hint));
         f.setTextColor(text1);
         f.setHintTextColor(text3);
         f.setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, 16);

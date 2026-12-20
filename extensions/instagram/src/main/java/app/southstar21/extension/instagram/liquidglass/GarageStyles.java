@@ -25,6 +25,7 @@ import java.util.Map;
 import app.southstar21.extension.shared.settings.Fluid;
 import app.southstar21.extension.instagram.liquidglass.GlassGarage.Scrub;
 import app.southstar21.extension.instagram.liquidglass.GlassGarage.ScrubHost;
+import app.southstar21.extension.shared.settings.Tr;
 
 /** The garage's starter builds: a row of tiles, each a build's bar on a small still stage, slid across to preview. */
 final class GarageStyles {
@@ -101,7 +102,7 @@ final class GarageStyles {
                 labels.add(label);
                 addView(label);
             }
-            setContentDescription("Starter builds");
+            setContentDescription(Tr.t("Starter builds"));
         }
 
         private boolean built;
@@ -201,7 +202,7 @@ final class GarageStyles {
         @Override
         public void onInitializeAccessibilityNodeInfo(AccessibilityNodeInfo info) {
             super.onInitializeAccessibilityNodeInfo(info);
-            if (Build.VERSION.SDK_INT >= 30) info.setStateDescription(buildLabel(garage.draft));
+            if (Build.VERSION.SDK_INT >= 30) info.setStateDescription(Tr.t(buildLabel(garage.draft)));
             for (int i = 0; i < names.size(); i++) {
                 info.addAction(new AccessibilityNodeInfo.AccessibilityAction(ACTION_BASE + i, "Load " + names.get(i)));
             }
@@ -260,7 +261,7 @@ final class GarageStyles {
                     // It replaced the whole draft: a few seconds to get the draft back, as a loaded build has.
                     Map<String, Integer> before = atDown;
                     if (before != null && !before.equals(garage.draft)) {
-                        garage.playButtons.showToast("“" + buildLabel(garage.draft) + "” is in the garage", () -> garage.setAll(before));
+                        garage.playButtons.showToast(Tr.f("“%s” is in the garage", buildLabel(garage.draft)), () -> garage.setAll(before));
                     }
                 } else if (atDown != null) {
                     garage.setAll(atDown);

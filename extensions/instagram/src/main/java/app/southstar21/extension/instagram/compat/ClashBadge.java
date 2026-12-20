@@ -23,6 +23,7 @@ import app.southstar21.extension.instagram.InstagramHooks;
 import app.southstar21.extension.shared.settings.Icons;
 import app.southstar21.extension.instagram.menu.SettingsMenu;
 import app.southstar21.extension.instagram.ui.Restart;
+import app.southstar21.extension.shared.settings.Tr;
 
 /**
  * A badge at the bottom of the screen while HushGram's Glass tab bar clashes with the
@@ -126,7 +127,7 @@ final class ClashBadge {
         }
         labels.addView(label(activity, title, 14, dark ? SystemColors.TEXT_ON_DARK : Color.BLACK, true));
         labels.addView(label(activity, summary, 13, dark ? SystemColors.GREY_SECONDARY_DARK : SystemColors.GREY_SECONDARY_LIGHT, false));
-        pill.setContentDescription(title + ". " + summary);
+        pill.setContentDescription(Tr.t(title) + ". " + Tr.t(summary));
 
         pill.setOnClickListener(v -> {
             if (fixed) app.southstar21.extension.shared.settings.RestartSplash.restart(activity, Restart.SPLASH);
@@ -151,7 +152,7 @@ final class ClashBadge {
 
     private static TextView label(Activity activity, String value, int sp, int color, boolean bold) {
         TextView text = new TextView(activity);
-        text.setText(value);
+        text.setText(Tr.t(value));
         text.setTextSize(TypedValue.COMPLEX_UNIT_SP, sp);
         text.setTextColor(color);
         if (bold) text.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);

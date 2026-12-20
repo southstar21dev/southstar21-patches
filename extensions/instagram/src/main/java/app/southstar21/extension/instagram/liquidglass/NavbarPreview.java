@@ -32,6 +32,7 @@ import app.southstar21.extension.instagram.liquidglass.PreviewDemo.HeaderScene;
 import app.southstar21.extension.instagram.liquidglass.PreviewDemo.ShareScene;
 import app.southstar21.extension.instagram.liquidglass.PreviewDemo.Act;
 import app.southstar21.extension.instagram.liquidglass.PreviewFeed.Feed;
+import app.southstar21.extension.shared.settings.Tr;
 
 /**
  * A live glass bar for the settings: the same controller, drawable and lens as on
@@ -631,7 +632,7 @@ final class NavbarPreview extends FrameLayout {
             FrameLayout tab = new FrameLayout(activity);
             tab.addView(new TabIcon(i), new FrameLayout.LayoutParams(dp(26), dp(26), Gravity.CENTER));
             tab.setOnClickListener(this::select);
-            tab.setContentDescription(new String[]{"Home", "Reels", "Messages", "Search", "Profile"}[i]);
+            tab.setContentDescription(Tr.t(new String[]{"Home", "Reels", "Messages", "Search", "Profile"}[i]));
             bar.addView(tab, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f));
         }
         bar.getChildAt(0).setSelected(true);

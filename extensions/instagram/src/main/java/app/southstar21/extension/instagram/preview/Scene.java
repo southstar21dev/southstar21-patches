@@ -28,6 +28,7 @@ import app.southstar21.extension.instagram.settings.StringSetting;
 import app.southstar21.extension.instagram.settings.TimeSetting;
 import app.southstar21.extension.instagram.ui.PatchIcons;
 import app.southstar21.extension.shared.settings.Fluid;
+import app.southstar21.extension.shared.settings.Tr;
 
 /**
  * A small drawn piece of Instagram that acts out a patch's options. One scene serves both places
@@ -306,14 +307,14 @@ public abstract class Scene extends View implements Demo {
 
     /** The caption: the option's name and its value, or the patch and whether it's on. */
     protected String caption() {
-        if (focus == patch.enabled) return patch.title + "  " + (patchOn() ? "On" : "Off");
+        if (focus == patch.enabled) return Tr.t(patch.title) + "  " + Tr.t(patchOn() ? "On" : "Off");
         if (focus == null) {
             if (demo) return null;
-            if (!patch.enabled.get()) return "Off: a preview of what it does";
-            return before == null ? null : patch.title + "  On";
+            if (!patch.enabled.get()) return Tr.t("Off: a preview of what it does");
+            return before == null ? null : Tr.t(patch.title) + "  " + Tr.t("On");
         }
-        if (!demo && !patch.enabled.get()) return focus.title + "  " + valueText(focus) + ", while off";
-        return focus.title + "  " + valueText(focus);
+        if (!demo && !patch.enabled.get()) return Tr.t(focus.title) + "  " + Tr.f("%s, while off", Tr.t(valueText(focus)));
+        return Tr.t(focus.title) + "  " + Tr.t(valueText(focus));
     }
 
     protected String valueText(Setting s) {
@@ -344,13 +345,13 @@ public abstract class Scene extends View implements Demo {
             case "×":
                 return v + u;
             default:
-                return v + " " + u;
+                return v + " " + app.southstar21.extension.instagram.menu.SettingsMenu.unitWord(u);
         }
     }
 
     private void describe() {
         String c = caption();
-        setContentDescription(c != null ? c : patch.title + " preview");
+        setContentDescription(c != null ? c : Tr.f("%s preview", Tr.t(patch.title)));
     }
 
     private void drawCaption(Canvas c) {
@@ -450,7 +451,7 @@ public abstract class Scene extends View implements Demo {
         text.setColor(color);
         text.setFakeBoldText(bold);
         text.setTextAlign(Paint.Align.LEFT);
-        c.drawText(s, x, y, text);
+        c.drawText(Tr.t(s), x, y, text);
     }
 
     /** Real words centered on {@code cx}. */
@@ -459,14 +460,14 @@ public abstract class Scene extends View implements Demo {
         text.setColor(color);
         text.setFakeBoldText(bold);
         text.setTextAlign(Paint.Align.CENTER);
-        c.drawText(s, cx, y, text);
+        c.drawText(Tr.t(s), cx, y, text);
         text.setTextAlign(Paint.Align.LEFT);
     }
 
     protected float measure(String s, float sp, boolean bold) {
         text.setTextSize(sp);
         text.setFakeBoldText(bold);
-        return text.measureText(s);
+        return text.measureText(Tr.t(s));
     }
 
     /** One of the menu's line icons, {@code size} dp square, centered on ({@code cx}, {@code cy}). */

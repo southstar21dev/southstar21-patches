@@ -24,6 +24,7 @@ import app.southstar21.extension.shared.settings.Icons;
 import app.southstar21.extension.instagram.settings.PatchSettings;
 import app.southstar21.extension.instagram.settings.SettingsGroup;
 import app.southstar21.extension.instagram.Health;
+import app.southstar21.extension.shared.settings.Tr;
 
 /**
  * Disable Reels patch: entry points for every hook and their settings.
@@ -391,7 +392,7 @@ public final class DisableReelsPatch {
             blockedViewers.put(key, Boolean.TRUE);
             Activity activity = activityOf(view.getContext());
             if (activity == null) return;
-            Toast.makeText(activity, "Reels are disabled", Toast.LENGTH_SHORT).show();
+            Toast.makeText(activity, Tr.t("Reels are disabled"), Toast.LENGTH_SHORT).show();
             view.setVisibility(View.INVISIBLE);
             hiddenViews.put(view, Boolean.TRUE);
             view.post(() -> {

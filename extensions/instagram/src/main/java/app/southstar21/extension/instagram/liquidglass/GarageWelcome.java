@@ -22,6 +22,7 @@ import app.southstar21.extension.shared.settings.SystemColors;
 import java.util.ArrayList;
 import java.util.List;
 import app.southstar21.extension.shared.settings.Fluid;
+import app.southstar21.extension.shared.settings.Tr;
 
 /** The welcome note on the garage's first open. */
 final class GarageWelcome {
@@ -69,7 +70,7 @@ final class GarageWelcome {
         from.addView(garage.text("A note from", 13, garage.subColor, false));
         View logo = new View(garage.activity);
         logo.setBackground(new app.southstar21.extension.instagram.ui.Logo(garage.pal.dark));
-        logo.setContentDescription("southstar21");
+        logo.setContentDescription(Tr.t("southstar21"));
         LinearLayout.LayoutParams logoLp = new LinearLayout.LayoutParams(dp(146), dp(20));
         logoLp.setMarginStart(dp(4));
         from.addView(logo, logoLp);

@@ -64,3 +64,7 @@ jobs:
       # The runner's Node, no npm ci: what the tests load needs nothing installed.
       - name: Test the release scripts
         run: node --test .github/scripts/*.test.mjs
+
+      # The menu's language files (i18n/) list every string in the code: lists what changed when not.
+      - name: Check the menu's translations
+        run: node .github/scripts/i18n.mjs check

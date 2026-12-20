@@ -28,6 +28,7 @@ import app.southstar21.extension.instagram.InstagramHooks;
 import app.southstar21.extension.instagram.menu.SettingsMenu;
 import app.southstar21.extension.instagram.menu.SettingsScreenRow;
 import app.southstar21.extension.instagram.menu.WhatsNew;
+import app.southstar21.extension.shared.settings.Tr;
 
 /**
  * The menu's row on Instagram's own Settings and activity screen. Instagram draws that screen in
@@ -135,7 +136,7 @@ public final class SettingsScreenRow {
         row.addView(icon, iconSize);
 
         TextView title = new TextView(context);
-        title.setText("southstar21 Patches");
+        title.setText(Tr.t("southstar21 Patches"));
         title.setTextColor(colors.title);
         title.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16);
         row.addView(title, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));

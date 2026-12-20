@@ -32,6 +32,7 @@ import java.util.TimeZone;
 
 import app.southstar21.extension.instagram.liquidglass.Builds;
 import app.southstar21.extension.shared.settings.Fluid;
+import app.southstar21.extension.shared.settings.Tr;
 
 /**
  * Community's pages in the settings menu: the gallery, a theme, the leaderboards, a creator and
@@ -304,7 +305,7 @@ public final class Pages {
         if (me != null) {
             ImageView a = new ImageView(ui.activity);
             a.setImageDrawable(Avatars.drawable(me.avatar));
-            a.setContentDescription("Profile");
+            a.setContentDescription(Tr.t("Profile"));
             a.setClickable(true);
             a.setOnClickListener(v -> openYou());
             Fluid.press(a, 0.92f, 0.92f);
@@ -385,7 +386,7 @@ public final class Pages {
     private void fillGallery(LinearLayout body) {
         body.removeAllViews();
         if (!search.isEmpty()) {
-            body.addView(ui.heading("Results for “" + search + "”", "Clear", () -> runSearch("")));
+            body.addView(ui.heading(Tr.f("Results for “%s”", search), "Clear", () -> runSearch("")));
             if (results == null) {
                 body.addView(ui.loading("Searching"));
             } else if (searchError != null) {
@@ -514,7 +515,7 @@ public final class Pages {
             TextView more = ui.button("Show more", Ui.CARD, null);
             more.setOnClickListener(v -> {
                 more.setEnabled(false);
-                more.setText("Loading");
+                more.setText(Tr.t("Loading"));
                 Integer page = listPage.get(which);
                 load(which, (page != null ? page : 1) + 1);
             });
@@ -546,7 +547,7 @@ public final class Pages {
         row.addView(ui.smallButton("Try", true, () -> tryTheme(t)),
                 new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ui.dp(36)));
         card.addView(row);
-        card.setContentDescription(t.name + by(t) + ". Opens it.");
+        card.setContentDescription(Tr.f("%s. Opens it.", by(t)));
         card.setOnClickListener(v -> openTheme(t));
         Fluid.press(card, 0.98f, 0.98f);
         return card;
@@ -590,7 +591,7 @@ public final class Pages {
     /** What Add says: added, and which of your oldest builds made room for it, if one did (40 at most). */
     private static String addedNote(String madeRoom) {
         return madeRoom == null ? "Added to your builds in the garage"
-                : "Added to your builds. “" + madeRoom + "” made room (40 at most).";
+                : Tr.f("Added to your builds. “%s” made room (40 at most).", madeRoom);
     }
 
     private FrameLayout.LayoutParams corner(int gravity) {
@@ -610,7 +611,7 @@ public final class Pages {
         bg.setColor(0xEBFFFFFF);
         b.setBackground(bg);
         b.setClickable(true);
-        b.setContentDescription(saved ? "In your builds" : "Add to your builds");
+        b.setContentDescription(Tr.t(saved ? "In your builds" : "Add to your builds"));
         b.setOnClickListener(v -> {
             if (Builds.isSaved(t.code)) {
                 sheets.toast("It's in your builds in the Glass garage.");
@@ -618,7 +619,7 @@ public final class Pages {
             }
             String madeRoom = Builds.save(t.name, t.code);
             b.setImageDrawable(ui.icon(Ui.CHECK, Ui.ACCENT));
-            b.setContentDescription("In your builds");
+            b.setContentDescription(Tr.t("In your builds"));
             sheets.toast(addedNote(madeRoom));
             if (!Api.added(t.id)) {
                 Api.add(t.id, (adds, error) -> {
@@ -673,8 +674,8 @@ public final class Pages {
         String numbers = (t.ratingCount > 0 ? "★ " + Ui.rating(t.rating()) + " " : "") + "+" + Ui.count(t.adds);
         by.addView(ui.line(numbers, 12, ui.text2, false));
         tile.addView(by);
-        tile.setContentDescription(t.name + by(t) + ", " + Ui.count(t.adds)
-                + (t.adds == 1 ? " add" : " adds") + ". Opens it.");
+        tile.setContentDescription(Tr.f(t.adds == 1 ? "%1$s, %2$s add. Opens it." : "%1$s, %2$s adds. Opens it.",
+                by(t), Ui.count(t.adds)));
         tile.setOnClickListener(v -> openTheme(t));
         Fluid.press(tile, 0.97f, 0.97f);
         return tile;
@@ -706,7 +707,7 @@ public final class Pages {
         handle.setPaddingRelative(ui.dp(8), 0, ui.dp(2), 0);
         who.addView(handle);
         who.addView(ui.iconView(Ui.CHEVRON, ui.text2, 14));
-        who.setContentDescription("By " + t.handle + ". Opens their page.");
+        who.setContentDescription(Tr.f("By %s. Opens their page.", t.handle));
         who.setOnClickListener(v -> host.push(() -> creatorPage(t.creator, t.handle, t.avatar)));
         Fluid.press(who, 0.96f, 0.96f);
         by.addView(who);
@@ -729,7 +730,7 @@ public final class Pages {
             int[][] looks = {{0, sys}, {2, sys}, {1, 0}, {1, 1}};
             Fluid.Segmented over = new Fluid.Segmented(ui.activity, ui.p, names, 0, 36, 13);
             over.setListener(i -> stage.backdrop(looks[i][0], looks[i][1] == 1));
-            over.setContentDescription("What the bar sits over");
+            over.setContentDescription(Tr.t("What the bar sits over"));
             LinearLayout.LayoutParams overLp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
                     ViewGroup.LayoutParams.WRAP_CONTENT);
             overLp.setMargins(ui.dp(4), ui.dp(8), ui.dp(4), 0);
@@ -765,14 +766,14 @@ public final class Pages {
                 return;
             }
             String madeRoom = Builds.save(t.name, t.code);
-            add.setText("In your builds");
+            add.setText(Tr.t("In your builds"));
             sheets.toast(addedNote(madeRoom));
             if (!Api.added(t.id)) {
                 Api.add(t.id, (adds, error) -> {
                     if (adds == null || adds <= 0) return;
                     t.adds = adds;
-                    ((TextView) addsBox.getChildAt(0)).setText(Ui.count(adds));
-                    ((TextView) addsBox.getChildAt(1)).setText(adds == 1 ? "Add" : "Adds");
+                    ((TextView) addsBox.getChildAt(0)).setText(Tr.t(Ui.count(adds)));
+                    ((TextView) addsBox.getChildAt(1)).setText(Tr.t(adds == 1 ? "Add" : "Adds"));
                 });
             }
         });
@@ -828,7 +829,7 @@ public final class Pages {
         }
         list.addView(card);
         return ui.page(t.name, list, host::back,
-                ui.roundButton(ui.topIcon("share"), "Share a link to " + t.name, () -> shareLink(t)));
+                ui.roundButton(ui.topIcon("share"), Tr.f("Share a link to %s", t.name), () -> shareLink(t)));
     }
 
     private void fillStars(Api.Theme t, LinearLayout stars, int mine, String ratingId) {
@@ -838,7 +839,7 @@ public final class Pages {
             star.setPadding(ui.dp(3), ui.dp(3), ui.dp(3), ui.dp(3));
             LinearLayout.LayoutParams lp = (LinearLayout.LayoutParams) star.getLayoutParams();
             lp.width = lp.height = ui.dp(44);
-            star.setContentDescription(i == 1 ? "1 star" : i + " stars");
+            star.setContentDescription(Tr.n(i, "1 star", "%s stars"));
             star.setSelected(i <= mine);
             int stars5 = i;
             star.setOnClickListener(v -> {
@@ -900,7 +901,7 @@ public final class Pages {
             @Override
             public void onInitializeAccessibilityNodeInfo(View host, android.view.accessibility.AccessibilityNodeInfo info) {
                 super.onInitializeAccessibilityNodeInfo(host, info);
-                if ("–".contentEquals(((TextView) host).getText())) info.setText("None yet");
+                if ("–".contentEquals(((TextView) host).getText())) info.setText(Tr.t("None yet"));
             }
         });
         box.addView(v);
@@ -926,16 +927,18 @@ public final class Pages {
 
     /** " by its creator", or nothing once the creator's account is gone. */
     private static String by(Api.Theme t) {
-        return t.handle == null || t.handle.isEmpty() ? "" : " by " + t.handle;
+        return t.handle == null || t.handle.isEmpty() ? t.name : Tr.f("%1$s by %2$s", t.name, t.handle);
     }
 
     private void shareLink(Api.Theme t) {
         Intent send = new Intent(Intent.ACTION_SEND);
         send.setType("text/plain");
-        send.putExtra(Intent.EXTRA_TEXT, "A glass bar for Instagram: “" + t.name + "”" + by(t)
-                + "\n" + Api.BASE + "/t/" + t.id);
+        String what = t.handle == null || t.handle.isEmpty()
+                ? Tr.f("A glass bar for Instagram: “%s”", t.name)
+                : Tr.f("A glass bar for Instagram: “%1$s” by %2$s", t.name, t.handle);
+        send.putExtra(Intent.EXTRA_TEXT, what + "\n" + Api.BASE + "/t/" + t.id);
         try {
-            ui.activity.startActivity(Intent.createChooser(send, "Share " + t.name));
+            ui.activity.startActivity(Intent.createChooser(send, Tr.f("Share %s", t.name)));
         } catch (Exception ignored) {
         }
     }
@@ -971,12 +974,12 @@ public final class Pages {
         kind.setListener(i -> {
             leadersCreators = i == 1;
             period.setVisibility(leadersCreators ? View.GONE : View.VISIBLE);
-            footer.setText(leadersFooter());
+            footer.setText(Tr.t(leadersFooter()));
             holdHeight(box, () -> fillLeaders(box));
         });
         period.setListener(i -> {
             leadersAllTime = i == 1;
-            footer.setText(leadersFooter());
+            footer.setText(Tr.t(leadersFooter()));
             holdHeight(box, () -> fillLeaders(box));
         });
         return ui.page("Leaderboards", list, host::back);
@@ -1083,7 +1086,7 @@ public final class Pages {
 
     private View addsLabel(int adds) {
         TextView t = ui.text("+" + Ui.count(adds), 14, ui.text2, true);
-        t.setContentDescription(Ui.count(adds) + (adds == 1 ? " add" : " adds"));
+        t.setContentDescription(Tr.t(Ui.count(adds) + (adds == 1 ? " add" : " adds")));
         return t;
     }
 
@@ -1145,7 +1148,7 @@ public final class Pages {
         Runnable fill = () -> {
             Api.Creator c = creatorInfo.get(id);
             List<Api.Theme> themes = creatorThemes.get(id);
-            if (c != null) since.setText(sinceText(c.created));
+            if (c != null) since.setText(Tr.t(sinceText(c.created)));
             since.setVisibility(since.getText().length() == 0 ? View.GONE : View.VISIBLE);
             if (themes != null) {
                 int adds = 0;
@@ -1155,7 +1158,7 @@ public final class Pages {
                     totm |= !t.month.isEmpty();
                 }
                 ((TextView) themesStat.getChildAt(0)).setText(String.valueOf(themes.size()));
-                ((TextView) addsStat.getChildAt(0)).setText(Ui.count(adds));
+                ((TextView) addsStat.getChildAt(0)).setText(Tr.t(Ui.count(adds)));
                 badges.removeAllViews();
                 if (totm) badges.addView(badge("Theme of the Month", Ui.PURPLE, 0));
                 if (adds >= 10_000) badges.addView(badge("10k adds", Ui.ACCENT, badges.getChildCount() > 0 ? 6 : 0));
@@ -1231,7 +1234,7 @@ public final class Pages {
     private static String sinceText(String created) {
         Date d = parse(created);
         if (d == null) return "";
-        return "Making glass since " + new SimpleDateFormat("MMMM yyyy", Locale.ENGLISH).format(d);
+        return Tr.f("Making glass since %s", new SimpleDateFormat("LLLL yyyy", Tr.locale()).format(d));
     }
 
     /** Joined in Community's first three months. */
@@ -1279,7 +1282,7 @@ public final class Pages {
         labels.setOrientation(LinearLayout.VERTICAL);
         labels.setPaddingRelative(ui.dp(14), 0, ui.dp(8), 0);
         labels.addView(ui.line(me.handle, 17, ui.text1, true));
-        TextView with = ui.line("Signed in with " + ("github".equals(me.provider) ? "GitHub" : "Google"), 13,
+        TextView with = ui.line(Tr.f("Signed in with %s", "github".equals(me.provider) ? "GitHub" : "Google"), 13,
                 ui.text2, false);
         with.setPadding(0, ui.dp(3), 0, 0);
         labels.addView(with);
@@ -1330,7 +1333,7 @@ public final class Pages {
         end.addView(chevron, chevronLp);
         String since = Sheets.since();
         LinearLayout policy = ui.iconRow(Ui.SHIELD, ui.text1, "Privacy policy", ui.text1,
-                since.isEmpty() ? "Opens here, in a sheet." : "Agreed" + since + ".", end);
+                since.isEmpty() ? "Opens here, in a sheet." : Tr.f("Agreed on %s.", since), end);
         policy.setOnClickListener(v -> sheets.policy(null));
         privacy.addView(policy);
         privacy.addView(ui.hairline(Ui.indent(true)));
@@ -1339,14 +1342,14 @@ public final class Pages {
         code.setOnClickListener(v -> sheets.openUrl(Privacy.REPO));
         privacy.addView(code);
         privacy.addView(ui.hairline(Ui.indent(true)));
-        String sends = "A random id made for this install, when you add or report a theme, so each install counts "
-                + "once, and with a bug report, so this phone can list yours. ";
-        privacy.addView(ui.infoRow("hash", ui.text1, "What this phone sends", ui.text1, signedIn
-                ? sends + "Your sign-in, when you share or rate, so your themes show your handle and each account "
+        String sends = Tr.t("A random id made for this install, when you add or report a theme, so each install counts "
+                + "once, and with a bug report, so this phone can list yours.");
+        privacy.addView(ui.infoRow("hash", ui.text1, "What this phone sends", ui.text1, sends + " " + Tr.t(signedIn
+                ? "Your sign-in, when you share or rate, so your themes show your handle and each account "
                 + "rates a theme once. A bug report, only when you send one, with what Review showed you."
-                : sends + "A bug report, only when you send one, with what Review showed you. Patch pages and "
+                : "A bug report, only when you send one, with what Review showed you. Patch pages and "
                 + "Report a bug also ask how many issues are open, and Your reports asks for news every 20 "
-                + "seconds while it's open.", null));
+                + "seconds while it's open."), null));
         list.addView(privacy);
 
         LinearLayout dangerHeading = (LinearLayout) ui.heading("Danger zone", null, null);
@@ -1445,7 +1448,7 @@ public final class Pages {
     }
 
     private void takeOut(Api.Theme t) {
-        sheets.confirm("Take “" + t.name + "” out of Community?",
+        sheets.confirm(Tr.f("Take “%s” out of Community?", t.name),
                 "It's deleted from Community with its adds and ratings. Your saved build stays.", "Take it out",
                 () -> Api.deleteTheme(t.id, (ok, error) -> {
                     if (error != null) {
@@ -1462,9 +1465,9 @@ public final class Pages {
         Date d = parse(created);
         if (d == null) return "";
         long days = (System.currentTimeMillis() - d.getTime()) / 86_400_000L;
-        if (days <= 0) return "today";
-        if (days == 1) return "yesterday";
-        return days + " days ago";
+        if (days <= 0) return Tr.t("today");
+        if (days == 1) return Tr.t("yesterday");
+        return Tr.f("%s days ago", days);
     }
 
     // endregion
