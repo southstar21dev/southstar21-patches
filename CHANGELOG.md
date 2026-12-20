@@ -1,3 +1,10 @@
+## [1.9.0-dev.1](https://github.com/southstar21dev/southstar21-patches/compare/v1.8.0...v1.9.0-dev.1) (2026-12-20)
+
+### ✨ New Features
+
+* **Instagram - Settings:** menu in 34 languages, following the phone's language ([24b8b11](https://github.com/southstar21dev/southstar21-patches/commit/24b8b11567f8d688edbeb7c1f1027e0e9c9a38b2)), refs [#135](https://github.com/southstar21dev/southstar21-patches/issues/135)
+* **YouTube Music - Settings:** menu in 34 languages, following the phone's language ([05d1b6e](https://github.com/southstar21dev/southstar21-patches/commit/05d1b6e3ea85788582f70eb833266e8053e1cc7f)), refs [#135](https://github.com/southstar21dev/southstar21-patches/issues/135)
+
 ## [1.8.0](https://github.com/southstar21dev/southstar21-patches/compare/v1.7.3...v1.8.0) (2026-12-20)
 
 ### 🐛 Bug Fixes
