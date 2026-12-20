@@ -803,20 +803,10 @@ final class LookStudio extends StudioBase {
         note.setPadding(dp(32), dp(10), dp(32), dp(8));
         list.addView(note);
 
-        // Each part's page, built now and kept, so the draft, reset and search reach every control.
-        for (int i = 0; i < SECTION_NAMES.length; i++) {
-            LinearLayout page = new LinearLayout(activity);
-            page.setOrientation(LinearLayout.VERTICAL);
-            sectionLists[i] = page;
-            this.list = page;
-            addPageHead(page, SECTION_NAMES[i], SECTION_LINES[i]);
-            addStage(page, SECTION_STAGE[i]);
-            buildSection(i);
-        }
-        this.list = homeList;
-
-        built = true;
-        for (int i = 0; i < fonts.length; i++) requestFont(i);
+        // Each part's page is built once the studio is in, one a frame, and kept, so the draft,
+        // reset and search reach every control. Built all at once here, they held the studio's
+        // opening back. Anything that needs them first builds what's left (ensureSections).
+        homeList.postDelayed(this::buildNextSection, 460);
     }
 
     /** The previews and their controls, starting on screen {@code start}. */
@@ -830,9 +820,47 @@ final class LookStudio extends StudioBase {
         page.addView(stage.controls());
     }
 
+    /** Builds the next part's page not built yet; then the next, on the frame after. */
+    private void buildNextSection() {
+        if (closing || built) return;
+        for (int i = 0; i < SECTION_NAMES.length; i++) {
+            if (sectionLists[i] == null) {
+                buildSectionPage(i);
+                if (!built) homeList.postOnAnimation(this::buildNextSection);
+                return;
+            }
+        }
+    }
+
+    /** Every part's page, now: for what needs their controls before they were built later on. */
+    private void ensureSections() {
+        if (built) return;
+        for (int i = 0; i < SECTION_NAMES.length; i++) {
+            if (sectionLists[i] == null) buildSectionPage(i);
+        }
+    }
+
+    private void buildSectionPage(int i) {
+        LinearLayout page = new LinearLayout(activity);
+        page.setOrientation(LinearLayout.VERTICAL);
+        sectionLists[i] = page;
+        LinearLayout was = this.list;
+        this.list = page;
+        addPageHead(page, SECTION_NAMES[i], SECTION_LINES[i]);
+        addStage(page, SECTION_STAGE[i]);
+        buildSection(i);
+        this.list = was;
+        for (LinearLayout l : sectionLists) if (l == null) return;
+        // The last one: the fonts load, and the new previews take the draft.
+        built = true;
+        for (int f = 0; f < fonts.length; f++) requestFont(f);
+        redraw();
+    }
+
     /** Opens a part's page over the home page. */
     private void openSection(int section) {
         if (applying || closing || onSmallPage()) return;
+        ensureSections();
         list = sectionLists[section];
         pushPage(list);
     }
@@ -2198,6 +2226,7 @@ final class LookStudio extends StudioBase {
      */
     private void reveal(Setting s) {
         if (closing || applying || list == null) return;
+        ensureSections();
         // On a part's page: that page opens first, then the setting is pointed out once it's in.
         int section = sectionOf(s);
         if (section >= 0 && !onSmallPage()) {
@@ -2281,6 +2310,7 @@ final class LookStudio extends StudioBase {
      */
     private void resetAll() {
         if (applying) return;
+        ensureSections();
         Map<String, Integer> before = new HashMap<>(draft);
         for (Setting s : settings) {
             if (s != LookPatch.SETTINGS.enabled) draft.put(s.key, defaultOf(s));
@@ -2304,6 +2334,7 @@ final class LookStudio extends StudioBase {
 
     /** The controls from the draft, after it changed without them (a reset). */
     private void refreshControls() {
+        ensureSections();
         darkChoice.set(v(LookSettings.DARK), true);
         lightChoice.set(v(LookSettings.LIGHT), true);
         cornerChoice.set(v(LookSettings.CORNERS), true);
