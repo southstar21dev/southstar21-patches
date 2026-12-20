@@ -2558,10 +2558,15 @@ final class ReelsBlur {
      * The video layout's layers (player, thumbnails), each placed and zoomed by hand: drawn
      * through the layout itself, the outgoing reel's zoom went missing mid-scroll and the
      * strip blurred the black bar below the unzoomed video.
+     *
+     * The layers are what is recorded, not the layout: its own background is never drawn here.
+     * That background is where the {@link SheetBackdrop} goes for a full height reel, and taken
+     * as recorded with the layout, the backdrop looked like a loop of itself and was dropped,
+     * leaving the comments over black.
      */
     static void drawVideoLayers(Canvas canvas, View video) {
-        RenderLoop.recorded(video);
         if (!(video instanceof ViewGroup)) {
+            RenderLoop.recorded(video);
             video.draw(canvas);
             return;
         }
@@ -2569,6 +2574,7 @@ final class ReelsBlur {
         for (int i = 0; i < layout.getChildCount(); i++) {
             View layer = layout.getChildAt(i);
             if (layer.getVisibility() != View.VISIBLE || layer.getAlpha() == 0f) continue;
+            RenderLoop.recorded(layer);
             int save = canvas.save();
             canvas.translate(layer.getLeft() + layer.getTranslationX(), layer.getTop() + layer.getTranslationY());
             canvas.scale(layer.getScaleX(), layer.getScaleY(), layer.getPivotX(), layer.getPivotY());
