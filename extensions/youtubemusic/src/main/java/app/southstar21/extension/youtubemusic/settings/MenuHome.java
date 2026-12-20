@@ -114,6 +114,18 @@ final class MenuHome {
         buttonRow.setTag("setting:" + Patches.MENU_BUTTON_SETTING.key);
         app.addView(buttonRow);
         app.addView(homeDivider(false));
+        View performance = homeRow(PatchIcons.line("bolt", p.icon, density, 22), false, "Performance",
+                Performance.LINE, null, p.text, true, () -> menu.push(this::buildPerformancePage, true));
+        // Its line in full, on two lines.
+        View rowWords = ((ViewGroup) performance).getChildAt(1);
+        if (rowWords instanceof ViewGroup && ((ViewGroup) rowWords).getChildCount() > 1
+                && ((ViewGroup) rowWords).getChildAt(1) instanceof TextView) {
+            TextView line = (TextView) ((ViewGroup) rowWords).getChildAt(1);
+            line.setSingleLine(false);
+            line.setMaxLines(2);
+        }
+        app.addView(performance);
+        app.addView(homeDivider(false));
         View restart = homeRow(PatchIcons.line("restart", p.icon, density, 22), false, MenuSearch.RESTART_TITLE, null, null,
                 p.text, false, () -> menu.sheets.confirm(MenuSearch.RESTART_TITLE + "?",
                         "YouTube Music closes and opens again, and whatever is playing stops. "
@@ -135,6 +147,23 @@ final class MenuHome {
         list.addView(app);
 
         return menu.shell(null, true, "Patches", list, null);
+    }
+
+    /** Performance: switches for older phones, to turn off what costs the most to draw. */
+    View buildPerformancePage() {
+        LinearLayout list = menu.pageList();
+        list.addView(ArtHeader.build(activity, new PerformanceArt(activity), Art.HEIGHT_DP, "Performance", Performance.LINE));
+        list.addView(menu.sectionHeader("Menu"));
+        LinearLayout card = menu.cardView();
+        card.addView(menu.rows.switchRow(Performance.LIGHTER_MENU));
+        list.addView(card);
+        if (Performance.glassIncluded()) {
+            list.addView(menu.sectionHeader("Navigation bar"));
+            LinearLayout bar = menu.cardView();
+            bar.addView(menu.rows.switchRow(Performance.LIGHTWEIGHT_GLASS));
+            list.addView(bar);
+        }
+        return menu.page("Patches", "Performance", list);
     }
 
     /** Every included patch and the menu's own settings back to their defaults. */
