@@ -969,8 +969,8 @@ public final class SettingsMenu {
     View topButton(String kind, String description, Runnable action) {
         Fluid.Palette p = pal();
         FrameLayout b = new FrameLayout(activity);
-        if ("back".equals(kind) || "close".equals(kind)) Fluid.floatingDisc(activity, p, b);
-        else b.setBackground(Fluid.pressWash(activity, p, true));
+        // Every round button at the top is the same piece of glass as Back and Close.
+        Fluid.floatingDisc(activity, p, b);
         ImageView icon = new ImageView(activity);
         icon.setImageDrawable(PatchIcons.line(kind, p.icon, density, 22, 2.1f));
         b.addView(icon, new FrameLayout.LayoutParams(dp(22), dp(22), Gravity.CENTER));
@@ -1265,10 +1265,11 @@ public final class SettingsMenu {
             // wide as its content, and only the name gives way when that's too wide.
             titleRow.addView(name, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT,
                     ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
-            if (dot) titleRow.addView(changedDot(setting));
             if (!TextUtils.isEmpty(setting.help) && !(setting instanceof IntSetting)) {
                 titleRow.addView(helpButton(title, setting));
             }
+            // Last, so the "?" sits right by the name; the dot keeps its room even while hidden.
+            if (dot) titleRow.addView(changedDot(setting));
             labels.addView(titleRow, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT,
                     ViewGroup.LayoutParams.WRAP_CONTENT));
         } else {
@@ -1341,13 +1342,7 @@ public final class SettingsMenu {
 
     /** A small accent dot after a setting's name while it differs from its default. */
     private View changedDot(Setting setting) {
-        View dot = new View(activity);
-        dot.setBackground(Fluid.pill(pal().accent));
-        dot.setContentDescription("Changed");
-        dot.setVisibility(setting.isChanged() ? View.VISIBLE : View.GONE);
-        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(dp(7), dp(7));
-        lp.setMarginStart(dp(7));
-        dot.setLayoutParams(lp);
+        View dot = Fluid.changedDot(activity, pal().accent, density, setting.isChanged());
         List<View> list = dots.get(setting.key);
         if (list == null) dots.put(setting.key, list = new ArrayList<>());
         list.add(dot);
@@ -1361,18 +1356,7 @@ public final class SettingsMenu {
         boolean changed = setting.isChanged();
         // Dots of rows from pages that were rebuilt are off screen for good: forget them.
         list.removeIf(dot -> !dot.isAttachedToWindow());
-        for (View dot : list) {
-            dot.animate().cancel();
-            if (changed) {
-                if (dot.getVisibility() == View.VISIBLE && dot.getAlpha() == 1f) continue;
-                dot.setVisibility(View.VISIBLE);
-                dot.setAlpha(0f);
-                dot.animate().alpha(1f).setDuration(200).setInterpolator(Motion.SPRING).start();
-            } else if (dot.getVisibility() == View.VISIBLE) {
-                dot.animate().alpha(0f).setDuration(160).setInterpolator(Motion.SPRING)
-                        .withEndAction(() -> dot.setVisibility(View.GONE)).start();
-            }
-        }
+        for (View dot : list) Fluid.showDot(dot, changed);
     }
 
     /** A thin "?" after a setting's name that opens what it does. */
