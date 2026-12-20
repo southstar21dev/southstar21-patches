@@ -223,9 +223,7 @@ final class FrostedEdges implements ViewTreeObserver.OnPreDrawListener {
     private int bottomInset(ViewGroup parent) {
         android.view.WindowInsets insets = parent.getRootWindowInsets();
         if (insets == null || parent.getHeight() == 0) return 0;
-        int nav = android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.R
-                ? insets.getInsets(android.view.WindowInsets.Type.navigationBars()).bottom
-                : insets.getSystemWindowInsetBottom();
+        int nav = LiquidGlassController.navigationReach(insets);
         parent.getLocationInWindow(location);
         int gap = decor.getHeight() - (location[1] + parent.getHeight());
         return nav > 0 && gap > 0 && gap <= nav + Dims.dp(density, 4) ? gap : 0;
