@@ -161,8 +161,10 @@ public final class Pages {
     static View unavailable(android.app.Activity activity, Runnable back) {
         Ui ui = new Ui(activity);
         LinearLayout list = ui.list();
-        list.addView(ui.title("Community", "Glass bar themes made by other people: try them on your bar, add "
-                + "the ones you like and share your own builds.", true));
+        list.addView(app.southstar21.extension.instagram.preview.HeroHeader.build(ui.activity,
+                new CommunityHero(ui.activity, new java.util.ArrayList<>()), "Community",
+                "Glass bar themes made by other people: try them on your bar, add the ones you like and share your own builds.",
+                null, null));
         LinearLayout card = ui.card();
         card.setGravity(Gravity.CENTER_HORIZONTAL);
         card.setPadding(ui.dp(20), ui.dp(24), ui.dp(20), ui.dp(22));
@@ -191,6 +193,20 @@ public final class Pages {
      * you come back to it, and a new stage would blank and fade in again.
      */
     private final Map<String, Builds.Stage> stills = new HashMap<>();
+
+    /** Themes for the header: the trending ones if they're here, the theme of the month, else none. */
+    /** The gallery's header, while it's on screen. */
+    private CommunityHero hero;
+
+    private java.util.List<String> heroCodes() {
+        java.util.List<String> codes = new java.util.ArrayList<>();
+        if (featured != null) codes.add(featured.code);
+        for (String tab : TABS) {
+            List<Api.Theme> themes = lists.get(tab);
+            if (themes != null) for (Api.Theme t : themes) codes.add(t.code);
+        }
+        return codes;
+    }
 
     private View still(String spot, String code, float cornerDp) {
         return still(spot, code, cornerDp, Builds.barWidthDp(ui.activity));
@@ -245,7 +261,9 @@ public final class Pages {
 
     private View gallery() {
         LinearLayout list = ui.list();
-        list.addView(ui.title("Community", "Give your bar a new look today.", true));
+        list.addView(app.southstar21.extension.instagram.preview.HeroHeader.build(ui.activity,
+                hero = new CommunityHero(ui.activity, heroCodes()), "Community",
+                "Give your bar a new look today.", null, null));
 
         // Search: a theme's name or a whole code.
         list.addView(searchField(), sized(ViewGroup.LayoutParams.MATCH_PARENT, 48, 14));
@@ -453,6 +471,8 @@ public final class Pages {
             all.addAll(items);
             lists.put(which, all);
             listPage.put(which, page);
+            // The header's bars: from the themes people made, now that there are some.
+            if (hero != null) hero.use(heroCodes());
             if (themes != null && which.equals(tab)) showThemes(themes, which);
         };
         if (TRENDING.equals(which)) {

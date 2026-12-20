@@ -63,53 +63,87 @@ public final class ConsciousGatePatch {
     // region Settings
 
     static final BooleanSetting GATE_HOME = new BooleanSetting("conscious_gate_home",
-            "Home feed", "Posts and stories on the home feed.", false, true);
+            "Home feed", "Posts and stories on the home feed.", false, true)
+            .help("Time on the home feed counts towards the daily budget, and once it's used up the gate closes "
+                    + "it: its posts and the stories row at the top.")
+            .places("Home feed", "!Messages", "!Profiles");
     static final BooleanSetting GATE_REELS = new BooleanSetting("conscious_gate_reels",
-            "Reels", "The Reels tab, and reels opened from anywhere else.", false, true);
+            "Reels", "The Reels tab, and reels opened from anywhere else.", false, true)
+            .help("Time on Reels counts, and the gate closes the Reels tab and any reel you open from a post, a "
+                    + "chat or Explore.")
+            .places("Reels tab", "Reels from posts and chats");
     static final BooleanSetting GATE_EXPLORE = new BooleanSetting("conscious_gate_explore",
-            "Explore", "The Explore grid, search results, hashtags, and posts opened from them.", false, true);
+            "Explore", "The Explore grid, search results, hashtags, and posts opened from them.", false, true)
+            .help("Time on Explore counts, and the gate closes its grid, search results, hashtags and the posts "
+                    + "opened from them. Searching for people keeps working.")
+            .places("Explore grid", "Hashtags", "!Searching for people");
     static final BooleanSetting GATE_STORIES = new BooleanSetting("conscious_gate_stories",
-            "Stories", "Watching stories, from the home feed or a profile.", false, true);
+            "Stories", "Watching stories, from the home feed or a profile.", false, true)
+            .help("Time watching stories counts, and the gate closes them, whether you open them from the home "
+                    + "feed or a profile.")
+            .places("Stories");
     static final BooleanSetting GATE_FEEDS = new BooleanSetting("conscious_gate_feeds",
             "Post feeds", "Scrolling through a profile's posts, or a place's. The profiles themselves "
-                    + "stay open, and so do your own and your saved posts.", false, true);
+                    + "stay open, and so do your own and your saved posts.", false, true)
+            .help("Scrolling through someone's posts, or a place's, counts and closes. Their profile stays "
+                    + "open, and so do your own posts and your saved ones.")
+            .places("Profile post feeds", "Places", "!Your own posts", "!Saved");
 
     static final IntSetting WEEKDAY_MINUTES = new IntSetting("conscious_gate_minutes",
             "Weekday time", "Monday to Friday, shared by the gated screens.", false,
-            5, 120, "min", () -> 20);
+            5, 120, "min", () -> 20)
+            .help("How many minutes the gated screens get together from Monday to Friday. In the last 15 "
+                    + "seconds they frost over and can only be scrolled, then the gate closes them.");
     static final IntSetting WEEKEND_MINUTES = new IntSetting("conscious_gate_weekend_minutes",
             "Weekend time", "Saturday and Sunday.", false,
-            5, 180, "min", () -> 30);
+            5, 180, "min", () -> 30)
+            .help("The same for Saturday and Sunday, when you may want a little more.");
     static final IntSetting DAY_START = new IntSetting("conscious_gate_day_start",
             "New day starts at", "When the budget starts again. Scrolling after midnight still "
                     + "counts towards the night before.", false,
-            0, 8, ":00", () -> 4);
+            0, 8, ":00", () -> 4)
+            .help("When the budget fills up again. Scrolling after midnight still counts towards the day "
+                    + "before, so a late night doesn't hand you a fresh budget.");
 
     static final BooleanSetting QUIET_HOURS = new BooleanSetting("conscious_gate_quiet_hours",
-            "Quiet hours", "The gated screens stay closed overnight.", false, false);
+            "Quiet hours", "The gated screens stay closed overnight.", false, false)
+            .help("Between Quiet from and Quiet until the gated screens stay closed, however much time is left. "
+                    + "Messages, searching for people and profiles keep working.")
+            .places("Gated screens", "!Messages", "!Profiles");
     static final TimeSetting QUIET_FROM = new TimeSetting("conscious_gate_quiet_from_time",
-            "Quiet from", null, 23, 0).shownWhen(QUIET_HOURS);
+            "Quiet from", null, 23, 0).shownWhen(QUIET_HOURS)
+            .help("When quiet hours start each evening.");
     static final TimeSetting QUIET_UNTIL = new TimeSetting("conscious_gate_quiet_until_time",
-            "Quiet until", null, 7, 0).shownWhen(QUIET_HOURS);
+            "Quiet until", null, 7, 0).shownWhen(QUIET_HOURS)
+            .help("When quiet hours end and the gated screens open again.");
     static final BooleanSetting MORNING_START = new BooleanSetting("conscious_gate_morning_start",
-            "Morning start", "The gated screens stay closed each morning until the time below.", false, false);
+            "Morning start", "The gated screens stay closed each morning until the time below.", false, false)
+            .help("The gated screens stay closed each morning, from when the new day starts until the time "
+                    + "below, so the day doesn't start with the feed.");
     static final TimeSetting MORNING_TIME = new TimeSetting("conscious_gate_morning_time",
-            "Opens at", null, 9, 0).shownWhen(MORNING_START);
+            "Opens at", null, 9, 0).shownWhen(MORNING_START)
+            .help("When the gated screens open in the morning.");
 
     static final IntSetting EXTRA_MINUTES = new IntSetting("conscious_gate_extra_minutes",
             "Extra minutes", "How much time the gate's button adds.", false,
-            1, 15, "min", () -> 5);
+            1, 15, "min", () -> 5)
+            .help("How much time one tap on the gate's button adds, once its countdown has run out.");
     static final IntSetting EXTRA_TIMES = new IntSetting("conscious_gate_extra_times",
             "Times per day", "How often the gate can be opened for extra minutes. 0 turns it off.", false,
-            0, 3, "×", () -> 1);
+            0, 3, "×", () -> 1)
+            .help("How often a day the gate offers extra minutes. At 0 the gate has no button at all.");
     static final IntSetting EXTRA_WAIT = new IntSetting("conscious_gate_extra_wait",
             "Wait before extending", "The button counts down first, so taking more time is a choice "
                     + "rather than a reflex.", false,
-            0, 30, "s", () -> 10);
+            0, 30, "s", () -> 10)
+            .help("How long the gate's button counts down before it can be tapped, so taking more time is a "
+                    + "choice rather than a reflex.");
 
     static final StringSetting MESSAGE = new StringSetting("conscious_gate_message",
             "Gate message", "Your own words on the gate, instead of \"That's the feed for today\".",
-            "Go for a walk", 60);
+            "Go for a walk", 60)
+            .help("Your own words, shown large on the gate in place of \"That's the feed for today\". Leave it "
+                    + "empty for the usual words.");
 
     public static final PatchSettings SETTINGS = new PatchSettings("conscious_gate",
             "Conscious gate",
@@ -137,6 +171,8 @@ public final class ConsciousGatePatch {
                             ConsciousGatePatch::triggerGate),
                     new ActionSetting("Reset today", "Clears today's time and extra minutes.",
                             ConsciousGatePatch::resetToday)))
+            .scenes(GateScene::create)
+            .heroes(GateHero::create, "A daily limit you set yourself")
             .icon(Icons.Glyph.HOURGLASS, SystemColors.TEAL_LIGHT)
             .about("Gives the home feed, Reels, Explore, stories and post feeds one shared daily time budget. "
                     + "Time only counts while one of them is on screen. In the last 15 seconds they frost over "
@@ -283,6 +319,20 @@ public final class ConsciousGatePatch {
 
     static long remainingMs() {
         return Math.max(0, budgetMs() - usedMs);
+    }
+
+    /**
+     * Today's time for the menu's header: what's left and today's whole budget, in ms. Loads the
+     * day's count if the gate hasn't yet; with nothing known it's the full allowance.
+     */
+    static long[] timeToday() {
+        try {
+            ensureState();
+        } catch (Throwable ignored) {
+            // The full allowance, then.
+        }
+        long budget = Math.max(1, budgetMs());
+        return new long[]{Math.max(0, budget - usedMs), budget};
     }
 
     /**

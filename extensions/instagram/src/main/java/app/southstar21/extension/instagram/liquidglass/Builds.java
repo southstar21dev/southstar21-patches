@@ -54,6 +54,21 @@ public final class Builds {
      * How wide the real bar's screen is, in dp. Pictures of a build are laid out this wide, so
      * margins, insets and the selection look as they will on the bar.
      */
+    /** The garage's starter builds, as codes: real themes to show when none from Community are at hand. */
+    public static java.util.List<String> starterCodes() {
+        java.util.List<String> out = new java.util.ArrayList<>();
+        for (Map<String, Integer> preset : NavbarStyle.PRESETS.values()) {
+            Map<String, Integer> values = NavbarStyle.defaultValues();
+            values.putAll(preset);
+            try {
+                out.add(BuildCode.encode(values));
+            } catch (Throwable ignored) {
+                // Left out.
+            }
+        }
+        return out;
+    }
+
     public static float barWidthDp(Activity activity) {
         android.util.DisplayMetrics metrics = activity.getResources().getDisplayMetrics();
         return metrics.widthPixels / metrics.density;
@@ -62,7 +77,7 @@ public final class Builds {
     /** The real stage, as the garage shows it, with a build on it. */
     public static final class Stage {
         public final View view;
-        private NavbarPreview preview;
+        NavbarPreview preview;
         private int kind;
         private int palette = -1;
         private boolean dark = true;
@@ -78,6 +93,35 @@ public final class Builds {
             if (preview == null) return;
             preview.garageTheme(dark);
             preview.garageBackdrop(kind);
+        }
+
+        /**
+         * Where the bar's pill is in {@link #view}, into {@code out}, and its corner radius; -1 until
+         * the stage is built and laid out.
+         */
+        public float barShape(android.graphics.RectF out) {
+            if (preview == null || preview.bar.getWidth() == 0) return -1f;
+            View bar = preview.bar;
+            float r;
+            android.graphics.Outline o = new android.graphics.Outline();
+            Rect rect = new Rect();
+            if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.S && bar.getOutlineProvider() != null) {
+                bar.getOutlineProvider().getOutline(bar, o);
+            }
+            if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.S && o.getRect(rect) && !rect.isEmpty()) {
+                r = o.getRadius();
+            } else {
+                rect.set(0, 0, bar.getWidth(), bar.getHeight());
+                r = bar.getHeight() / 2f;
+            }
+            // Through the bar's own transform (it is scaled and moved about its middle), then the stage's.
+            out.set(rect);
+            bar.getMatrix().mapRect(out);
+            out.offset(bar.getLeft(), bar.getTop());
+            float s = preview.getScaleX();
+            out.set(preview.getLeft() + out.left * s, preview.getTop() + out.top * s,
+                    preview.getLeft() + out.right * s, preview.getTop() + out.bottom * s);
+            return r * Math.abs(bar.getScaleY()) * s;
         }
 
         /** A poster behind the bar instead of a feed, its gradient picked by {@code palette}. */
@@ -208,6 +252,45 @@ public final class Builds {
         return stage;
     }
 
+    /**
+     * A live stage with the user's glass as it is stored now (changes show at once), laid out
+     * {@code virtualDp} wide and scaled to fit. {@code backdrop}: 0 photos, 6 Instagram's home.
+     */
+    static Stage live(Activity activity, float virtualDp, int backdrop, boolean dark) {
+        float density = activity.getResources().getDisplayMetrics().density;
+        int virtualW = Dims.dp(density, virtualDp);
+        NavbarPreview preview = NavbarPreview.standalone(activity, NavbarStyle::get);
+        FrameLayout box = new FrameLayout(activity) {
+            @Override
+            public boolean onInterceptTouchEvent(MotionEvent e) {
+                return true;
+            }
+
+            @Override
+            protected void onSizeChanged(int w, int h, int oldW, int oldH) {
+                super.onSizeChanged(w, h, oldW, oldH);
+                fit(this, preview, virtualW);
+            }
+        };
+        box.setLayoutDirection(View.LAYOUT_DIRECTION_LTR);
+        box.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS);
+        preview.garageTheme(dark);
+        preview.garageBackdrop(backdrop);
+        // With Lighter menu on, drawn once and kept.
+        if (!app.southstar21.extension.instagram.preview.Hero.lively()) preview.still();
+        preview.setPivotX(0);
+        preview.setPivotY(0);
+        box.addView(preview, new FrameLayout.LayoutParams(virtualW, Math.round(virtualW * 0.55f)));
+        Stage stage = new Stage(box);
+        stage.preview = preview;
+        return stage;
+    }
+
+    /** Shows {@code avatar} (the user's own picture, from their bar) on the stages' profile tab. */
+    public static void useAvatar(android.graphics.Bitmap avatar) {
+        if (avatar != null) NavbarPreview.realAvatar = avatar;
+    }
+
     /** Scales the stage to the box's width, and makes it as tall as the box at that scale. */
     private static void fit(FrameLayout box, NavbarPreview preview, int virtualW) {
         int w = box.getWidth(), h = box.getHeight();
@@ -221,6 +304,69 @@ public final class Builds {
             lp.height = virtualH;
             box.post(() -> preview.setLayoutParams(lp));
         }
+    }
+
+    /**
+     * Up to {@code n} of {@code codes} that look as unlike each other as they can: the squarest
+     * first, then each time the one furthest from those picked (corners count most).
+     */
+    public static List<String> mostDifferent(List<String> codes, int n) {
+        List<String> seen = new ArrayList<>();
+        List<Map<String, Integer>> values = new ArrayList<>();
+        for (String code : codes) {
+            if (code == null || seen.contains(code)) continue;
+            try {
+                values.add(BuildCode.decode(code));
+                seen.add(code);
+            } catch (BuildCode.BadCode ignored) {
+                // Not a code: left out.
+            }
+        }
+        List<String> out = new ArrayList<>();
+        if (seen.isEmpty()) return out;
+        String round = NavbarStyle.ROUNDNESS.key;
+        boolean[] taken = new boolean[seen.size()];
+        int first = 0;
+        for (int i = 1; i < seen.size(); i++) {
+            if (value(values.get(i), round) < value(values.get(first), round)) first = i;
+        }
+        taken[first] = true;
+        out.add(seen.get(first));
+        while (out.size() < n && out.size() < seen.size()) {
+            int best = -1;
+            float bestDistance = -1f;
+            for (int i = 0; i < seen.size(); i++) {
+                if (taken[i]) continue;
+                float nearest = Float.MAX_VALUE;
+                for (int j = 0; j < seen.size(); j++) {
+                    if (taken[j]) nearest = Math.min(nearest, distance(values.get(i), values.get(j), round));
+                }
+                if (nearest > bestDistance) {
+                    bestDistance = nearest;
+                    best = i;
+                }
+            }
+            taken[best] = true;
+            out.add(seen.get(best));
+        }
+        return out;
+    }
+
+    private static int value(Map<String, Integer> v, String key) {
+        Integer x = v.get(key);
+        return x == null ? 100 : x;
+    }
+
+    private static float distance(Map<String, Integer> a, Map<String, Integer> b, String round) {
+        float d = 0f;
+        java.util.Set<String> keys = new java.util.HashSet<>(a.keySet());
+        keys.addAll(b.keySet());
+        for (String k : keys) {
+            int x = a.containsKey(k) ? a.get(k) : 0, y = b.containsKey(k) ? b.get(k) : 0;
+            float part = Math.abs(x - y) / (1f + Math.max(Math.abs(x), Math.abs(y)));
+            d += k.equals(round) ? part * 4f : part;
+        }
+        return d;
     }
 
     /** Whether a build with this code is among the saved ones. */

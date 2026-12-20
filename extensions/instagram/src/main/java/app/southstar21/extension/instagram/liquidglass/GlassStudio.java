@@ -430,7 +430,19 @@ final class GlassStudio extends StudioBase {
     // region Page
 
     private void buildContent(LinearLayout list) {
+        list.addView(GlassIconHero.create(activity),
+                new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(GlassIconHero.HEIGHT_DP)));
         subtitle = addPageHead(list, "Liquid Glass", "");
+
+        // Centered under the header, as every page's title is.
+        if (subtitle.getParent() instanceof LinearLayout) {
+            LinearLayout head = (LinearLayout) subtitle.getParent();
+            head.setGravity(android.view.Gravity.CENTER_HORIZONTAL);
+            for (int k = 0; k < head.getChildCount(); k++) {
+                View v = head.getChildAt(k);
+                if (v instanceof TextView) ((TextView) v).setGravity(android.view.Gravity.CENTER);
+            }
+        }
 
         // The patch's own switch, with its icon, as on every patch's page.
         masterCard = card();

@@ -733,7 +733,21 @@ final class LookStudio extends StudioBase {
     }
 
     private void buildContent(LinearLayout list) {
+        int accent = b(LookPatch.SETTINGS.enabled) ? LookSettings.read(activity).accent : p.accent;
+        list.addView(app.southstar21.extension.instagram.preview.PageHeroes.look(activity, accent),
+                new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
+                        dp(app.southstar21.extension.instagram.preview.Hero.HEIGHT_DP)));
         subtitle = addPageHead(list, "Look", "");
+
+        // Centered under the header, as every page's title is.
+        if (subtitle.getParent() instanceof LinearLayout) {
+            LinearLayout head = (LinearLayout) subtitle.getParent();
+            head.setGravity(android.view.Gravity.CENTER_HORIZONTAL);
+            for (int k = 0; k < head.getChildCount(); k++) {
+                View v = head.getChildAt(k);
+                if (v instanceof TextView) ((TextView) v).setGravity(android.view.Gravity.CENTER);
+            }
+        }
 
         // The patch's own switch, with its icon.
         LinearLayout masterCard = card();

@@ -564,6 +564,26 @@ public final class SettingsMenu {
         copyBackdrop(app, decor, then);
     }
 
+    /**
+     * A copy of part of Instagram as it was when the menu opened over it, {@code rect} in its
+     * window's pixels, or null if there's no picture of it (the menu isn't open, or it's gone).
+     */
+    public static android.graphics.Bitmap copyOfApp(android.graphics.Rect rect) {
+        try {
+            SettingsMenu menu = current != null ? current.get() : null;
+            if (menu == null || menu.backdrop == null) return null;
+            android.graphics.drawable.Drawable d = menu.backdrop.getDrawable();
+            if (!(d instanceof android.graphics.drawable.BitmapDrawable)) return null;
+            android.graphics.Bitmap shot = ((android.graphics.drawable.BitmapDrawable) d).getBitmap();
+            if (shot == null || shot.isRecycled()) return null;
+            android.graphics.Rect r = new android.graphics.Rect(rect);
+            if (!r.intersect(0, 0, shot.getWidth(), shot.getHeight()) || r.isEmpty()) return null;
+            return android.graphics.Bitmap.createBitmap(shot, r.left, r.top, r.width(), r.height());
+        } catch (Throwable t) {
+            return null;
+        }
+    }
+
     private void copyBackdrop(Window app, View decor, Runnable then) {
         try {
             android.graphics.Bitmap shot = android.graphics.Bitmap.createBitmap(decor.getWidth(), decor.getHeight(),
@@ -1373,17 +1393,13 @@ public final class SettingsMenu {
      */
     void buildHome(LinearLayout list, float logoUnit) {
         Fluid.Palette p = pal();
-        TextView subtitle = Fluid.text(activity, "southstar21 Patches for Instagram", 14, p.sub, Typeface.DEFAULT);
-        subtitle.setTag("bar_anchor");
-        subtitle.setGravity(Gravity.CENTER);
-        subtitle.setPadding(dp(4), Math.max(0, dp(8) - Math.round(Logo.PAD_BOTTOM * logoUnit)), dp(4), 0);
-        list.addView(subtitle, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
-                ViewGroup.LayoutParams.WRAP_CONTENT));
         String version = app.southstar21.extension.instagram.BuildConfig.PATCHES_VERSION;
         TextView versionLine = Fluid.text(activity, version.startsWith("v") ? version : "v" + version, 12, p.sub,
                 Typeface.DEFAULT);
+        // The small title fades into the top bar once this has scrolled under it.
+        versionLine.setTag("bar_anchor");
         versionLine.setGravity(Gravity.CENTER);
-        versionLine.setPadding(dp(4), dp(6), dp(4), dp(2));
+        versionLine.setPadding(dp(4), 0, dp(4), dp(2));
         list.addView(versionLine, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.WRAP_CONTENT));
 
@@ -2164,7 +2180,22 @@ public final class SettingsMenu {
     }
 
     /** Fades the setting's dots in or out as it moves off or back onto its default. */
+    /** The patch pages' headers, told about each change so they can play it. */
+    private final List<java.lang.ref.WeakReference<View>> scenes = new ArrayList<>();
+
+    void watchScene(View scene) {
+        scenes.add(new java.lang.ref.WeakReference<>(scene));
+    }
+
     void refreshDots(Setting setting) {
+        for (java.util.Iterator<java.lang.ref.WeakReference<View>> it = scenes.iterator(); it.hasNext(); ) {
+            View scene = it.next().get();
+            if (scene == null) {
+                it.remove();
+            } else if (scene instanceof app.southstar21.extension.instagram.preview.Changes) {
+                ((app.southstar21.extension.instagram.preview.Changes) scene).changed(setting);
+            }
+        }
         refreshApplies();
         List<View> list = dots.get(setting.key);
         if (list == null) return;
@@ -2183,9 +2214,16 @@ public final class SettingsMenu {
         help.setImageDrawable(LineIcons.drawable(activity, "help", pal().sub, 18));
         help.setScaleType(ImageView.ScaleType.CENTER);
         help.setContentDescription("What " + title + " does");
+        help.setTag(HELP_TAG);
         PatchSettings patch = helpPatch;
         help.setOnClickListener(v -> sheets.showHelp(patch, setting));
-        help.setBackground(ripple());
+        // Pressed, a small circle lights up around the "?", not the button's whole wide box.
+        android.graphics.drawable.GradientDrawable dot = new android.graphics.drawable.GradientDrawable();
+        dot.setShape(android.graphics.drawable.GradientDrawable.OVAL);
+        dot.setColor(0xFFFFFFFF);
+        help.setBackground(new android.graphics.drawable.RippleDrawable(
+                android.content.res.ColorStateList.valueOf((pal().text & 0x00FFFFFF) | 0x24000000), null,
+                new android.graphics.drawable.InsetDrawable(dot, dp(8), dp(1), dp(8), dp(1))));
         LinearLayout.LayoutParams helpLp = new LinearLayout.LayoutParams(dp(44), dp(30));
         // Wider than it looks, so the "?" is easy to hit; the icon stays where it was.
         helpLp.setMarginStart(dp(-5));
@@ -2287,6 +2325,8 @@ public final class SettingsMenu {
     }
 
     private static void setEnabledRecursive(View view, boolean enabled) {
+        // A "?" keeps working while its patch is off: what an option does is worth reading first.
+        if (HELP_TAG.equals(view.getTag())) return;
         view.setEnabled(enabled);
         if (view instanceof ViewGroup) {
             ViewGroup group = (ViewGroup) view;

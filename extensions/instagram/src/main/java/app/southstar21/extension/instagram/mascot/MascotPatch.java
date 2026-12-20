@@ -70,47 +70,70 @@ public final class MascotPatch {
 
     // Look
     public static final ChoiceSetting CHARACTER = new ChoiceSetting("mascot_character", "Character",
-            "Who keeps you company.", false, characterNames(), null, 0);
+            "Who keeps you company.", false, characterNames(), null, 0)
+            .help("Who keeps you company. Each character looks and moves its own way: Mochi squishes like a "
+                    + "soft blob, Bitsy steps like a pocket game pet.");
     public static final ChoiceSetting HUE = new ChoiceSetting("mascot_hue", "Color",
-            "Its own colors, or a new shade.", false, Mascot.HUES, null, 0);
+            "Its own colors, or a new shade.", false, Mascot.HUES, null, 0)
+            .help("Its own colors, or one of six new shades of them.");
     public static final ChoiceSetting WEAR = new ChoiceSetting("mascot_wear", "Wearing",
-            "A little something on its head.", false, wearNames(), null, 0);
+            "A little something on its head.", false, wearNames(), null, 0)
+            .help("A little something on its head, like a crown, a beanie, headphones or a bow.");
     public static final IntSetting SIZE = new IntSetting("mascot_size", "Size",
-            "How big it is on screen.", false, 24, 52, "dp", () -> 36);
+            "How big it is on screen.", false, 24, 52, "dp", () -> 36)
+            .help("How big it is on screen, from a small sidekick to a big one. On Reels it's a little smaller.");
     public static final StringSetting NAME = new StringSetting("mascot_name", "Its name",
-            "What it's called. Empty for the character's name.", "The character's name", 16);
+            "What it's called. Empty for the character's name.", "The character's name", 16)
+            .help("What it's called when it says hi and in its menu. Leave it empty for the character's own "
+                    + "name.");
 
     // Home
     // Short: its row on the page shares the line with the chosen home's name, and stays one line high.
     public static final ChoiceSetting HOME = new ChoiceSetting("mascot_home", "Where it lives",
-            "Its spot on screen.", false, homeNames(), null, 0);
+            "Its spot on screen.", false, homeNames(), null, 0)
+            .help("Where it lives: standing on the bar over your tab, in a floating bubble you can park "
+                    + "anywhere, or walking along the edges of the screen.");
     public static final BooleanSetting IN_REELS = new BooleanSetting("mascot_in_reels", "Comes along to Reels",
-            "Smaller and dimmer there, never over captions or buttons.", false, true);
+            "Smaller and dimmer there, never over captions or buttons.", false, true)
+            .help("It comes along to Reels, smaller and dimmer, and keeps clear of captions and buttons. Off, "
+                    + "it waits outside Reels.")
+            .places("Reels");
 
     // Moves
     public static final IntSetting BOUNCE = new IntSetting("mascot_bounce", "Bounce",
-            "How springy its hops and squishes are.", false, 0, 100, "%", () -> 50);
+            "How springy its hops and squishes are.", false, 0, 100, "%", () -> 50)
+            .help("How springy it is when it hops, lands and squishes: calm and soft at 0, bouncy at 100.");
     public static final IntSetting FOLLOW_RANGE = new IntSetting("mascot_follow_range", "Follow range",
-            "How far it goes to look at what you tap.", false, 0, 100, "%", () -> 70);
+            "How far it goes to look at what you tap.", false, 0, 100, "%", () -> 70)
+            .help("How far it wanders over to look at what you tap. At 0 it stays where it is and only looks.");
     public static final IntSetting CHATTINESS = new IntSetting("mascot_chattiness", "Chattiness",
-            "How often it glances around and fidgets on its own.", false, 0, 100, "%", () -> 30);
+            "How often it glances around and fidgets on its own.", false, 0, 100, "%", () -> 30)
+            .help("How often it looks around, blinks and fidgets on its own while you're not touching anything.");
     public static final BooleanSetting FOLLOWS_FINGER = new BooleanSetting("mascot_follows_finger",
-            "Follows your finger", "Its eyes follow your touch, and it drifts over to what you tap.", false, true);
+            "Follows your finger", "Its eyes follow your touch, and it drifts over to what you tap.", false, true)
+            .help("Its eyes follow your finger as you touch the screen, and it drifts over to what you tap.");
     public static final BooleanSetting RUNS_WHILE_SCROLLING = new BooleanSetting("mascot_runs",
-            "Runs while you scroll", "Jogs in place, faster as you scroll faster.", false, true);
+            "Runs while you scroll", "Jogs in place, faster as you scroll faster.", false, true)
+            .help("It jogs in place while you scroll, faster as you scroll faster, and stops when you do.");
 
     // Quiet
     public static final IntSetting NAP_AFTER = new IntSetting("mascot_nap_after", "Naps after",
             "Falls asleep when nothing is touched for this long. Asleep, it draws nothing.", false,
-            5, 120, "s", () -> 20);
+            5, 120, "s", () -> 20)
+            .help("After this long without a touch it curls up and naps. Asleep it draws nothing, so it costs "
+                    + "nothing.");
     public static final BooleanSetting REACTS_TO_LIKES = new BooleanSetting("mascot_likes", "Reacts to likes",
-            "Catches a little heart when you double-tap a post.", false, true);
+            "Catches a little heart when you double-tap a post.", false, true)
+            .help("Double-tap a post to like it and the mascot catches a little heart.");
     public static final BooleanSetting REELS_YAWN = new BooleanSetting("mascot_reels_yawn",
             "Yawns after long Reels runs",
-            "One yawn and one gentle line, once per run, when it comes along to Reels.", false, true);
+            "One yawn and one gentle line, once per run, when it comes along to Reels.", false, true)
+            .help("After a long run of Reels it yawns once and says one gentle line, once per run.")
+            .places("Reels");
     public static final IntSetting REELS_MINUTES = new IntSetting("mascot_reels_minutes", "Long run",
             "How long a Reels run is before it yawns.", false, 10, 90, "min", () -> 40)
-            .shownWhen(REELS_YAWN);
+            .shownWhen(REELS_YAWN)
+            .help("How long a run of Reels lasts before it yawns.");
 
     public static final PatchSettings SETTINGS = new PatchSettings("mascot",
             "Mascot",
@@ -131,6 +154,8 @@ public final class MascotPatch {
                     new SettingsGroup("Moves", BOUNCE, FOLLOW_RANGE, CHATTINESS, FOLLOWS_FINGER,
                             RUNS_WHILE_SCROLLING, REACTS_TO_LIKES),
                     new SettingsGroup("Quiet", NAP_AFTER, REELS_YAWN, REELS_MINUTES))
+            .demos(MascotDemo::create)
+            .heroes(MascotHero::create, "A little friend on your tab bar")
             .icon(Icons.Glyph.MASCOT, 0xFFFF8FB1)
             .about("Adds a small drawn character to Instagram. It sits on the tab bar (or floats in a bubble you "
                             + "park anywhere, or walks along the edges), its eyes follow your finger, it runs while you "

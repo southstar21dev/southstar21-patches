@@ -192,8 +192,10 @@ final class BugPages {
 
     private View reportsPage() {
         LinearLayout list = ui.list();
-        list.addView(ui.title("Report a bug", "Something in a patch not working? It goes to GitHub as an issue, "
-                + "and you can follow it here, with or without an account."));
+        list.addView(app.southstar21.extension.instagram.preview.HeroHeader.build(ui.activity,
+                app.southstar21.extension.instagram.preview.PageHeroes.bugs(ui.activity), "Report a bug",
+                "Something in a patch not working? It goes to GitHub as an issue, and you can follow it here, "
+                        + "with or without an account.", null, null));
 
         View newReport = ui.iconButton("New report", ui.icon(Ui.PLUS_SMALL, Color.WHITE), Ui.PRIMARY,
                 () -> openForm(null, true));

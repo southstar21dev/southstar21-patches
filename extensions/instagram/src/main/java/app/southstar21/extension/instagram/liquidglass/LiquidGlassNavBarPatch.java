@@ -251,6 +251,7 @@ public final class LiquidGlassNavBarPatch {
                             .appliesWhen(() -> SCROLL_ACTION.get() == SCROLL_SHRINK),
                     SWITCH_AFTER_GLIDE, HAPTICS, BLUR_VIDEOS))
             .header(NavbarPreview::styleCards)
+            .heroes(LiveGlassHero::bar, "A floating tab bar, solid or glass")
             .unlisted(SOLID)
             .customize("Customize solid bar", "Color, shape and selection, with a live preview.",
                     NavbarPreview::solidCustomizer,

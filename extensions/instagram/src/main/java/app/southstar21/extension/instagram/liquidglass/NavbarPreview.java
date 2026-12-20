@@ -292,6 +292,16 @@ final class NavbarPreview extends FrameLayout {
         controller.lens().setTiltStill(true);
     }
 
+    /** Back from {@link #still()}: the feed moves and the glass draws every frame again. */
+    void unstill() {
+        if (stillFrames < 0) return;
+        feedSpeed = 1f;
+        stillFrames = -1;
+        controller.lens().setTiltStill(false);
+        controller.freeze(false);
+        feed.invalidate();
+    }
+
     private float heldSpeed = Float.NaN;
 
     /**
@@ -540,6 +550,12 @@ final class NavbarPreview extends FrameLayout {
 
     /** Selects tab {@code index}, as a tap on it would. */
     /** Whether Hide navigation buttons takes tab {@code type} (0 Home to 4 Profile) off the bar. */
+    /** In a {@link PhoneFrame}: the phone's status bar shows, so the page doesn't draw its own. */
+    boolean framed;
+
+    /** The user's profile picture as their bar shows it, for the profile tab; null: a stand-in. */
+    static android.graphics.Bitmap realAvatar;
+
     private static boolean hiddenTab(int type) {
         try {
             switch (type) {
@@ -826,11 +842,25 @@ final class NavbarPreview extends FrameLayout {
                     break;
                 default: // Profile: an avatar, ringed when selected
                     paint.setStyle(Paint.Style.FILL);
-                    if (avatar == null) {
-                        avatar = new LinearGradient(4f, 4f, 20f, 20f, 0xFFFFB86C, 0xFFFF5E8A, Shader.TileMode.CLAMP);
+                    float r = selected ? 8f : 10f;
+                    android.graphics.Bitmap real = realAvatar;
+                    if (real != null && !real.isRecycled()) {
+                        // The user's own picture, from their bar.
+                        android.graphics.BitmapShader picture = new android.graphics.BitmapShader(real,
+                                Shader.TileMode.CLAMP, Shader.TileMode.CLAMP);
+                        android.graphics.Matrix m = new android.graphics.Matrix();
+                        float k = 2f * r / Math.min(real.getWidth(), real.getHeight());
+                        m.setScale(k, k);
+                        m.postTranslate(12f - real.getWidth() * k / 2f, 12f - real.getHeight() * k / 2f);
+                        picture.setLocalMatrix(m);
+                        paint.setShader(picture);
+                    } else {
+                        if (avatar == null) {
+                            avatar = new LinearGradient(4f, 4f, 20f, 20f, 0xFFFFB86C, 0xFFFF5E8A, Shader.TileMode.CLAMP);
+                        }
+                        paint.setShader(avatar);
                     }
-                    paint.setShader(avatar);
-                    canvas.drawCircle(12f, 12f, selected ? 8f : 10f, paint);
+                    canvas.drawCircle(12f, 12f, r, paint);
                     if (selected) {
                         paint.setShader(null);
                         paint.setStyle(Paint.Style.STROKE);
