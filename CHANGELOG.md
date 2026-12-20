@@ -1,3 +1,32 @@
+## [1.8.0-dev.11](https://github.com/southstar21dev/southstar21-patches/compare/v1.8.0-dev.10...v1.8.0-dev.11) (2026-12-20)
+
+### 🐛 Bug Fixes
+
+* **Instagram - Liquid Glass:** Reels comments show their glass again over a full height reel instead of a black sheet ([4cb2ac4](https://github.com/southstar21dev/southstar21-patches/commit/4cb2ac46cbd108fb44ca9dd54e9b698cac754bf3)), refs [#134](https://github.com/southstar21dev/southstar21-patches/issues/134) [#109](https://github.com/southstar21dev/southstar21-patches/issues/109)
+* **Instagram - Liquid Glass:** Reels opened from a chat get the glass too, full screen under a glass reply field ([1347d41](https://github.com/southstar21dev/southstar21-patches/commit/1347d4137d0c7bb3dfa086c8fa28d9a73733f5e6)), refs [#136](https://github.com/southstar21dev/southstar21-patches/issues/136)
+* **Instagram - Liquid Glass:** The GIF picker in the comments is glass too, and the comments keep their glass after it ([d403f0c](https://github.com/southstar21dev/southstar21-patches/commit/d403f0c541b8e0c67d6d2456694ee57174fac7b2)), refs [#136](https://github.com/southstar21dev/southstar21-patches/issues/136)
+* **Instagram - Look:** Look's icon flies from its row into the page and back, like the other patches' icons ([28a6d0f](https://github.com/southstar21dev/southstar21-patches/commit/28a6d0f9d18fbcc8bdb2f47e612b9f000789e273))
+* **Instagram - Navigation bar:** Instagram's own collapsing tab bar no longer drags the bar off to the left as it shrinks ([23cd68f](https://github.com/southstar21dev/southstar21-patches/commit/23cd68f2a39c57426e1af978c6ea942a02b355c3)), refs [#127](https://github.com/southstar21dev/southstar21-patches/issues/127)
+* **Instagram - Navigation bar:** Reels reach the screen's bottom behind the bar with the gesture hint hidden ([de0d1bb](https://github.com/southstar21dev/southstar21-patches/commit/de0d1bbf7ace80200899e819cb42b5e52a570031)), refs [#133](https://github.com/southstar21dev/southstar21-patches/issues/133)
+* **Instagram - Navigation bar:** Switching between Solid and Liquid Glass answers at once and fades over smoothly, and the bar in the header comes in as the page lands ([cbcdf3e](https://github.com/southstar21dev/southstar21-patches/commit/cbcdf3e299884f3e9b82e882c1835ac49635c5d0))
+* **Instagram - Settings menu:** Pressed rows light up right to their card's edges, switches stay put when a setting changes, and the round buttons at the top all match ([0eaa8c5](https://github.com/southstar21dev/southstar21-patches/commit/0eaa8c5e87f1524d0c6a83f5f3a617435370ec8f))
+* **YouTube Music - Settings menu:** Pressed rows light up right to their card's edges ([8f28bca](https://github.com/southstar21dev/southstar21-patches/commit/8f28bca3817be5e7c4f67e81b7ce23eb6fd26548))
+* **YouTube Music - Settings menu:** Switches stay put when a setting changes, the "?" sits right by its name, and the round buttons at the top all match ([59186ec](https://github.com/southstar21dev/southstar21-patches/commit/59186ec44e0972052aed5516eb970d4a8f5be23b))
+
+### ✨ New Features
+
+* **Instagram - Liquid Glass:** The Liquid Glass and Look studios show their previews in a phone shaped like your own ([c344312](https://github.com/southstar21dev/southstar21-patches/commit/c34431219478f571545929158e918bcb4b68c88d))
+* **Instagram - Liquid Glass:** The Liquid Glass page lists every place the glass can be, each with its own page ([04d6062](https://github.com/southstar21dev/southstar21-patches/commit/04d6062963bdc7aebd69118b16aad7ea85eb9e44))
+* **Instagram - Look:** The Look page is a home page with a page for each part ([85fb282](https://github.com/southstar21dev/southstar21-patches/commit/85fb28276ecff8fc308b0aa042d61f6f3a7863ea))
+* **Instagram - Settings menu:** A Performance page for older phones, with a lighter settings menu and a shortcut to the Solid bar ([75c00f6](https://github.com/southstar21dev/southstar21-patches/commit/75c00f6eaf2afccc1ba632dbdfb5b01209d93f41))
+* **Instagram - Settings menu:** Every settings page opens with its own animated header, and every option has a "?" with a live demo of what it does ([242eced](https://github.com/southstar21dev/southstar21-patches/commit/242ecedb834ad728ccfa68aa32a8324b35eefffc))
+* **YouTube Music - Settings menu:** A Performance page for older phones, with a lighter settings menu and a shortcut to Lightweight glass ([47c5a75](https://github.com/southstar21dev/southstar21-patches/commit/47c5a754186c771a56c985eb18418978816ad307))
+* **YouTube Music - Settings menu:** Every settings page opens with its own animated header, and every option's "?" shows a live demo of what it does ([2d11f69](https://github.com/southstar21dev/southstar21-patches/commit/2d11f69c058ffc43ab5a238a8608de6aa01d28f3))
+
+### 🔧 Improvements
+
+* **Instagram - Look:** The Look page opens without a stutter ([3c73cc4](https://github.com/southstar21dev/southstar21-patches/commit/3c73cc4b001db427547ee8a27c7d44e42d99cf8d))
+
 ## [1.8.0-dev.10](https://github.com/southstar21dev/southstar21-patches/compare/v1.8.0-dev.9...v1.8.0-dev.10) (2026-12-18)
 
 ### ✨ New Features
