@@ -20,6 +20,7 @@ import app.southstar21.extension.instagram.BuildConfig;
 import app.southstar21.extension.instagram.InstagramHooks;
 import app.southstar21.extension.instagram.liquidglass.LiquidGlassNavBarPatch;
 import app.southstar21.extension.instagram.settings.Settings;
+import app.southstar21.extension.shared.settings.Tr;
 
 /**
  * Settings of other patch sources that are known to break these patches, found by patching
@@ -45,21 +46,27 @@ public final class Compatibility {
 
     /** The other patch sets people combine with these. */
     public enum Source {
-        HUSHGRAM("HushGram", "Tested with HushGram 0.0.26 on Instagram " + PATCHED_RELEASE + ".",
+        HUSHGRAM("HushGram", "Tested with HushGram 0.0.26 on Instagram %s.", PATCHED_RELEASE,
                 "Its settings open from the top of Instagram's Settings and activity."),
-        PIKO("Piko", "Tested with Piko 3.12.0 on Instagram " + PIKO_TESTED_ON + ".",
+        PIKO("Piko", "Tested with Piko 3.12.0 on Instagram %s.", PIKO_TESTED_ON,
                 "Its settings open from Instagram's Settings and activity.");
 
         public final String title;
-        /** Which versions the list was made with. */
-        public final String tested;
+        /** Which versions the list was made with, %s for the Instagram version. */
+        private final String tested, testedOn;
         /** Where its settings are, for when they can't be opened from here. */
         public final String settingsHint;
 
-        Source(String title, String tested, String settingsHint) {
+        Source(String title, String tested, String testedOn, String settingsHint) {
             this.title = title;
             this.tested = tested;
+            this.testedOn = testedOn;
             this.settingsHint = settingsHint;
+        }
+
+        /** Which versions the list was made with, in the menu's language. */
+        public String tested() {
+            return Tr.f(tested, testedOn);
         }
 
         /** Whether its patches are in this Instagram. */
@@ -121,7 +128,7 @@ public final class Compatibility {
 
         /** Where to turn it off, e.g. "HushGram settings > Liquid glass > Glass tab bar". */
         public String where() {
-            return source.title + " settings > " + section + " > " + setting;
+            return Tr.f("%s settings", source.title) + " > " + section + " > " + setting;
         }
 
         boolean active() {
@@ -264,10 +271,9 @@ public final class Compatibility {
                         "With Reels glass on, reels run on behind our bar and their caption sits just "
                                 + "above it, so HushGram's space does nothing. Turn Reels glass off to use it."),
                 new Note(p, "Instagram version", "All patches",
-                        "Piko supports Instagram " + PIKO_RELEASE + ", these patches " + PATCHED_RELEASE + ". On "
-                                + PATCHED_RELEASE + " Piko's Add settings fails, "
+                        "Piko supports Instagram %1$s, these patches %2$s. On %2$s Piko's Add settings fails, "
                                 + "even without these patches, and every Piko patch with it.",
-                        "On " + PIKO_RELEASE + " both patch together, in either order, and nothing clashes."),
+                        "On %1$s both patch together, in either order, and nothing clashes."),
                 new Note(p, "Custom emoji font", NAVIGATION_BAR,
                         "Piko's font patch refused to patch next to the Navigation bar's preview.",
                         "Fixed: the preview leaves alone what Piko counts. Both patch in either order.")
@@ -282,6 +288,11 @@ public final class Compatibility {
     }
 
     /** The notes about {@code source}. */
+    /** A note's text in the menu's language, with the Instagram versions filled in. */
+    public static String noteText(String text) {
+        return Tr.f(text, PIKO_RELEASE, PATCHED_RELEASE);
+    }
+
     public static List<Note> notes(Source source) {
         List<Note> list = new ArrayList<>();
         for (Note note : notes()) if (note.source == source) list.add(note);
@@ -439,25 +450,25 @@ public final class Compatibility {
                 // Android cuts a toast off after two lines, so it stays short.
                 String message;
                 if (!yields.isEmpty() && !active.isEmpty()) {
-                    message = (active.size() + yields.size()) + " settings overlap with other patches. Pick whose "
-                            + "to keep in Compatibility.";
+                    message = Tr.f("%s settings overlap with other patches. Pick whose to keep in Compatibility.",
+                            active.size() + yields.size());
                 } else if (yields.size() == 1) {
                     Yields.Yield yield = yields.get(0);
                     message = yield.toastText();
                 } else if (!yields.isEmpty()) {
-                    message = yields.size() + " settings overlap with other patches. Pick whose to keep in "
-                            + "Compatibility.";
+                    message = Tr.f("%s settings overlap with other patches. Pick whose to keep in Compatibility.",
+                            yields.size());
                 } else if (sources.size() > 1) {
-                    message = active.size() + " settings of other patches clash with southstar21 Patches. "
-                            + "See Compatibility.";
+                    message = Tr.f("%s settings of other patches clash with southstar21 Patches. See Compatibility.",
+                            active.size());
                 } else if (active.size() == 1) {
-                    message = "A " + active.get(0).source.title
-                            + " setting clashes with southstar21 Patches. See Compatibility.";
+                    message = Tr.f("A %s setting clashes with southstar21 Patches. See Compatibility.",
+                            active.get(0).source.title);
                 } else {
-                    message = active.size() + " " + active.get(0).source.title
-                            + " settings clash with southstar21 Patches. See Compatibility.";
+                    message = Tr.f("%1$s %2$s settings clash with southstar21 Patches. See Compatibility.",
+                            active.size(), active.get(0).source.title);
                 }
-                Toast.makeText(activity, message, Toast.LENGTH_LONG).show();
+                Toast.makeText(activity, Tr.t(message), Toast.LENGTH_LONG).show();
             } catch (Throwable t) {
                 Log.e(InstagramHooks.TAG, "Compatibility check failed", t);
             }

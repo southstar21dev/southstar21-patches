@@ -39,6 +39,7 @@ import app.southstar21.extension.instagram.settings.Setting;
 import app.southstar21.extension.instagram.ui.StudioBase;
 import app.southstar21.extension.shared.settings.SpringSwitch;
 import app.southstar21.extension.instagram.ui.Restart;
+import app.southstar21.extension.shared.settings.Tr;
 
 /**
  * The Liquid Glass page (the Glass studio): the real glass of the header, Reels, the share menu and
@@ -494,13 +495,13 @@ final class GlassStudio extends StudioBase {
         list.addView(heading("Where it shows", ""));
         LinearLayout places = card();
         tabRow = openRow("tabs", "Tab bar", null, this::openGarage);
-        tabRow.setContentDescription("Tab bar, opens the Glass garage");
+        tabRow.setContentDescription(Tr.t("Tab bar, opens the Glass garage"));
         places.addView(tabRow);
         for (int i = 0; i <= CHATS; i++) {
             final int which = i;
             BooleanSetting on = i == CHATS ? LiquidGlassNavBarPatch.GLASS_CHATS : ON[i];
             placeRows[i] = openRow(PAGE_ICONS[i], PAGE_NAMES[i], syncedSwitch(on, PAGE_NAMES[i]), () -> openPart(which));
-            placeRows[i].setContentDescription(PAGE_NAMES[i] + ", opens its page");
+            placeRows[i].setContentDescription(Tr.f("%s, opens its page", Tr.t(PAGE_NAMES[i])));
             places.addView(placeRows[i]);
         }
         SpringSwitch edges = syncedSwitch(LiquidGlassNavBarPatch.FROSTED_EDGES, "Screen edges");
@@ -573,7 +574,7 @@ final class GlassStudio extends StudioBase {
         SpringSwitch sw = new SpringSwitch(activity, p.dark, p.accent);
         sw.setChecked(b(s), false);
         sw.setListener(checked -> put(s, checked ? 1 : 0));
-        sw.setContentDescription(name);
+        sw.setContentDescription(Tr.t(name));
         List<SpringSwitch> list = switches.get(s);
         if (list == null) {
             list = new ArrayList<>();
@@ -595,9 +596,9 @@ final class GlassStudio extends StudioBase {
     /** The title's line, the Apply button and the master card, from the draft. */
     private void updateStatus() {
         int count = changes();
-        subtitle.setText(count == 0 ? "Glass on the header, Reels, sheets and chats. Most of it shows right away."
-                : count + (count == 1 ? " change" : " changes") + " not applied yet");
-        apply.setText(count == 0 ? "Apply" : "Apply " + count + (count == 1 ? " change" : " changes"));
+        subtitle.setText(count == 0 ? Tr.t("Glass on the header, Reels, sheets and chats. Most of it shows right away.")
+                : Tr.n(count, "1 change not applied yet", "%s changes not applied yet"));
+        apply.setText(count == 0 ? Tr.t("Apply") : Tr.n(count, "Apply 1 change", "Apply %s changes"));
         apply.setTextColor(count == 0 ? p.sub : Color.WHITE);
         apply.setBackground(Fluid.pill(count == 0 ? p.idle : p.accent));
     }
@@ -615,10 +616,10 @@ final class GlassStudio extends StudioBase {
                 : b(LiquidGlassNavBarPatch.CHATS_BLUR) ? "Top and message bars, messages blurred" : "Top and message bars");
         setRowValue(edgesRow, b(LiquidGlassNavBarPatch.FROSTED_EDGES) ? "Home and Search, top and bottom" : "Off");
         List<String> own = new ArrayList<>();
-        for (int i = 0; i < 4; i++) if (b(GlassLook.PART_OWN[i])) own.add(NAMES[i]);
-        feelNote.setText(own.isEmpty() ? "Every place uses this feel. Chats take the header's."
-                : join(own) + (own.size() == 1 ? " has" : " have") + " a feel of its own, set on "
-                + (own.size() == 1 ? "its page." : "their pages."));
+        for (int i = 0; i < 4; i++) if (b(GlassLook.PART_OWN[i])) own.add(Tr.t(NAMES[i]));
+        feelNote.setText(own.isEmpty() ? Tr.t("Every place uses this feel. Chats take the header's.")
+                : Tr.f(own.size() == 1 ? "%s has a feel of its own, set on its page."
+                : "%s have a feel of its own, set on their pages.", Tr.list(own)));
     }
 
     private String ownSub(int part) {
@@ -632,43 +633,33 @@ final class GlassStudio extends StudioBase {
         List<String> on = new ArrayList<>();
         switch (part) {
             case GlassLook.HEADER:
-                on.add(b(GlassLook.EDGE_ONLY) ? "Edge only" : "Reach " + v(GlassLook.HEADER_REACH));
-                if (b(LiquidGlassNavBarPatch.GLASS_HEADER_BUTTONS)) on.add("glass buttons");
-                if (b(LiquidGlassNavBarPatch.WHITE_HEADER_TITLE)) on.add("white title");
+                on.add(b(GlassLook.EDGE_ONLY) ? Tr.t("Edge only") : Tr.f("Reach %s", v(GlassLook.HEADER_REACH)));
+                if (b(LiquidGlassNavBarPatch.GLASS_HEADER_BUTTONS)) on.add(Tr.t("glass buttons"));
+                if (b(LiquidGlassNavBarPatch.WHITE_HEADER_TITLE)) on.add(Tr.t("white title"));
                 break;
             case GlassLook.REELS:
-                on.add(b(LiquidGlassNavBarPatch.REELS_FULL_SCREEN) ? "Full screen" : "Under the clock");
-                if (b(LiquidGlassNavBarPatch.REELS_FROSTED_STRIP)) on.add("frosted strip");
-                if (b(LiquidGlassNavBarPatch.REELS_GLASS_SEEK)) on.add("glass seek bar");
+                on.add(Tr.t(b(LiquidGlassNavBarPatch.REELS_FULL_SCREEN) ? "Full screen" : "Under the clock"));
+                if (b(LiquidGlassNavBarPatch.REELS_FROSTED_STRIP)) on.add(Tr.t("frosted strip"));
+                if (b(LiquidGlassNavBarPatch.REELS_GLASS_SEEK)) on.add(Tr.t("glass seek bar"));
                 break;
             case GlassLook.SHARE:
-                on.add("Roundness " + v(GlassLook.SHARE_ROUND));
-                if (b(GlassLook.SHARE_BUTTONS)) on.add("glass buttons");
+                on.add(Tr.f("Roundness %s", v(GlassLook.SHARE_ROUND)));
+                if (b(GlassLook.SHARE_BUTTONS)) on.add(Tr.t("glass buttons"));
                 break;
             default:
-                on.add("Roundness " + v(GlassLook.COMMENTS_ROUND));
-                if (b(GlassLook.COMMENTS_FIELD)) on.add("glass text field");
+                on.add(Tr.f("Roundness %s", v(GlassLook.COMMENTS_ROUND)));
+                if (b(GlassLook.COMMENTS_FIELD)) on.add(Tr.t("glass text field"));
                 break;
         }
-        if (b(GlassLook.PART_OWN[part])) on.add("own feel");
-        return join(on);
-    }
-
-    /** The words given, with commas and an "and" before the last. */
-    private static String join(List<String> words) {
-        StringBuilder out = new StringBuilder();
-        for (int i = 0; i < words.size(); i++) {
-            if (i > 0) out.append(i == words.size() - 1 ? " and " : ", ");
-            out.append(words.get(i));
-        }
-        return out.toString();
+        if (b(GlassLook.PART_OWN[part])) on.add(Tr.t("own feel"));
+        return Tr.list(on);
     }
 
     /** The tab bar's editor, the Glass garage, while the bar is Liquid Glass. */
     private void openGarage() {
         if (!LiquidGlassNavBarPatch.SETTINGS.isActive() || LiquidGlassNavBarPatch.solidNow()) {
-            android.widget.Toast.makeText(activity, "The tab bar isn't glass now. Pick Liquid Glass on the "
-                    + "Navigation bar page to tune it here.", android.widget.Toast.LENGTH_LONG).show();
+            android.widget.Toast.makeText(activity, Tr.t("The tab bar isn't glass now. Pick Liquid Glass on the "
+                    + "Navigation bar page to tune it here."), android.widget.Toast.LENGTH_LONG).show();
             return;
         }
         GlassGarage.open(activity, null, () -> {
@@ -794,7 +785,7 @@ final class GlassStudio extends StudioBase {
         preview.setScaleY(scale);
         clip.addView(preview, new FrameLayout.LayoutParams(dp(300), dp(554)));
         frame.addView(clip, new FrameLayout.LayoutParams(dp(142), dp(262)));
-        frame.setContentDescription(NAMES[which] + " preview");
+        frame.setContentDescription(Tr.f("%s preview", Tr.t(NAMES[which])));
         holder.addView(frame, new FrameLayout.LayoutParams(dp(150), dp(270), Gravity.CENTER_HORIZONTAL));
         return holder;
     }
@@ -942,7 +933,7 @@ final class GlassStudio extends StudioBase {
             PhoneFrame phone = new PhoneFrame(activity, screen, p.dark, dp(266), dp(300));
             phone.setElevation(dp(10));
             frame.addView(phone, new FrameLayout.LayoutParams(phone.fullWidth(), dp(266), Gravity.CENTER));
-            frame.setContentDescription(NAMES[i] + " preview");
+            frame.setContentDescription(Tr.f("%s preview", Tr.t(NAMES[i])));
             frames[i] = frame;
             box.addView(frame, new FrameLayout.LayoutParams(dp(150), dp(270), Gravity.TOP | Gravity.CENTER_HORIZONTAL));
         }
@@ -1059,7 +1050,7 @@ final class GlassStudio extends StudioBase {
 
     /** The name and the dots for {@code which}, also while it's only being dragged to. */
     private void showName(int which) {
-        partName.setText(NAMES[which]);
+        partName.setText(Tr.t(NAMES[which]));
         markDots(which);
     }
 
@@ -1116,7 +1107,7 @@ final class GlassStudio extends StudioBase {
         ImageView i = new ImageView(activity);
         i.setImageDrawable(Fluid.icon(activity, icon, p.icon, 20));
         b.addView(i, new FrameLayout.LayoutParams(dp(20), dp(20), Gravity.CENTER));
-        b.setContentDescription(description);
+        b.setContentDescription(Tr.t(description));
         b.setClickable(true);
         b.setOnClickListener(v -> {
             v.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK);
@@ -1139,22 +1130,22 @@ final class GlassStudio extends StudioBase {
         TextView label = Fluid.text(activity, "Hold to compare", 14, p.text, Fluid.BOLD);
         label.setPaddingRelative(dp(8), 0, 0, 0);
         b.addView(label);
-        b.setContentDescription("Hold to compare with Instagram's own look");
+        b.setContentDescription(Tr.t("Hold to compare with Instagram's own look"));
         // TalkBack can't hold: its double tap shows Instagram's own look, and the next one goes back.
         b.setOnClickListener(v -> {
             setComparing(!comparing);
-            label.setText(comparing ? "Instagram's own" : "Hold to compare");
+            label.setText(Tr.t(comparing ? "Instagram's own" : "Hold to compare"));
         });
         b.setOnTouchListener((v, e) -> {
             int action = e.getActionMasked();
             if (action == MotionEvent.ACTION_DOWN) {
                 v.animate().scaleX(0.94f).scaleY(0.9f).setDuration(Motion.FAST).setInterpolator(Motion.EASE).start();
                 setComparing(true);
-                label.setText("Instagram's own");
+                label.setText(Tr.t("Instagram's own"));
             } else if (action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_CANCEL) {
                 v.animate().scaleX(1f).scaleY(1f).setDuration(Motion.STANDARD).setInterpolator(Motion.EASE).start();
                 setComparing(false);
-                label.setText("Hold to compare");
+                label.setText(Tr.t("Hold to compare"));
             }
             return true;
         });
@@ -1206,7 +1197,7 @@ final class GlassStudio extends StudioBase {
             name.setPadding(0, dp(8), 0, 0);
             tile.addView(name);
             tile.setTag(new Object[]{style, chip, name});
-            tile.setContentDescription((String) style[0] + " style");
+            tile.setContentDescription(Tr.f("%s style", Tr.t((String) style[0])));
             tile.setClickable(true);
             tile.setOnClickListener(v -> {
                 v.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK);

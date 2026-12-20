@@ -62,7 +62,9 @@ public class SettingKeysTest {
             "int notification_lock_wallpaper_style 0",
             "int notification_lock_wallpaper_effect 0",
             "string home_hidden_shelves ",
-            "string home_seen_shelves ");
+            "string home_seen_shelves ",
+            // Read as the settings load, to show the menu in its language.
+            "string menu_language system");
 
     /** The menu's settings, key and default (for a choice, the stored value). */
     private static final Map<String, Object> MENU = new LinkedHashMap<>();

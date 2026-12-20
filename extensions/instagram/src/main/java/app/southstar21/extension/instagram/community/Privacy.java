@@ -13,19 +13,28 @@ final class Privacy {
      * change: everyone who agreed to an older one is asked again before anything more is sent.
      */
     static final int VERSION = 4;
-    static final String UPDATED = "11 December 2026";
+    static final String UPDATED = "11 December 2026"; // i18n: skip
+
+    /** {@link #UPDATED}, written in the menu's language. */
+    static String updated() {
+        try {
+            java.util.Date d = new java.text.SimpleDateFormat("d MMMM yyyy", java.util.Locale.ENGLISH).parse(UPDATED);
+            return new java.text.SimpleDateFormat("d MMMM yyyy", app.southstar21.extension.shared.settings.Tr.locale())
+                    .format(d);
+        } catch (Exception e) {
+            return UPDATED;
+        }
+    }
 
     /**
      * One policy and one agreement for both: what agreeing turns on, and how to take it back. Shown
-     * above the sections, with {@link #LEAVE}.
+     * above the sections, with {@link #LEAVE_HOW}.
      */
     static final String INTRO = "One policy and one agreement for Community themes and bug reports. Agreeing "
             + "turns on both; Stop using Community, in Community's Profile, takes the agreement back and turns off both.";
-    /** {@link #LEAVE} without its first words, under a panel titled "You can always leave". */
+    /** How to leave, under a panel titled "You can always leave". */
     static final String LEAVE_HOW = "Turn off bug reports and Community whenever you like, in Community's Profile. "
             + "Nothing more is sent after that. Have an account? Delete it there too, with everything you shared.";
-    static final String LEAVE = "You can always leave: " + Character.toLowerCase(LEAVE_HOW.charAt(0))
-            + LEAVE_HOW.substring(1);
 
     static final String REPO = "https://github.com/southstar21dev/southstar21-patches-community";
     static final String ON_GITHUB = REPO + "/blob/main/PRIVACY.md";

@@ -34,6 +34,7 @@ import app.southstar21.extension.shared.settings.SystemColors;
 import java.util.HashMap;
 import java.util.Map;
 import app.southstar21.extension.shared.settings.Fluid;
+import app.southstar21.extension.shared.settings.Tr;
 
 /** The cards around the bar preview on the Navigation bar page: the style cards, the garage card, the solid bar's customizer and the starter build cards. */
 final class PreviewCards {
@@ -61,8 +62,8 @@ final class PreviewCards {
             boolean chosen = isSolid == solid;
             PresetCard card = new PresetCard(activity, names[i], NavbarStyle.withOverrides(look), dark, chosen);
             // Solid draws a fraction of what the glass does every frame.
-            card.setContentDescription(names[i] + " style, " + (isSolid ? "lightest on older phones"
-                    : "for newer, faster phones") + (chosen ? ", chosen" : ""));
+            card.setContentDescription(Tr.f("%s style", Tr.t(names[i])) + ", " + Tr.t(isSolid ? "lightest on older phones"
+                    : "for newer, faster phones") + (chosen ? Tr.t(", chosen") : ""));
             card.setOnClickListener(v -> {
                 if (LiquidGlassNavBarPatch.SOLID.get() == isSolid) return;
                 // The tap answers at once: the ring and the check move to this card. The page,
@@ -82,12 +83,12 @@ final class PreviewCards {
         column.addView(comingSoonCard(activity, ui, dark));
 
         TextView note = new TextView(activity);
-        note.setText(solid
+        note.setText(Tr.t(solid
                 ? "A plain bar floating over the page. Nothing behind it is blurred or bent, so it's by far the "
                 + "lightest on the phone. Recommended for older phones."
                 : "Glass like iOS 26: what's behind the bar is blurred and bent at its edges, redrawn as the "
                 + "page under it moves. "
-                + "It's the heaviest look; on an older phone, Solid runs much smoother.");
+                + "It's the heaviest look; on an older phone, Solid runs much smoother."));
         note.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13);
         note.setTextColor(new app.southstar21.extension.shared.settings.Fluid.Palette(dark).sub);
         note.setLineSpacing(0, 1.15f);
@@ -126,9 +127,9 @@ final class PreviewCards {
                 ViewGroup.LayoutParams.WRAP_CONTENT);
         soonLp.setMarginStart(ui.dp(10));
         card.addView(soon, soonLp);
-        card.setContentDescription("Material 3 Expressive style, coming soon");
+        card.setContentDescription(Tr.t("Material 3 Expressive style, coming soon"));
         card.setOnClickListener(v -> android.widget.Toast.makeText(activity,
-                "Material 3 Expressive is coming soon", android.widget.Toast.LENGTH_SHORT).show());
+                Tr.t("Material 3 Expressive is coming soon"), android.widget.Toast.LENGTH_SHORT).show());
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.WRAP_CONTENT);
         lp.topMargin = ui.dp(10);
@@ -231,9 +232,10 @@ final class PreviewCards {
         titleRow.addView(fresh, freshLp);
         labels.addView(titleRow);
         String preset = NavbarStyle.presetMatching(NavbarStyle.storedValues());
-        String summary = (preset != null ? preset + ": blur " : "Blur ") + LiquidGlassNavBarPatch.BLUR_RADIUS.get()
-                + ", refraction " + LiquidGlassNavBarPatch.REFRACTION.get()
-                + ", edge colors " + LiquidGlassNavBarPatch.EDGE_COLORS.get();
+        String values = Tr.f("blur %1$s, refraction %2$s, edge colors %3$s", LiquidGlassNavBarPatch.BLUR_RADIUS.get(),
+                LiquidGlassNavBarPatch.REFRACTION.get(), LiquidGlassNavBarPatch.EDGE_COLORS.get());
+        String summary = preset != null ? Tr.t(preset) + ": " + values
+                : values.isEmpty() ? values : values.substring(0, 1).toUpperCase(Tr.locale()) + values.substring(1);
         TextView sub = app.southstar21.extension.shared.settings.Fluid.text(activity, summary, 13, pal.sub,
                 Typeface.DEFAULT);
         sub.setLineSpacing(0, 1.15f);
@@ -248,7 +250,7 @@ final class PreviewCards {
         foot.addView(chevron, chevronLp);
         card.addView(foot);
 
-        card.setContentDescription("Glass garage. Tune the glass bar on a live preview. " + summary);
+        card.setContentDescription(Tr.t("Glass garage. Tune the glass bar on a live preview.") + " " + summary);
         android.view.animation.PathInterpolator settle = new android.view.animation.PathInterpolator(0.25f, 1f, 0.35f, 1f);
         card.setOnTouchListener((v, e) -> {
             int a = e.getActionMasked();
@@ -341,10 +343,10 @@ final class PreviewCards {
                 }
             }
         };
-        pause.setContentDescription(paused ? "Play" : "Pause");
+        pause.setContentDescription(Tr.t(paused ? "Play" : "Pause"));
         pause.setOnClickListener(v -> {
             paused = !paused;
-            v.setContentDescription(paused ? "Play" : "Pause");
+            v.setContentDescription(Tr.t(paused ? "Play" : "Pause"));
             v.invalidate();
         });
         Fluid.press(pause, 0.9f, 0.84f);
@@ -370,8 +372,8 @@ final class PreviewCards {
         themeIcon.setImageDrawable(new GlassGarage.HalfMoon(pal.icon));
         themeIcon.setRotation(preview.isDark() ? 0f : 180f);
         theme.addView(themeIcon, new FrameLayout.LayoutParams(ui.dp(20), ui.dp(20), Gravity.CENTER));
-        Runnable describe = () -> theme.setContentDescription("Preview in " + (preview.isDark() ? "dark" : "light")
-                + " mode. Switches to " + (preview.isDark() ? "light." : "dark."));
+        Runnable describe = () -> theme.setContentDescription(Tr.t(preview.isDark()
+                ? "Preview in dark mode. Switches to light." : "Preview in light mode. Switches to dark."));
         describe.run();
         theme.setOnClickListener(v -> {
             v.performHapticFeedback(android.view.HapticFeedbackConstants.CLOCK_TICK);
@@ -396,7 +398,7 @@ final class PreviewCards {
         TextView holdText = Fluid.text(activity, "Stock", 13, pal.text, Fluid.BOLD);
         holdText.setPaddingRelative(ui.dp(6), 0, 0, 0);
         hold.addView(holdText);
-        hold.setContentDescription("Hold to see the default look");
+        hold.setContentDescription(Tr.t("Hold to see the default look"));
         // TalkBack can't hold: its double tap shows the default look, and the next one goes back.
         hold.setOnClickListener(v -> preview.comparing = !preview.comparing);
         hold.setOnTouchListener((v, event) -> {
@@ -502,7 +504,7 @@ final class PreviewCards {
             this.density = activity.getResources().getDisplayMetrics().density;
             text.setTextSize(13 * density);
             text.setTextAlign(Paint.Align.CENTER);
-            setContentDescription(name + " preset");
+            setContentDescription(Tr.f("%s preset", Tr.t(name)));
         }
 
         void setDark(boolean dark) {

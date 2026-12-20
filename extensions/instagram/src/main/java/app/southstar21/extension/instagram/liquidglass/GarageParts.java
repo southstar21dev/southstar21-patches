@@ -37,6 +37,7 @@ import app.southstar21.extension.instagram.liquidglass.GlassGarage.Part;
 import app.southstar21.extension.instagram.liquidglass.GlassGarage.Scrub;
 import app.southstar21.extension.instagram.liquidglass.GlassGarage.Mask;
 import app.southstar21.extension.instagram.liquidglass.GlassGarage.ScrubHost;
+import app.southstar21.extension.shared.settings.Tr;
 
 /** The garage's Tune card: the categories and each part's card (slider, switch, choice, tint swatches) with its marks and notes. */
 final class GarageParts {
@@ -52,16 +53,17 @@ final class GarageParts {
     /** The setting whose value is being typed, or null. */
     private Part typing;
 
-    private static final String SLIDERS_NOTE = " The mark on each slider is stock. Tap a value to type one.";
+    private static final String SLIDERS_NOTE = "The mark on each slider is stock. Tap a value to type one.";
     private static final String[] NOTES = {
-            "Blur needs Android 12; refraction, and vibrancy with it, Android 13." + SLIDERS_NOTE,
-            "Clear edge shows in dark mode and end glare in light: touching one switches the stage."
-                    + SLIDERS_NOTE,
+            "Blur needs Android 12; refraction, and vibrancy with it, Android 13.",
+            "Clear edge shows in dark mode and end glare in light: touching one switches the stage.",
             "Slide across the colors to preview each, and let go on the one you want. Custom opens a color wheel.",
-            "Sizes are in dp, like the rest of Android." + SLIDERS_NOTE,
-            "Tap the tabs on the stage to move the selection." + SLIDERS_NOTE,
-            "Press and hold a tab on the stage to feel it." + SLIDERS_NOTE,
+            "Sizes are in dp, like the rest of Android.",
+            "Tap the tabs on the stage to move the selection.",
+            "Press and hold a tab on the stage to feel it.",
     };
+    /** Which of {@link #NOTES} end with {@link #SLIDERS_NOTE}: the categories with sliders. */
+    private static final boolean[] SLIDERS = {true, true, false, true, true, true};
 
     View categories() {
         FrameLayout box = new FrameLayout(garage.activity);
@@ -87,7 +89,8 @@ final class GarageParts {
         for (Part part : garage.parts.get(index)) garage.partsList.addView(partView(part));
         // The new settings' texts and warnings come from the draft as it is now.
         for (Runnable r : garage.refreshers) r.run();
-        footnote.setText(NOTES[Math.min(index, NOTES.length - 1)]);
+        int note = Math.min(index, NOTES.length - 1);
+        footnote.setText(Tr.t(NOTES[note]) + (SLIDERS[note] ? " " + Tr.t(SLIDERS_NOTE) : ""));
         // Keep the category row in view: back up to it if the old category was scrolled past it.
         int top = garage.categoryRow.getTop() - garage.stageCover();
         if (garage.partsScroll.getScrollY() > top) garage.partsScroll.smoothScrollTo(0, Math.max(0, top));
@@ -134,7 +137,7 @@ final class GarageParts {
                 : part.minSdk == 33 ? "13" : String.valueOf(part.minSdk)) + "+", 10, Color.WHITE, Fluid.BOLD);
         b.setBackground(Fluid.pill(garage.warn));
         b.setPadding(dp(7), dp(2), dp(7), dp(2));
-        b.setContentDescription("Needs a newer Android, so it won't show on this phone");
+        b.setContentDescription(Tr.t("Needs a newer Android, so it won't show on this phone"));
         return b;
     }
 
@@ -166,7 +169,7 @@ final class GarageParts {
                 canvas.drawPath(tri, p);
             }
         };
-        play.setContentDescription("Show what " + s.title + " does");
+        play.setContentDescription(Tr.f("Show what %s does", Tr.t(s.title)));
         play.setOnClickListener(v -> garage.playButtons.startSweep(part, s));
         Fluid.press(play, 0.9f, 0.84f);
         garage.refreshers.add(play::invalidate);
@@ -216,10 +219,10 @@ final class GarageParts {
             blp.setMarginEnd(dp(4));
             ends.addView(badge, blp);
         }
-        TextView stockText = Fluid.text(garage.activity, "Stock " + garage.format(s, s.getDefault()), 11, garage.faintColor, Fluid.MEDIUM);
+        TextView stockText = Fluid.text(garage.activity, Tr.f("Stock %s", garage.format(s, s.getDefault())), 11, garage.faintColor, Fluid.MEDIUM);
         stockText.setGravity(Gravity.CENTER);
         stockText.setPadding(dp(6), dp(3), dp(6), dp(3));
-        stockText.setContentDescription("Back to stock, " + garage.format(s, s.getDefault()));
+        stockText.setContentDescription(Tr.f("Back to stock, %s", garage.format(s, s.getDefault())));
         stockText.setOnClickListener(v -> {
             if (garage.value(s) == s.getDefault()) return;
             garage.setFocus(part);
@@ -364,7 +367,7 @@ final class GarageParts {
                     return "";
                 }
             }});
-            field.setContentDescription(s.title + ", type a value from " + s.min + " to " + s.max);
+            field.setContentDescription(Tr.f("%1$s, type a value from %2$s to %3$s", Tr.t(s.title), s.min, s.max));
             field.setText(String.valueOf(garage.value(s)));
             editor.addView(field, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dp(34)));
             TextView unit = Fluid.text(garage.activity, "%".equals(s.unit) ? "%" : " " + s.unit, 15, Color.WHITE, Fluid.BOLD);
@@ -559,9 +562,9 @@ final class GarageParts {
             String hidden = garage.masked(part);
             String text = hidden != null ? hidden
                     : part.maskOk != null ? part.maskOk
-                    : "Shows: nothing covers it at " + first.by.title + " " + garage.format(first.by, garage.value(first.by)) + ".";
-            if (!text.contentEquals(why.getText())) why.setText(text);
-            if (mask != null && !mask.fixLabel.contentEquals(fix.getText())) fix.setText(mask.fixLabel);
+                    : Tr.f("Shows: nothing covers it at %1$s %2$s.", Tr.t(first.by.title), garage.format(first.by, garage.value(first.by)));
+            if (!Tr.t(text).contentEquals(why.getText())) why.setText(Tr.t(text));
+            if (mask != null && !Tr.t(mask.fixLabel).contentEquals(fix.getText())) fix.setText(Tr.t(mask.fixLabel));
             int now = garage.maskState(part);
             if (now == state[0]) return;
             state[0] = now;
@@ -648,7 +651,7 @@ final class GarageParts {
         box.setPadding(0, 0, 0, 0);
         SpringSwitch toggle = new SpringSwitch(garage.activity, garage.pal.dark, garage.accent);
         toggle.setChecked(garage.value(s) != 0, false);
-        toggle.setContentDescription(s.title);
+        toggle.setContentDescription(Tr.t(s.title));
         toggle.setListener(checked -> {
             garage.setFocus(part);
             garage.set(s, checked ? 1 : 0);
@@ -683,7 +686,7 @@ final class GarageParts {
         box.addView(wheel);
         garage.refreshers.add(() -> {
             swatches.invalidate();
-            if (Build.VERSION.SDK_INT >= 30) swatches.setStateDescription(garage.format(s, garage.value(s)));
+            if (Build.VERSION.SDK_INT >= 30) swatches.setStateDescription(Tr.t(garage.format(s, garage.value(s))));
             boolean custom = s.isCustom(garage.value(s));
             if (custom != (wheel.getVisibility() == View.VISIBLE)) {
                 wheel.setVisibility(custom ? View.VISIBLE : View.GONE);
@@ -739,7 +742,7 @@ final class GarageParts {
             if (custom >= 0 && garage.value(s) != custom) garage.draft.put(s.key, custom);
             garage.changed();
         });
-        wheel.setContentDescription("Custom tint color wheel");
+        wheel.setContentDescription(Tr.t("Custom tint color wheel"));
         panel.setVisibility(s.isCustom(garage.value(s)) ? View.VISIBLE : View.GONE);
         return panel;
     }
@@ -772,7 +775,7 @@ final class GarageParts {
             check.moveTo(-4.2f * d, 0.3f * d);
             check.lineTo(-1.3f * d, 3.2f * d);
             check.lineTo(4.4f * d, -2.8f * d);
-            setContentDescription("Tint");
+            setContentDescription(Tr.t("Tint"));
         }
 
         private float rowHeight() {
@@ -808,7 +811,7 @@ final class GarageParts {
         @Override
         public void onInitializeAccessibilityNodeInfo(AccessibilityNodeInfo info) {
             super.onInitializeAccessibilityNodeInfo(info);
-            if (Build.VERSION.SDK_INT >= 30) info.setStateDescription(garage.format(s, garage.value(s)));
+            if (Build.VERSION.SDK_INT >= 30) info.setStateDescription(Tr.t(garage.format(s, garage.value(s))));
             info.addAction(AccessibilityNodeInfo.AccessibilityAction.ACTION_SCROLL_FORWARD);
             info.addAction(AccessibilityNodeInfo.AccessibilityAction.ACTION_SCROLL_BACKWARD);
         }
@@ -889,7 +892,7 @@ final class GarageParts {
                 }
                 label.setTypeface(on ? Fluid.BOLD : Fluid.MEDIUM);
                 label.setColor(on ? garage.accentInk : garage.subColor);
-                canvas.drawText(s.labels[i], cx, cy + r0 + 8 * d - label.ascent(), label);
+                canvas.drawText(Tr.t(s.labels[i]), cx, cy + r0 + 8 * d - label.ascent(), label);
             }
         }
 
@@ -969,7 +972,7 @@ final class GarageParts {
             sub.setLineSpacing(0, 1.2f);
             sub.setPadding(0, dp(6), 0, 0);
             card.addView(sub);
-            card.setContentDescription(cards[i][0] + " style: " + cards[i][1]);
+            card.setContentDescription(Tr.f("%1$s style: %2$s", Tr.t(cards[i][0]), Tr.t(cards[i][1])));
             card.setOnClickListener(v -> {
                 garage.setFocus(part);
                 garage.set(part.setting, on);

@@ -29,6 +29,7 @@ import java.util.ArrayList;
 
 import app.southstar21.extension.youtubemusic.Res;
 import app.southstar21.extension.youtubemusic.player.PlayerTweaksPatch;
+import app.southstar21.extension.shared.settings.Tr;
 
 /**
  * Docks YouTube Music's mini player right of the tab bar (see {@link Dock}): its round album
@@ -302,7 +303,7 @@ final class MiniPlayerGlass implements ViewTreeObserver.OnPreDrawListener {
             }
             return false;
         });
-        button.setContentDescription(description);
+        button.setContentDescription(Tr.t(description));
         button.setOnClickListener(click);
         button.setLayoutParams(new android.widget.LinearLayout.LayoutParams(dp(BUTTON_SIZE_DP), dp(BUTTON_SIZE_DP)));
         return button;
@@ -892,7 +893,7 @@ final class MiniPlayerGlass implements ViewTreeObserver.OnPreDrawListener {
         }
         boolean playing = isPlaying();
         playGlyph.setKind(playing ? MiniPlayerGlyph.PAUSE : MiniPlayerGlyph.PLAY);
-        playButton.setContentDescription(playing ? pauseLabel : playLabel);
+        playButton.setContentDescription(Tr.t(playing ? pauseLabel : playLabel));
         // The chip is laid out at its parent's top left; the translation places it over the
         // capsule, following the page as it slides.
         float px = page.getLeft() + page.getTranslationX(), py = page.getTop() + page.getTranslationY();
@@ -1178,8 +1179,8 @@ final class MiniPlayerGlass implements ViewTreeObserver.OnPreDrawListener {
             text.setSpan(new ForegroundColorSpan(0xA6FFFFFF), start, text.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
             text.setSpan(new RelativeSizeSpan(13f / 14f), start, text.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
         }
-        chipText.setText(text);
-        chipText.setContentDescription(TextUtils.isEmpty(subtitle) ? title : title + ", " + subtitle);
+        chipText.setText(Tr.t(text));
+        chipText.setContentDescription(TextUtils.isEmpty(subtitle) ? Tr.t(title) : Tr.t(title) + ", " + Tr.t(subtitle));
         onTitleChanged();
         return true;
     }

@@ -26,6 +26,7 @@ import app.southstar21.extension.instagram.settings.Setting;
 import app.southstar21.extension.instagram.settings.TimeSetting;
 import app.southstar21.extension.instagram.ui.PatchIcons;
 import app.southstar21.extension.shared.settings.Fluid;
+import app.southstar21.extension.shared.settings.Tr;
 
 /**
  * The top of a patch's page: one object that stands for the patch, centered on a soft glow of its
@@ -216,12 +217,12 @@ public abstract class Hero extends View implements Changes {
     private final Runnable closeCapsule = () -> capsule.to(0f);
 
     private void say(String s) {
-        capsuleText = s;
+        capsuleText = Tr.t(s);
         capsule.to(1f);
         removeCallbacks(closeCapsule);
         postDelayed(closeCapsule, 1900);
-        setContentDescription(s);
-        announceForAccessibility(s);
+        setContentDescription(Tr.t(s));
+        announceForAccessibility(Tr.t(s));
     }
 
     // endregion
@@ -337,7 +338,7 @@ public abstract class Hero extends View implements Changes {
         text.setTextSize(sp);
         text.setColor(color);
         text.setTypeface(bold ? MEDIUM : Typeface.DEFAULT);
-        c.drawText(s, cx, y, text);
+        c.drawText(Tr.t(s), cx, y, text);
     }
 
     protected static final Typeface MEDIUM = Typeface.create("sans-serif-medium", Typeface.NORMAL);

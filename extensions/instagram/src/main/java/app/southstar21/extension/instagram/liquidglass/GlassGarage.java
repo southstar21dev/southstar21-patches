@@ -53,6 +53,7 @@ import app.southstar21.extension.instagram.settings.ChoiceSetting;
 import app.southstar21.extension.instagram.settings.IntSetting;
 import app.southstar21.extension.instagram.settings.Setting;
 import app.southstar21.extension.instagram.liquidglass.GarageCompare.Compare;
+import app.southstar21.extension.shared.settings.Tr;
 
 /**
  * The glass garage: a full screen builder for the liquid glass bar, like tuning a car in a game.
@@ -293,15 +294,15 @@ final class GlassGarage {
         paint.add(new Part(NavbarStyle.TINT).at("bar").dim().say(x -> x == 0 ? "Plain glass, no color mixed in."
                 : "A color mixed into the whole glass: subtle in light mode, stronger in dark."));
 
-        shape.add(new Part(NavbarStyle.HEIGHT).range("Slim", "Tall").dims("h").say(x -> "The bar is " + x + " dp tall."));
+        shape.add(new Part(NavbarStyle.HEIGHT).range("Slim", "Tall").dims("h").say(x -> Tr.f("The bar is %s dp tall.", x)));
         shape.add(new Part(NavbarStyle.SIDE_MARGIN).range("Wide bar", "Narrow bar").dims("side")
-                .say(x -> x + " dp between the bar and each screen edge."));
+                .say(x -> Tr.f("%s dp between the bar and each screen edge.", x)));
         shape.add(new Part(NavbarStyle.BOTTOM_GAP).range("Low", "High").dims("gap")
-                .say(x -> "The bar sits " + x + " dp above the navigation bar."));
+                .say(x -> Tr.f("The bar sits %s dp above the navigation bar.", x)));
         shape.add(new Part(NavbarStyle.ROUNDNESS).range("Square", "Pill").dims("round")
                 .say(x -> x >= 95 ? "A full pill." : x >= 50 ? "A rounded rectangle." : "Nearly square corners."));
         shape.add(new Part(NavbarStyle.TAB_INSET).range("Spread out", "Tucked in").dims("tabInset")
-                .say(x -> "The outer tabs sit " + x + " dp in from the ends."));
+                .say(x -> Tr.f("The outer tabs sit %s dp in from the ends.", x)));
 
         select.add(new Part(NavbarStyle.SELECTION_SHADE).range("Hidden", "Bold").at("cap").dim()
                 .say(x -> x < 30 ? "The selected tab has almost no capsule."
@@ -310,9 +311,9 @@ final class GlassGarage {
                         "The 3D selection pill draws its own body, so the shade doesn't change it.", 0, "Turn off 3D")
                 .maskOk("Shows: the capsule is flat, not the 3D pill."));
         select.add(new Part(NavbarStyle.SELECTION_WIDTH).range("Tight", "Wide").dims("selW")
-                .say(x -> "The capsule is " + x + " dp wider than its tab."));
+                .say(x -> Tr.f("The capsule is %s dp wider than its tab.", x)));
         select.add(new Part(NavbarStyle.SELECTION_INSET).range("Fills the bar", "Floats inside").dims("selIn")
-                .say(x -> x + " dp between the capsule and the bar's top and bottom."));
+                .say(x -> Tr.f("%s dp between the capsule and the bar's top and bottom.", x)));
         select.add(new Part(LiquidGlassNavBarPatch.GLASSY_PILL).at("cap").dim()
                 .say(x -> x != 0 ? "The capsule gets a glass body: highlight, rim and shadow."
                         : "A flat capsule."));
@@ -321,7 +322,7 @@ final class GlassGarage {
                 .say(x -> x != 0 ? "Pressed, the selection swells into a drop and the bar leans in."
                         : "Pressed, the grey capsule glides along the bar, like iOS."));
         motion.add(new Part(NavbarStyle.DROP_SIZE).range("No swell", "Big drop").at("cap").dim().press()
-                .say(x -> "A pressed tab swells to " + x + "%.")
+                .say(x -> Tr.f("A pressed tab swells to %s%%.", x))
                 .maskedBy(LiquidGlassNavBarPatch.SOUTHSTAR21_STYLE, st -> st == 0,
                         "The %s style has no drop.", 1,
                         "Switch style")
@@ -624,12 +625,12 @@ final class GlassGarage {
     String format(Setting setting, int v) {
         if (setting instanceof IntSetting) {
             String unit = ((IntSetting) setting).unit;
-            return v + ("%".equals(unit) ? "%" : " " + unit);
+            return v + ("%".equals(unit) ? "%" : " " + app.southstar21.extension.instagram.menu.SettingsMenu.unitWord(unit));
         }
-        if (setting instanceof ChoiceSetting) return ((ChoiceSetting) setting).labels[Math.max(0,
-                Math.min(((ChoiceSetting) setting).labels.length - 1, v))];
+        if (setting instanceof ChoiceSetting) return Tr.t(((ChoiceSetting) setting).labels[Math.max(0,
+                Math.min(((ChoiceSetting) setting).labels.length - 1, v))]);
         if (setting == LiquidGlassNavBarPatch.SOUTHSTAR21_STYLE) return v != 0 ? "southstar21" : "iOS";
-        return v != 0 ? "On" : "Off";
+        return Tr.t(v != 0 ? "On" : "Off");
     }
 
     // endregion
@@ -786,7 +787,7 @@ final class GlassGarage {
         frame.addView(root, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.MATCH_PARENT));
         Fluid.mirrorText(frame);
-        dialog.setContentView(frame);
+        dialog.setContentView(app.southstar21.extension.shared.settings.Dims.inMenuDirection(frame));
         Window window = dialog.getWindow();
         if (window != null) {
             window.setLayout(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT);
@@ -1024,8 +1025,8 @@ final class GlassGarage {
             return;
         }
         LinearLayout card = buildsPanel.openSheet("Apply your build?", false);
-        card.addView(buildsPanel.sheetText(count == 1 ? "You changed 1 setting that isn't on your bar yet."
-                : "You changed " + count + " settings that aren't on your bar yet."));
+        card.addView(buildsPanel.sheetText(Tr.n(count, "You changed 1 setting that isn't on your bar yet.",
+                "You changed %s settings that aren't on your bar yet.")));
         TextView applyNow = buildsPanel.sheetButton("Apply", true);
         applyNow.setOnClickListener(v -> {
             buildsPanel.closeSheet();
@@ -1052,7 +1053,7 @@ final class GlassGarage {
 
     TextView text(String s, float sp, int color, boolean bold) {
         TextView t = new TextView(activity);
-        t.setText(s);
+        t.setText(Tr.t(s));
         t.setTextSize(TypedValue.COMPLEX_UNIT_SP, sp);
         t.setTextColor(color);
         if (bold) t.setTypeface(Fluid.BOLD);
@@ -1090,7 +1091,7 @@ final class GlassGarage {
         bg.setStroke(Math.max(1, dp(1)), pal.glassRim);
         b.setBackground(bg);
         b.addView(new Glyph(glyph, pal.icon), new FrameLayout.LayoutParams(dp(21), dp(21), Gravity.CENTER));
-        b.setContentDescription(description);
+        b.setContentDescription(Tr.t(description));
         b.setClickable(true);
         b.setFocusable(true);
         b.setOnClickListener(v -> {
@@ -1123,7 +1124,7 @@ final class GlassGarage {
         title.setOnClickListener(v -> {
             if (welcomeNote.welcome == null) welcomeNote.showWelcome();
         });
-        title.setContentDescription("Glass garage. Shows what's new.");
+        title.setContentDescription(Tr.t("Glass garage. Shows what's new."));
         pressable(title);
         box.addView(title, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT,
                 ViewGroup.LayoutParams.WRAP_CONTENT));
@@ -1161,7 +1162,7 @@ final class GlassGarage {
         row.setPadding(dp(14), 0, dp(14), 0);
         // Back to the page the garage opened from, as on every page of the menu.
         View back = Fluid.roundButton(activity, pal, Fluid.Icon.BACK,
-                "Back to " + LiquidGlassNavBarPatch.SETTINGS.title, this::requestClose);
+                Tr.f("Back to %s", Tr.t(LiquidGlassNavBarPatch.SETTINGS.title)), this::requestClose);
         row.addView(back, new FrameLayout.LayoutParams(dp(44), dp(44), Gravity.START | Gravity.CENTER_VERTICAL));
         headerBack = back;
 
@@ -1421,7 +1422,7 @@ final class GlassGarage {
         TextView holdText = Fluid.text(activity, "Stock", 13, textColor, Fluid.BOLD);
         holdText.setPaddingRelative(dp(6), 0, 0, 0);
         hold.addView(holdText);
-        hold.setContentDescription("Hold to see the stock iOS 26 look");
+        hold.setContentDescription(Tr.t("Hold to see the stock iOS 26 look"));
         // TalkBack can't hold: its double tap shows the stock look, and the next one goes back.
         hold.setOnClickListener(v -> setComparing(!comparing));
         hold.setOnTouchListener((v, e) -> {
@@ -1452,8 +1453,8 @@ final class GlassGarage {
     private void updateThemeButton() {
         if (themeButton == null || preview == null) return;
         boolean dark = preview.isDark();
-        themeButton.setContentDescription("Stage in " + (dark ? "dark" : "light") + " mode. Switches to "
-                + (dark ? "light." : "dark."));
+        themeButton.setContentDescription(Tr.t(dark ? "Stage in dark mode. Switches to light."
+                : "Stage in light mode. Switches to dark."));
         View icon = ((ViewGroup) themeButton).getChildAt(0);
         float turn = dark ? 0f : 180f;
         if (icon.getRotation() != turn) {
@@ -1832,7 +1833,7 @@ final class GlassGarage {
                 }
             }
             invalidate();
-            setContentDescription(describe());
+            setContentDescription(Tr.t(describe()));
         }
 
         /** Moves the bars a step toward their values; true while they're still moving. */
@@ -1859,9 +1860,10 @@ final class GlassGarage {
             StringBuilder s = new StringBuilder();
             for (int i : shown) {
                 if (s.length() > 0) s.append(' ');
-                s.append(names[i]).append(' ').append(now[i]);
+                s.append(Tr.t(names[i])).append(' ').append(now[i]);
                 int delta = now[i] - was[i];
-                if (delta != 0) s.append(delta > 0 ? ", " + delta + " more" : ", " + -delta + " less").append(" than your bar");
+                if (delta != 0) s.append(", ").append(Tr.f(delta > 0 ? "%s more than your bar" : "%s less than your bar",
+                        Math.abs(delta)));
                 s.append('.');
             }
             return s.toString();
@@ -1979,8 +1981,8 @@ final class GlassGarage {
             return;
         }
         int v = value(part.setting);
-        captionName.setText(part.title());
-        captionValue.setText(format(part.setting, v));
+        captionName.setText(Tr.t(part.title()));
+        captionValue.setText(Tr.t(format(part.setting, v)));
         String say = part.say != null ? part.say.say(v) : "";
         if (part.press) say += " The stage acts it out.";
         // What hides the setting is on its card, with the fix; here only what the stage did and why.
@@ -1988,7 +1990,7 @@ final class GlassGarage {
         if (part.minSdk > 0 && Build.VERSION.SDK_INT < part.minSdk) {
             note = "This phone's Android is too old for it, so it won't show here or on your bar.";
         }
-        captionSay.setText(TextUtils.isEmpty(note) ? say : say + " " + note);
+        captionSay.setText(TextUtils.isEmpty(note) ? Tr.t(say) : Tr.t(say) + " " + Tr.t(note));
         if (caption.getVisibility() != View.VISIBLE) {
             caption.setVisibility(View.VISIBLE);
             caption.setAlpha(0f);
@@ -2000,7 +2002,7 @@ final class GlassGarage {
                         .withEndAction(() -> b.setVisibility(View.INVISIBLE)).start();
             }
         }
-        caption.setContentDescription(part.title() + ", " + format(part.setting, v) + ". " + say);
+        caption.setContentDescription(Tr.t(part.title()) + ", " + format(part.setting, v) + ". " + Tr.t(say));
     }
 
     /** The bar's pill, the tab width and the selected capsule, in the stage's coordinates. */
@@ -2225,11 +2227,11 @@ final class GlassGarage {
         int[] a = new int[2], r = new int[2];
         anchor.getLocationInWindow(a);
         root.getLocationInWindow(r);
-        if (!value.contentEquals(chipValue.getText())) {
-            chipValue.setText(value);
+        if (!Tr.t(value).contentEquals(chipValue.getText())) {
+            chipValue.setText(Tr.t(value));
             if (chip.getVisibility() == View.VISIBLE) bump(chipValue);
         }
-        if (!was.contentEquals(chipWas.getText())) chipWas.setText(was);
+        if (!Tr.t(was).contentEquals(chipWas.getText())) chipWas.setText(Tr.t(was));
         chip.measure(View.MeasureSpec.makeMeasureSpec(root.getWidth(), View.MeasureSpec.AT_MOST),
                 View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED));
         int cw = chip.getMeasuredWidth(), ch = chip.getMeasuredHeight();
@@ -2281,8 +2283,8 @@ final class GlassGarage {
         if (stats != null) stats.update();
         if (startersPanel.presetStrip != null) startersPanel.presetStrip.update();
         int count = changes();
-        buildName.setText(buildsPanel.statusLine());
-        applyButton.setText(count == 0 ? "On your bar" : count == 1 ? "Apply 1 change" : "Apply " + count + " changes");
+        buildName.setText(Tr.t(buildsPanel.statusLine()));
+        applyButton.setText(count == 0 ? Tr.t("On your bar") : Tr.n(count, "Apply 1 change", "Apply %s changes"));
         // Nothing to apply: a faint wash with grey words.
         if (applyIdle == null) {
             applyIdle = Fluid.pill(pal.idle);

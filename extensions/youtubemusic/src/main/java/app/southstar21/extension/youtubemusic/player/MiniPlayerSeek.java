@@ -23,6 +23,7 @@ import java.util.WeakHashMap;
 import app.southstar21.extension.youtubemusic.YouTubeMusicHooks;
 import app.southstar21.extension.youtubemusic.liquidglass.LiquidGlassNavBarPatch;
 import app.southstar21.extension.youtubemusic.settings.Settings;
+import app.southstar21.extension.shared.settings.Tr;
 
 /** Player tweaks: seeking from the mini player, with a long press on its previous and next buttons or a drag along its progress line. */
 final class MiniPlayerSeek {
@@ -215,7 +216,7 @@ final class MiniPlayerSeek {
             lp.bottomMargin = above;
             label.setLayoutParams(lp);
         }
-        label.setText(text);
+        label.setText(Tr.t(text));
         label.setVisibility(View.VISIBLE);
         label.removeCallbacks(hideLabel);
         if (drag != DRAG_SEEKING) label.postDelayed(hideLabel, 900);

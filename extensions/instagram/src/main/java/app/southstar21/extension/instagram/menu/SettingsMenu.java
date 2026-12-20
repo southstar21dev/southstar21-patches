@@ -67,11 +67,13 @@ import app.southstar21.extension.instagram.settings.ActionSetting;
 import app.southstar21.extension.instagram.settings.BooleanSetting;
 import app.southstar21.extension.instagram.settings.ChoiceSetting;
 import app.southstar21.extension.instagram.settings.IntSetting;
+import app.southstar21.extension.instagram.settings.MenuLanguage;
 import app.southstar21.extension.instagram.settings.PatchSettings;
 import app.southstar21.extension.instagram.settings.Setting;
 import app.southstar21.extension.instagram.settings.Settings;
 import app.southstar21.extension.instagram.settings.StringSetting;
 import app.southstar21.extension.instagram.settings.TimeSetting;
+import app.southstar21.extension.shared.settings.Tr;
 
 /**
  * Full-screen southstar21 Patches menu.
@@ -257,6 +259,8 @@ public final class SettingsMenu {
 
     private SettingsMenu(Activity activity) {
         this.activity = activity;
+        // The phone's, Instagram's or the picked language, read again each time the menu opens.
+        app.southstar21.extension.instagram.settings.MenuLanguage.apply(activity);
         // The menu's switches and sliders follow the bar: glass with the Liquid Glass bar, solid
         // with the solid one (or without the bar's patch).
         Fluid.setControlStyle(() -> app.southstar21.extension.instagram.liquidglass.LiquidGlassNavBarPatch.isIncluded()
@@ -335,7 +339,7 @@ public final class SettingsMenu {
         shell.addView(buildRoot(), new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.MATCH_PARENT));
         Fluid.mirrorText(shell);
-        dialog.setContentView(shell);
+        dialog.setContentView(app.southstar21.extension.shared.settings.Dims.inMenuDirection(shell));
         Window window = dialog.getWindow();
         if (window != null) {
             window.setLayout(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT);
@@ -772,7 +776,7 @@ public final class SettingsMenu {
 
     /** Which way a page slides in from: 1 from the right, -1 from the left when laid out right to left. */
     private float slide() {
-        return Dims.isRtl(activity) ? -1f : 1f;
+        return Dims.menuRtl(activity) ? -1f : 1f;
     }
 
     private boolean backQueued;
@@ -1253,7 +1257,7 @@ public final class SettingsMenu {
         ImageView icon = new ImageView(activity);
         icon.setImageDrawable(PatchIcons.line(kind, p.icon, density, 22, 2f));
         b.addView(icon, new FrameLayout.LayoutParams(dp(22), dp(22), Gravity.CENTER));
-        b.setContentDescription(description);
+        b.setContentDescription(Tr.t(description));
         b.setClickable(true);
         b.setFocusable(true);
         b.setOnClickListener(v -> {
@@ -1331,7 +1335,7 @@ public final class SettingsMenu {
 
         View back = close
                 ? topButton("close", "Close", this::close)
-                : topButton("back", backLabel != null ? "Back to " + backLabel : "Back", () -> {
+                : topButton("back", backLabel != null ? Tr.f("Back to %s", Tr.t(backLabel)) : "Back", () -> {
                     if (!pop()) close();
                 });
         bar.addView(back, new FrameLayout.LayoutParams(dp(44), dp(44), Gravity.START | Gravity.CENTER_VERTICAL));
@@ -1411,13 +1415,19 @@ public final class SettingsMenu {
 
         int searchable = searchIndex().size();
         if (searchable > 0) {
-            View search = searchPill("Search " + searchable + (searchable == 1 ? " setting" : " settings"));
+            View search = searchPill(Tr.n(searchable, "Search 1 setting", "Search %s settings"));
             LinearLayout.LayoutParams searchLp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(52));
             searchLp.topMargin = dp(14);
             list.addView(search, searchLp);
         }
 
-        // Community first, above the patches.
+        // The menu's language first, so it's found without reading the rest.
+        list.addView(homeHeading(null));
+        LinearLayout language = homeCard();
+        language.addView(languageRow());
+        list.addView(language);
+
+        // Community next, above the patches.
         list.addView(homeHeading("Community"));
         LinearLayout community = homeCard();
         community.addView(homeRow(PatchIcons.tile(Icons.Glyph.COMMUNITY, PURPLE, density, 34), true, "Community",
@@ -1463,8 +1473,9 @@ public final class SettingsMenu {
                 patchCard.addView(row);
             }
             list.addView(patchCard);
-            list.addView(homeFootnote(on + " of " + patches.size() + (patches.size() == 1 ? " patch" : " patches")
-                    + " on. Patches not selected in Morphe Manager aren't listed."));
+            list.addView(homeFootnote(Tr.f(patches.size() == 1
+                    ? "%1$s of %2$s patch on. Patches not selected in Morphe Manager aren't listed."
+                    : "%1$s of %2$s patches on. Patches not selected in Morphe Manager aren't listed.", on, patches.size())));
         }
 
         list.addView(homeHeading("Compatibility"));
@@ -1548,6 +1559,14 @@ public final class SettingsMenu {
                 () -> RestartSplash.restart(activity, Restart.SPLASH, restartForced || !restartChanged.isEmpty()));
     }
 
+    /** The Language row at the top of Home: the menu's language, picked in a sheet. Instagram keeps its own. */
+    View languageRow() {
+        Fluid.Palette p = pal();
+        return homeRow(PatchIcons.line("globe", p.icon, density, 22), false, "Language", null,
+                sheets.languageLabelWithFlag(MenuLanguage.choice()), p.text, true,
+                () -> sheets.showLanguages(this::replaceTopFading));
+    }
+
     /** The App card's reset row, on Home and in search. */
     View resetAllRow() {
         Fluid.Palette p = pal();
@@ -1584,7 +1603,7 @@ public final class SettingsMenu {
             int overlaps = Overlaps.now(source).size();
             int left = Overlaps.toPick(source);
             if (left > 0) {
-                summary = left == 1 ? "1 overlap to pick" : left + " overlaps to pick";
+                summary = Tr.n(left, "1 overlap to pick", "%s overlaps to pick");
                 count = String.valueOf(left);
             } else {
                 summary = overlaps == 0 ? "Nothing overlaps" : "All picked";
@@ -1732,7 +1751,7 @@ public final class SettingsMenu {
         LinearLayout.LayoutParams wordsLp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
         wordsLp.setMarginStart(dp(10));
         pill.addView(words, wordsLp);
-        pill.setContentDescription(hint);
+        pill.setContentDescription(Tr.t(hint));
         pill.setClickable(true);
         pill.setOnClickListener(v -> {
             if (!animating) push(searchPage::buildSearchPage, true);
@@ -1928,7 +1947,7 @@ public final class SettingsMenu {
         TextView[] restart = new TextView[1];
         restart[0] = Fluid.button(activity, kit, "Restart", true, () -> {
             // Answers the tap at once: the button says what's happening before the app closes.
-            restart[0].setText("Restarting");
+            restart[0].setText(Tr.t("Restarting"));
             restart[0].setEnabled(false);
             restart[0].postDelayed(() -> RestartSplash.restart(activity, Restart.SPLASH), 120);
         });
@@ -1968,11 +1987,13 @@ public final class SettingsMenu {
         int count = restartChanged.size();
         boolean show = restartForced || count > 0;
         if (count > 0) {
-            restartTitle.setText(count == 1 ? "1 change waits for a restart" : count + " changes wait for a restart");
-            restartSummary.setText(TextUtils.join(", ", restartChanged.values()));
+            restartTitle.setText(Tr.n(count, "1 change waits for a restart", "%s changes wait for a restart"));
+            List<String> changedNames = new ArrayList<>();
+            for (String name : restartChanged.values()) changedNames.add(Tr.t(name));
+            restartSummary.setText(TextUtils.join(", ", changedNames));
         } else {
-            restartTitle.setText("Restart required");
-            restartSummary.setText("Some changes apply after Instagram restarts.");
+            restartTitle.setText(Tr.t("Restart required"));
+            restartSummary.setText(Tr.t("Some changes apply after Instagram restarts."));
         }
         // Only a change of state restarts the animation: asking again while it fades out
         // (a reset tracks several settings in a row) must not cut it short.
@@ -2241,7 +2262,7 @@ public final class SettingsMenu {
         if (masterRow == null || masterPatch == null) return;
         View sub = masterRow.findViewWithTag(Fluid.ON_BAR_STATE);
         if (sub == null) sub = masterRow.findViewWithTag("row_sub");
-        if (sub instanceof TextView) ((TextView) sub).setText(masterPatch.stateWord());
+        if (sub instanceof TextView) ((TextView) sub).setText(Tr.t(masterPatch.stateWord()));
     }
 
     /** Rows whose setting only does something in some state, for {@link #refreshApplies}. */
@@ -2297,7 +2318,7 @@ public final class SettingsMenu {
         ImageView help = new ImageView(activity);
         help.setImageDrawable(LineIcons.drawable(activity, "help", pal().sub, 18));
         help.setScaleType(ImageView.ScaleType.CENTER);
-        help.setContentDescription("What " + title + " does");
+        help.setContentDescription(Tr.f("What %s does", Tr.t(title)));
         help.setTag(HELP_TAG);
         PatchSettings patch = helpPatch;
         help.setOnClickListener(v -> sheets.showHelp(patch, setting));
@@ -2432,7 +2453,12 @@ public final class SettingsMenu {
         if (":00".equals(setting.unit)) return TimeSetting.format(value * 60);
         // Units like "%" or "×" go straight after the number.
         boolean attached = "%".equals(setting.unit) || setting.unit.startsWith(":") || "×".equals(setting.unit);
-        return attached ? value + setting.unit : value + " " + setting.unit;
+        return attached ? value + setting.unit : value + " " + unitWord(setting.unit);
+    }
+
+    /** A unit in the menu's language: minutes and seconds are words, dp stays dp. */
+    public static String unitWord(String unit) {
+        return "min".equals(unit) ? Tr.t("min") : "s".equals(unit) ? Tr.t("s") : unit;
     }
 
     int dp(int value) {

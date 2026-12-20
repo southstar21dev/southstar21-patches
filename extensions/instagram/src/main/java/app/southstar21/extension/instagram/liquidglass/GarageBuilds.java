@@ -29,6 +29,7 @@ import java.util.List;
 import java.util.Map;
 import app.southstar21.extension.shared.settings.Fluid;
 import app.southstar21.extension.instagram.liquidglass.GlassGarage.Glyph;
+import app.southstar21.extension.shared.settings.Tr;
 
 /** The garage's saved builds: the builds page, its sheets (share, name, load, a build's menu) and the draft's name. */
 final class GarageBuilds {
@@ -86,8 +87,8 @@ final class GarageBuilds {
     /** Whether the draft is saved, and how far it is from the bar. */
     private String draftStatus() {
         int n = garage.changes();
-        String bar = n == 0 ? "on your bar" : n == 1 ? "1 change from your bar" : n + " changes from your bar";
-        return (savedBuildOf(garage.draft) != null ? "Saved, " : "Not saved yet, ") + bar;
+        String bar = n == 0 ? Tr.t("on your bar") : Tr.n(n, "1 change from your bar", "%s changes from your bar");
+        return Tr.f(savedBuildOf(garage.draft) != null ? "Saved, %s" : "Not saved yet, %s", bar);
     }
 
     /** The line under the page's title: the draft's name, and what of it isn't on the bar yet. */
@@ -95,8 +96,9 @@ final class GarageBuilds {
         int n = garage.changes();
         String name = draftName();
         if (name.equals("My build, edited")) name = "My build";
-        return name + (n == 0 ? ", on your bar now"
-                : n == 1 ? ", 1 change not applied yet" : ", " + n + " changes not applied yet");
+        name = Tr.t(name);
+        return n == 0 ? Tr.f("%s, on your bar now", name)
+                : n == 1 ? Tr.f("%s, 1 change not applied yet", name) : Tr.f("%1$s, %2$s changes not applied yet", name, n);
     }
 
     void openBuilds() {
@@ -144,7 +146,7 @@ final class GarageBuilds {
 
     /** The way the builds page comes in from: 1 the right, -1 the left when laid out right to left. */
     private float slide() {
-        return Dims.isRtl(garage.activity) ? -1f : 1f;
+        return Dims.menuRtl(garage.activity) ? -1f : 1f;
     }
 
     void closeBuilds() {
@@ -216,8 +218,8 @@ final class GarageBuilds {
         // Counts the builds shown: one this version can't read is left out.
         int n = tiles.size();
         TextView count = Fluid.text(garage.activity, n == 0 ? "Save a build and it shows up here, ready to load again or share."
-                : n == 1 ? "1 saved. Tap it to load it into the garage."
-                : n + " saved. Tap one to load it into the garage.", 14, garage.subColor, Typeface.DEFAULT);
+                : Tr.n(n, "1 saved. Tap it to load it into the garage.", "%s saved. Tap one to load it into the garage."),
+                14, garage.subColor, Typeface.DEFAULT);
         count.setLineSpacing(0, 1.15f);
         count.setPadding(0, dp(6), 0, 0);
         head.addView(count);
@@ -257,7 +259,7 @@ final class GarageBuilds {
         LinearLayout.LayoutParams pencilLp = new LinearLayout.LayoutParams(dp(16), dp(16));
         pencilLp.setMarginStart(dp(8));
         nameRow.addView(garage.new Glyph("pencil", garage.subColor), pencilLp);
-        nameRow.setContentDescription(current != null ? "Rename " + current.name : "Name and save this build");
+        nameRow.setContentDescription(current != null ? Tr.f("Rename %s", current.name) : Tr.t("Name and save this build"));
         nameRow.setOnClickListener(v -> {
             if (current != null) renameBuild(current);
             else saveDraft();
@@ -281,7 +283,7 @@ final class GarageBuilds {
         copyLp.setMarginStart(dp(10));
         codeRow.addView(copy, copyLp);
         TextView send = smallPill("Send", true);
-        send.setContentDescription("Share this build");
+        send.setContentDescription(Tr.t("Share this build"));
         send.setOnClickListener(v -> openShare(draftName(), draftCode, new HashMap<>(garage.draft)));
         LinearLayout.LayoutParams sendLp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dp(38));
         sendLp.setMarginStart(dp(8));
@@ -296,12 +298,12 @@ final class GarageBuilds {
         TextView save = buildsSave;
         if (save != null) {
             if (current == null) {
-                save.setText("Save the build in the garage");
+                save.setText(Tr.t("Save the build in the garage"));
                 save.setTextColor(Color.WHITE);
                 save.setBackground(Fluid.pill(garage.accent));
                 save.setOnClickListener(v -> saveDraft());
             } else {
-                save.setText("Rename “" + current.name + "”");
+                save.setText(Tr.f("Rename “%s”", current.name));
                 save.setTextColor(garage.textColor);
                 save.setBackground(garage.cardPill());
                 save.setOnClickListener(v -> renameBuild(current));
@@ -315,7 +317,7 @@ final class GarageBuilds {
         b.setGravity(Gravity.CENTER);
         b.setPadding(dp(16), 0, dp(16), 0);
         b.setBackground(primary ? Fluid.pill(garage.accent) : Fluid.pill(garage.innerBg));
-        b.setContentDescription(label);
+        b.setContentDescription(Tr.t(label));
         garage.pressable(b);
         return b;
     }
@@ -330,7 +332,7 @@ final class GarageBuilds {
         TextView t = garage.text(label, 15, color, true);
         t.setPaddingRelative(dp(8), 0, 0, 0);
         b.addView(t);
-        b.setContentDescription(label);
+        b.setContentDescription(Tr.t(label));
         garage.pressable(b);
         return b;
     }
@@ -346,11 +348,11 @@ final class GarageBuilds {
         label.setTag(own);
         CharSequence was = (CharSequence) own[0];
         int color = (Integer) own[1];
-        label.setText("Copied");
+        label.setText(Tr.t("Copied"));
         label.setTextColor(garage.good);
         label.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK);
         garage.handler.postDelayed(() -> {
-            label.setText(was);
+            label.setText(Tr.t(was));
             label.setTextColor(color);
         }, 1600);
     }
@@ -415,13 +417,13 @@ final class GarageBuilds {
         FrameLayout more = new FrameLayout(garage.activity);
         more.setBackground(Fluid.pill(garage.innerBg));
         more.addView(garage.new Glyph("dots", garage.textColor), new FrameLayout.LayoutParams(dp(16), dp(16), Gravity.CENTER));
-        more.setContentDescription("More for " + build.name);
+        more.setContentDescription(Tr.f("More for %s", build.name));
         more.setOnClickListener(v -> buildMenu(build));
         Fluid.press(more, 0.9f, 0.84f);
         info.addView(more, new LinearLayout.LayoutParams(dp(30), dp(30)));
         tile.addView(info);
 
-        tile.setContentDescription(build.name + ", " + state + ". Opens it in the garage.");
+        tile.setContentDescription(Tr.f("%1$s, %2$s. Opens it in the garage.", build.name, Tr.t(state)));
         tile.setOnClickListener(v -> loadBuild(build.name, build.code, values));
         tile.setOnLongClickListener(v -> {
             v.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS);
@@ -471,7 +473,7 @@ final class GarageBuilds {
         loadedName = name;
         closeBuilds();
         garage.setAll(values);
-        garage.playButtons.showToast("“" + name + "” is in the garage", () -> {
+        garage.playButtons.showToast(Tr.f("“%s” is in the garage", name), () -> {
             loadedCode = wasCode;
             loadedName = wasName;
             garage.setAll(before);
@@ -537,7 +539,7 @@ final class GarageBuilds {
     /** A text field in the garage's look: a soft rounded fill, ringed in the accent while typing. */
     private android.widget.EditText field(String hint, float sp) {
         android.widget.EditText field = new android.widget.EditText(garage.activity);
-        field.setHint(hint);
+        field.setHint(Tr.t(hint));
         field.setTextColor(garage.textColor);
         field.setHintTextColor(garage.faintColor);
         field.setTextSize(TypedValue.COMPLEX_UNIT_SP, sp);
@@ -717,7 +719,7 @@ final class GarageBuilds {
         int at = index;
         SavedBuilds.remove(build.code);
         savedBuildsChanged();
-        garage.playButtons.showToast("Deleted “" + build.name + "”", () -> {
+        garage.playButtons.showToast(Tr.f("Deleted “%s”", build.name), () -> {
             SavedBuilds.restore(at, build);
             savedBuildsChanged();
         });
@@ -732,7 +734,7 @@ final class GarageBuilds {
                     savedBuildsChanged();
                     // At 40 the oldest makes room: say so, with a few seconds to take it back.
                     if (added.size() > 1) {
-                        garage.playButtons.showToast("Saved. “" + added.get(added.size() - 1).name + "” made room (40 at most)", () -> {
+                        garage.playButtons.showToast(Tr.f("Saved. “%s” made room (40 at most)", added.get(added.size() - 1).name), () -> {
                             SavedBuilds.undoAdd(added);
                             loadedCode = wasCode;
                             savedBuildsChanged();
@@ -826,7 +828,7 @@ final class GarageBuilds {
                 canvas.drawLine(c + k, c - k, c - k, c + k, paint);
             }
         };
-        clear.setContentDescription("Clear the name");
+        clear.setContentDescription(Tr.t("Clear the name"));
         clear.setOnClickListener(v -> field.setText(""));
         FrameLayout.LayoutParams clearLp = new FrameLayout.LayoutParams(dp(40), dp(40), Gravity.END | Gravity.CENTER_VERTICAL);
         clearLp.setMarginEnd(dp(4));
@@ -904,7 +906,7 @@ final class GarageBuilds {
                 | android.text.InputType.TYPE_TEXT_FLAG_CAP_CHARACTERS
                 | android.text.InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD);
         field.setImeOptions(android.view.inputmethod.EditorInfo.IME_ACTION_GO);
-        field.setContentDescription("Build code");
+        field.setContentDescription(Tr.t("Build code"));
         card.addView(field, below(16));
         TextView error = garage.text("", 13, garage.bad, false);
         error.setPadding(dp(4), dp(8), dp(4), 0);
@@ -961,7 +963,7 @@ final class GarageBuilds {
             android.content.ClipData clip = clipboard != null ? clipboard.getPrimaryClip() : null;
             CharSequence pasted = clip != null && clip.getItemCount() > 0 ? clip.getItemAt(0).coerceToText(garage.activity) : null;
             if (pasted == null || pasted.length() == 0) {
-                error.setText("Nothing to paste: copy a build code first.");
+                error.setText(Tr.t("Nothing to paste: copy a build code first."));
                 error.setVisibility(View.VISIBLE);
                 return;
             }
@@ -979,7 +981,7 @@ final class GarageBuilds {
         // The header's "My build, edited" is about the bar; shared, it's just the build.
         String name = draftName.endsWith(", edited")
                 ? draftName.substring(0, draftName.length() - ", edited".length()) : draftName;
-        LinearLayout card = openSheet("Share “" + name + "”", false);
+        LinearLayout card = openSheet(Tr.f("Share “%s”", name), false);
         View preview = realStage(values, Builds.barWidthDp(garage.activity), dp(18), false);
         LinearLayout.LayoutParams previewLp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(140));
         previewLp.topMargin = dp(14);
@@ -1025,7 +1027,7 @@ final class GarageBuilds {
                     .setType("text/plain")
                     .putExtra(android.content.Intent.EXTRA_TEXT, BuildCode.message(name, code));
             try {
-                garage.activity.startActivity(android.content.Intent.createChooser(intent, "Share “" + name + "”"));
+                garage.activity.startActivity(android.content.Intent.createChooser(intent, Tr.f("Share “%s”", name)));
             } catch (RuntimeException ignored) {
                 // Nothing to share with: the code is still there to copy.
             }

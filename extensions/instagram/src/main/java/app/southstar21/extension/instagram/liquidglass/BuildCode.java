@@ -3,6 +3,7 @@ package app.southstar21.extension.instagram.liquidglass;
 import java.util.HashMap;
 import java.util.Locale;
 import java.util.Map;
+import app.southstar21.extension.shared.settings.Tr;
 
 /**
  * A build of the glass bar as a short code, like SS21-G1-Q900-1PMQ-0NM5-Q8Q: what the garage shares,
@@ -241,8 +242,9 @@ final class BuildCode {
 
     /** What Share sends: the build's name and code, and where to paste it. */
     static String message(String name, String code) {
-        return "My glass bar build \u201C" + name + "\u201D for southstar21 Patches: " + code
-                + "\nTo try it: Navigation bar > Glass garage > My builds > + (Load a build).";
+        // The name stays in curly quotes in every language: nameIn finds it by them.
+        return Tr.f("My glass bar build \u201C%1$s\u201D for southstar21 Patches: %2$s", name, code)
+                + "\n" + Tr.t("To try it: Navigation bar > Glass garage > My builds > + (Load a build).");
     }
 
     /** The build's name in a shared message: the first quoted words before the code, or null. */

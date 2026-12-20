@@ -18,6 +18,7 @@ import android.view.ViewGroup;
 import android.view.accessibility.AccessibilityNodeInfo;
 import app.southstar21.extension.shared.settings.Motion;
 import java.util.Map;
+import app.southstar21.extension.shared.settings.Tr;
 
 /** Your bar | New: the stage's split, the bar as it is left of a line the user drags and the new look right of it. */
 final class GarageCompare {
@@ -291,8 +292,8 @@ final class GarageCompare {
         public void onInitializeAccessibilityNodeInfo(AccessibilityNodeInfo info) {
             super.onInitializeAccessibilityNodeInfo(info);
             if (!showing()) return;
-            info.setContentDescription("Compare line, " + Math.round(garage.wipeAt * 100) + "% across: your bar on the "
-                    + "left, the new look on the right. Swipe up or down to move it.");
+            info.setContentDescription(Tr.f("Compare line, %s%% across: your bar on the left, the new look on the right. "
+                    + "Swipe up or down to move it.", Math.round(garage.wipeAt * 100)));
             info.addAction(AccessibilityNodeInfo.AccessibilityAction.ACTION_SCROLL_FORWARD);
             info.addAction(AccessibilityNodeInfo.AccessibilityAction.ACTION_SCROLL_BACKWARD);
         }

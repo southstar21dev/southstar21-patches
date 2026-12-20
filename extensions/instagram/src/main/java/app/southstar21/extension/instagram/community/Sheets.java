@@ -25,6 +25,7 @@ import java.util.Locale;
 
 import app.southstar21.extension.instagram.liquidglass.Builds;
 import app.southstar21.extension.shared.settings.BottomSheet;
+import app.southstar21.extension.shared.settings.Tr;
 
 /**
  * Community's sheets and dialogs: the first-open notice, the account question, signing in,
@@ -189,12 +190,12 @@ final class Sheets {
             if (open != null) open.run();
         };
         TextView terms = centeredNote("", 13, 14);
-        terms.setText(agreed
-                ? linked("You agreed to the privacy policy" + since() + ".", "privacy policy",
+        terms.setText(Tr.t(agreed
+                ? linked(since().isEmpty() ? "You agreed to the privacy policy." : Tr.f("You agreed to the privacy policy on %s.", since()), "privacy policy",
                 () -> after(close[0], () -> policy(null)))
                 : linked("Nothing is sent until you agree. By tapping Agree and continue you accept the privacy policy, "
                 + "which covers bug reports too: agreeing turns them on as well.",
-                "privacy policy", () -> after(close[0], () -> policy(agree))));
+                "privacy policy", () -> after(close[0], () -> policy(agree)))));
         terms.setMovementMethod(android.text.method.LinkMovementMethod.getInstance());
         terms.setHighlightColor(Color.TRANSPARENT);
         body.addView(terms);
@@ -232,17 +233,14 @@ final class Sheets {
         title.setGravity(Gravity.CENTER);
         title.setPadding(0, ui.dp(12), 0, 0);
         content.addView(title);
-        content.addView(centeredNote("Community themes and bug reports, version " + Privacy.VERSION + ", updated "
-                + Privacy.UPDATED, 14, 4));
+        content.addView(centeredNote(Tr.f("Community themes and bug reports, version %1$s, updated %2$s", Privacy.VERSION,
+                Privacy.updated()), 14, 4));
         TextView intro = centeredNote("What the server at patches.southstar21.dev keeps, and why. It's part of "
                 + "the app, so reading it sends nothing.", 14, 10);
         intro.setTextColor(ui.text1);
         content.addView(intro);
         content.addView(bothBox("One policy for Community and bug reports", Privacy.INTRO), below(14));
-        String leave = Privacy.LEAVE.startsWith("You can always leave: ")
-                ? Privacy.LEAVE.substring("You can always leave: ".length()) : Privacy.LEAVE;
-        if (!leave.isEmpty()) leave = Character.toUpperCase(leave.charAt(0)) + leave.substring(1);
-        content.addView(leaveCard(leave), below(10));
+        content.addView(leaveCard(Privacy.LEAVE_HOW), below(10));
         // What the latest version added gets a New next to its heading.
         java.util.Set<String> fresh = new java.util.HashSet<>();
         for (String[] change : Privacy.changesSince(Privacy.VERSION - 1)) fresh.add(change[0]);
@@ -280,7 +278,7 @@ final class Sheets {
             if (section.outro != null) content.addView(sheetNote(section.outro, 10, 0), fill());
         }
         TextView github = centeredNote("", 13, 18);
-        github.setText(linked("The same text is on GitHub.", "on GitHub", () -> openUrl(Privacy.ON_GITHUB)));
+        github.setText(Tr.t(linked("The same text is on GitHub.", "on GitHub", () -> openUrl(Privacy.ON_GITHUB))));
         github.setMovementMethod(android.text.method.LinkMovementMethod.getInstance());
         github.setHighlightColor(Color.TRANSPARENT);
         content.addView(github);
@@ -323,8 +321,10 @@ final class Sheets {
         body.addView(title);
         int agreed = Api.agreedVersion();
         TextView lead = centeredNote(agreed == 1
-                ? "You agreed to it for Community" + since() + ". It now covers bug reports too, so it asks again first."
-                : "It changed since you agreed to it" + since() + ", so it asks again first.", 15, 6);
+                ? (since().isEmpty() ? Tr.t("You agreed to it for Community. It now covers bug reports too, so it asks again first.")
+                : Tr.f("You agreed to it for Community on %s. It now covers bug reports too, so it asks again first.", since()))
+                : (since().isEmpty() ? Tr.t("It changed since you agreed to it, so it asks again first.")
+                : Tr.f("It changed since you agreed to it on %s, so it asks again first.", since())), 15, 6);
         lead.setTextColor(ui.text1);
         body.addView(lead);
         body.addView(bothBox("One agreement for both", "Agreeing keeps Community themes on and turns on bug "
@@ -529,7 +529,7 @@ final class Sheets {
         if (me == null) return;
         danger(app.southstar21.extension.instagram.ui.PatchIcons.line("trash", Ui.RED, ui.density, 28),
                 "Delete your account?", "This can't be undone.",
-                "Deleted for good", new String[][]{{"Your account, " + me.handle},
+                "Deleted for good", new String[][]{{Tr.f("Your account, %s", me.handle)},
                         {"The themes you shared, and their ratings and adds"}, {"Your ratings of other themes"},
                         {"Your bug reports. Their issues on GitHub say “Removed by the reporter”; screenshots may stay."}},
                 "Stays on this phone", new String[][]{{"Builds you saved, and themes you added from others"}},
@@ -624,6 +624,9 @@ final class Sheets {
 
     /** {@code text} with {@code part} in the accent, bold, and tappable if {@code onClick}. */
     CharSequence linked(String text, String part, Runnable onClick) {
+        // Both in the menu's language: a translation keeps the linked words in its sentence.
+        text = Tr.t(text);
+        part = Tr.t(part);
         android.text.SpannableString s = new android.text.SpannableString(text);
         int at = text.indexOf(part);
         if (at < 0) return s;
@@ -647,12 +650,12 @@ final class Sheets {
         return s;
     }
 
-    /** " on 4 Dec 2026", when it was agreed to, or nothing if that isn't known. */
+    /** "4 December 2026" in the menu's language, when it was agreed to, or "" if that isn't known. */
     static String since() {
         long at = Api.agreedAt();
         if (at <= 0) return "";
         // As the policy writes its own date: "7 December 2026".
-        return " on " + new java.text.SimpleDateFormat("d MMM yyyy", Locale.ENGLISH).format(new java.util.Date(at));
+        return new java.text.SimpleDateFormat("d MMMM yyyy", Tr.locale()).format(new java.util.Date(at));
     }
 
     // endregion
@@ -742,8 +745,8 @@ final class Sheets {
             boolean google = "google".equals(provider);
             starts[i] = () -> {
                         buttons.setVisibility(View.GONE);
-                        waiting.setText("Finish signing in with " + (google ? "Google" : "GitHub")
-                                + " in your browser, then come back to Instagram.");
+                        waiting.setText(Tr.f("Finish signing in with %s in your browser, then come back to Instagram.",
+                                google ? "Google" : "GitHub"));
                         waiting.setVisibility(View.VISIBLE);
                         cancel.setVisibility(View.VISIBLE);
                         signing = Api.signIn(ui.activity, provider, (isNew, error) -> {
@@ -760,7 +763,7 @@ final class Sheets {
                             if (Boolean.TRUE.equals(isNew)) {
                                 ui.activity.getWindow().getDecorView().postDelayed(() -> profile(true, after), 350);
                             } else {
-                                toast("Signed in as " + handleOf(Api.account()));
+                                toast(Tr.f("Signed in as %s", handleOf(Api.account())));
                                 after.run();
                             }
                         });
@@ -819,7 +822,7 @@ final class Sheets {
         View[] taps = new View[Avatars.COUNT];
         for (int i = 0; i < Avatars.COUNT; i++) {
             FrameLayout cell = new FrameLayout(ui.activity);
-            cell.setContentDescription("Picture " + (i + 1));
+            cell.setContentDescription(Tr.f("Picture %s", i + 1));
             cell.setSelected(i == me.avatar);
             taps[i] = cell;
             // The ring goes on a square around the picture: the cell is as wide as its column.
@@ -904,7 +907,7 @@ final class Sheets {
         save.setOnClickListener(v -> {
             String handle = name.getText().toString();
             if (handle.length() < 3) {
-                error.setText("At least 3 characters.");
+                error.setText(Tr.t("At least 3 characters."));
                 error.setVisibility(View.VISIBLE);
                 return;
             }
@@ -914,7 +917,7 @@ final class Sheets {
                 save.setEnabled(true);
                 save.setAlpha(1f);
                 if (err != null) {
-                    error.setText(err);
+                    error.setText(Tr.t(err));
                     error.setVisibility(View.VISIBLE);
                     return;
                 }
@@ -931,7 +934,7 @@ final class Sheets {
         });
         card.addView(save, buttonBelow(16));
         if (first) {
-            TextView later = textLink("Keep " + me.handle + " for now", () -> {
+            TextView later = textLink(Tr.f("Keep %s for now", me.handle), () -> {
                 hideKeyboard(name);
                 close[0].run();
                 if (then != null) then.run();
@@ -1033,8 +1036,8 @@ final class Sheets {
         name.setSelection(name.getText().length());
         name.setFilters(new android.text.InputFilter[]{new android.text.InputFilter.LengthFilter(40)});
         card.addView(name, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ui.dp(48)));
-        TextView note = ui.text("I look at every theme before it's public, usually within a day. Your name ("
-                + handleOf(Api.account()) + ") shows on it; nothing from Instagram does.", 13, ui.text2, false);
+        TextView note = ui.text(Tr.f("I look at every theme before it's public, usually within a day. Your name (%s) shows on it; "
+                + "nothing from Instagram does.", handleOf(Api.account())), 13, ui.text2, false);
         note.setLineSpacing(0, 1.15f);
         note.setPadding(ui.dp(18), ui.dp(10), ui.dp(18), 0);
         card.addView(note);
@@ -1047,7 +1050,7 @@ final class Sheets {
         send.setOnClickListener(v -> {
             String n = name.getText().toString().trim();
             if (n.isEmpty()) {
-                error.setText("Give your theme a name.");
+                error.setText(Tr.t("Give your theme a name."));
                 error.setVisibility(View.VISIBLE);
                 return;
             }
@@ -1057,7 +1060,7 @@ final class Sheets {
                 send.setEnabled(true);
                 send.setAlpha(1f);
                 if (err != null) {
-                    error.setText(err);
+                    error.setText(Tr.t(err));
                     error.setVisibility(View.VISIBLE);
                     return;
                 }
@@ -1110,7 +1113,7 @@ final class Sheets {
 
     void toast(String message) {
         if (message == null || message.isEmpty()) return;
-        Toast.makeText(ui.activity, message, Toast.LENGTH_SHORT).show();
+        Toast.makeText(ui.activity, Tr.t(message), Toast.LENGTH_SHORT).show();
     }
 
     void openUrl(String url) {

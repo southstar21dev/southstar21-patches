@@ -254,7 +254,7 @@ public final class Fluid {
      * it's drawn.
      */
     public static void mirrorText(View root) {
-        if (!Dims.isRtl(root.getContext())) return;
+        if (!Dims.menuRtl(root.getContext())) return;
         boolean[] dirty = {true};
         ViewTreeObserver.OnGlobalLayoutListener laidOut = () -> dirty[0] = true;
         ViewTreeObserver.OnPreDrawListener walk = () -> {
@@ -303,7 +303,7 @@ public final class Fluid {
 
     public static TextView text(Context context, CharSequence s, float sp, int color, Typeface face) {
         TextView t = new TextView(context);
-        t.setText(s);
+        t.setText(Tr.t(s));
         t.setTextSize(TypedValue.COMPLEX_UNIT_SP, sp);
         t.setTextColor(color);
         t.setTypeface(face);
@@ -473,7 +473,7 @@ public final class Fluid {
         sw.setBackdrop(sw.isChecked() ? p.accentTint : p.card);
         sw.watch(on -> {
             sw.setBackdrop(on ? p.accentTint : p.card);
-            state.setText(on ? "On" : "Off");
+            state.setText(Tr.t(on ? "On" : "Off"));
             int from = shown[0] == 1 ? p.accentTint : p.card, to = on ? p.accentTint : p.card;
             shown[0] = on ? 1 : 0;
             if (from == to) return;
@@ -781,7 +781,7 @@ public final class Fluid {
         android.widget.ImageView i = new android.widget.ImageView(context);
         i.setImageDrawable(icon(context, kind, p.icon, 22));
         b.addView(i, new FrameLayout.LayoutParams(dp(context, 22), dp(context, 22), Gravity.CENTER));
-        b.setContentDescription(description);
+        b.setContentDescription(Tr.t(description));
         b.setClickable(true);
         b.setFocusable(true);
         b.setOnClickListener(v -> {
@@ -889,7 +889,7 @@ public final class Fluid {
             super(context);
             this.p = p;
             this.density = context.getResources().getDisplayMetrics().density;
-            this.label = label;
+            this.label = Tr.t(label);
             this.min = min;
             this.max = max;
             this.value = clamp(value);
@@ -949,7 +949,7 @@ public final class Fluid {
         }
 
         public void setLabel(String label) {
-            this.label = label;
+            this.label = Tr.t(label);
             invalidate();
         }
 
@@ -1254,7 +1254,8 @@ public final class Fluid {
             super(context);
             this.p = p;
             this.density = context.getResources().getDisplayMetrics().density;
-            this.labels = labels;
+            this.labels = new String[labels.length];
+            for (int i = 0; i < labels.length; i++) this.labels[i] = Tr.t(labels[i]);
             this.chosen = chosen;
             this.at = chosen;
             this.hovered = chosen;
@@ -1436,7 +1437,7 @@ public final class Fluid {
         public void onInitializeAccessibilityNodeInfo(AccessibilityNodeInfo info) {
             super.onInitializeAccessibilityNodeInfo(info);
             info.setContentDescription(TextUtils.join(", ", labels) + ". "
-                    + (chosen >= 0 ? labels[chosen] + " chosen" : "Nothing chosen"));
+                    + (chosen >= 0 ? Tr.f("%s chosen", labels[chosen]) : Tr.t("Nothing chosen")));
         }
     }
 
@@ -1640,7 +1641,7 @@ public final class Fluid {
     public static View changedDot(Context context, int color, float density, boolean shown) {
         View dot = new View(context);
         dot.setBackground(pill(color));
-        dot.setContentDescription("Changed");
+        dot.setContentDescription(Tr.t("Changed"));
         dot.setVisibility(shown ? View.VISIBLE : View.INVISIBLE);
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(Dims.dp(density, 7), Dims.dp(density, 7));
         lp.setMarginStart(Dims.dp(density, 7));
@@ -1666,7 +1667,7 @@ public final class Fluid {
     public static void setRowSub(LinearLayout row, String sub) {
         if (!(row.getTag() instanceof TextView)) return;
         TextView s = (TextView) row.getTag();
-        s.setText(sub);
+        s.setText(Tr.t(sub));
         s.setVisibility(TextUtils.isEmpty(sub) ? View.GONE : View.VISIBLE);
     }
 

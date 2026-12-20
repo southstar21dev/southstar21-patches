@@ -19,6 +19,7 @@ import java.util.List;
 import java.util.Map;
 
 import app.southstar21.extension.youtubemusic.compat.Compatibility;
+import app.southstar21.extension.shared.settings.Tr;
 
 /** The menu's first page: the logo, search, the included patches, Compatibility and the App card. */
 @SuppressWarnings("deprecation")
@@ -52,7 +53,7 @@ final class MenuHome {
 
         // southstar21.dev's logo as a banner: the mark in its glass, "Made with love by southstar21.dev" under it.
         LogoArt logo = new LogoArt(activity, p.accent);
-        logo.setContentDescription("southstar21.dev");
+        logo.setContentDescription(Tr.t("southstar21.dev"));
         list.addView(logo, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(LogoArt.HEIGHT_DP)));
         String version = app.southstar21.extension.youtubemusic.BuildConfig.PATCHES_VERSION;
         TextView versionLine = Fluid.text(activity, version.startsWith("v") ? version : "v" + version, 12, p.sub,
@@ -65,11 +66,17 @@ final class MenuHome {
 
         int searchable = MenuSearch.settingCount(MenuSearch.searchIndex());
         if (searchable > 0) {
-            View search = searchPill("Search " + searchable + " settings");
+            View search = searchPill(Tr.n(searchable, "Search 1 setting", "Search %s settings"));
             LinearLayout.LayoutParams searchLp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(52));
             searchLp.topMargin = dp(14);
             list.addView(search, searchLp);
         }
+
+        // The menu's language first, so it's found without reading the rest.
+        list.addView(homeHeading(null));
+        LinearLayout language = homeCard();
+        language.addView(languageRow());
+        list.addView(language);
 
         List<PatchSettings> patches = Patches.included();
         if (patches.isEmpty()) {
@@ -93,8 +100,9 @@ final class MenuHome {
                         null, patch.statusText(), p.text, true, () -> openPatch(patch)));
             }
             list.addView(patchCard);
-            list.addView(homeFootnote(on + " of " + patches.size() + (patches.size() == 1 ? " patch" : " patches")
-                    + " on. Patches not selected in Morphe Manager aren't listed."));
+            list.addView(homeFootnote(Tr.f(patches.size() == 1
+                    ? "%1$s of %2$s patch on. Patches not selected in Morphe Manager aren't listed."
+                    : "%1$s of %2$s patches on. Patches not selected in Morphe Manager aren't listed.", on, patches.size())));
         }
 
         // Morphe Patches' settings that break these patches: always here, green while none is on.
@@ -127,7 +135,7 @@ final class MenuHome {
         app.addView(performance);
         app.addView(homeDivider(false));
         View restart = homeRow(PatchIcons.line("restart", p.icon, density, 22), false, MenuSearch.RESTART_TITLE, null, null,
-                p.text, false, () -> menu.sheets.confirm(MenuSearch.RESTART_TITLE + "?",
+                p.text, false, () -> menu.sheets.confirm(Tr.t("Restart YouTube Music?"),
                         "YouTube Music closes and opens again, and whatever is playing stops. "
                                 + "Changes that were waiting for a restart take effect.",
                         "Restart", false,
@@ -227,6 +235,14 @@ final class MenuHome {
      * name in plain words, a grey line under it or its value in the accent. Its tile flies into the
      * page it opens.
      */
+    /** The Language row at the top of Home: the menu's language, picked in a sheet. YouTube Music keeps its own. */
+    View languageRow() {
+        Fluid.Palette p = pal();
+        return homeRow(PatchIcons.line("globe", p.icon, density, 22), false, "Language", null,
+                menu.sheets.languageLabelWithFlag(Settings.menuLanguage()), p.text, true,
+                () -> menu.sheets.showLanguages(menu::replaceTop));
+    }
+
     private View homeRow(android.graphics.drawable.Drawable iconDrawable, boolean tile, String title, String sub,
                          String value, int titleColor, boolean chevron, Runnable onClick) {
         Fluid.Palette p = pal();
@@ -298,7 +314,7 @@ final class MenuHome {
         LinearLayout.LayoutParams wordsLp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
         wordsLp.setMarginStart(dp(10));
         pill.addView(words, wordsLp);
-        pill.setContentDescription(hint);
+        pill.setContentDescription(Tr.t(hint));
         pill.setClickable(true);
         pill.setOnClickListener(v -> {
             if (!menu.animating) menu.push(menu.search::buildSearchPage, true);

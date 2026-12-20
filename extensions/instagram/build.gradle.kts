@@ -4,6 +4,18 @@ extension {
 
 fun javaString(s: String) = "\"" + s.replace("\\", "\\\\").replace("\"", "\\\"").replace("\n", "\\n") + "\""
 
+// The settings menu's translations (i18n/), built into the shared kit's TrData.java: the strings this app's code has.
+val generateTranslations = tasks.register<TranslationsTask>("generateTranslations") {
+    source.set(rootProject.layout.projectDirectory.dir("i18n"))
+    withLanguages.set(true)
+    code.from("src/main/java", "../shared/src/main/java")
+}
+androidComponents {
+    onVariants { variant ->
+        variant.sources.java?.addGeneratedSourceDirectory(generateTranslations, TranslationsTask::output)
+    }
+}
+
 android {
     namespace = "app.southstar21.extension.instagram"
 

@@ -18,6 +18,7 @@ import java.util.Map;
 import app.southstar21.extension.shared.settings.Fluid;
 import app.southstar21.extension.instagram.settings.IntSetting;
 import app.southstar21.extension.instagram.liquidglass.GlassGarage.Part;
+import app.southstar21.extension.shared.settings.Tr;
 
 /** The garage's Play, Test drive and Apply buttons, and its toasts. */
 final class GarageDrive {
@@ -187,7 +188,7 @@ final class GarageDrive {
         bar.setTranslationY(dp(60));
         bar.animate().translationY(0f).setDuration(380).setInterpolator(Motion.SPRING).start();
         // Said out loud for TalkBack, and up as long as the user asked Android to keep such notes.
-        bar.announceForAccessibility(message);
+        bar.announceForAccessibility(Tr.t(message));
         long showFor = 4000;
         android.view.accessibility.AccessibilityManager a11y = (android.view.accessibility.AccessibilityManager)
                 garage.activity.getSystemService(android.content.Context.ACCESSIBILITY_SERVICE);
