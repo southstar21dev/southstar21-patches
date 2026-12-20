@@ -840,7 +840,7 @@ final class MenuPages {
         if (patch.header != null) {
             View block = null;
             try {
-                block = patch.header.create(settingsMenu.activity, settingsMenu::replaceTop);
+                block = patch.header.create(settingsMenu.activity, settingsMenu::replaceTopFading);
             } catch (Throwable t) {
                 android.util.Log.e(app.southstar21.extension.instagram.InstagramHooks.TAG, "Header failed", t);
             }

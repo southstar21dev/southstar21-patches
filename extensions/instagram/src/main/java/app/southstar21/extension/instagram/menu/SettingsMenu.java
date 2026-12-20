@@ -1,6 +1,8 @@
 package app.southstar21.extension.instagram.menu;
 
 import static app.southstar21.extension.instagram.menu.MenuSearch.searchIndex;
+
+import app.southstar21.extension.instagram.liquidglass.BarCard;
 import static app.southstar21.extension.instagram.menu.MenuUndo.restartValues;
 
 import android.animation.TimeInterpolator;
@@ -750,6 +752,8 @@ public final class SettingsMenu {
         view.setTranslationX(slide() * width);
         view.setElevation(dp(2));
         animating = true;
+        // Live bars on the page start as the slide settles, not during it.
+        BarCard.slideEndsAt = android.os.SystemClock.uptimeMillis() + PUSH_MS;
         view.animate().translationX(0f).setDuration(PUSH_MS).setInterpolator(ease())
                 .withEndAction(this::animationDone).start();
         previous.animate().translationX(-slide() * width * 0.3f).alpha(0.6f).setDuration(PUSH_MS).setInterpolator(ease())
@@ -969,6 +973,8 @@ public final class SettingsMenu {
 
     /** Ends the icon flight running now at once: the copy goes and both real icons show again. */
     private void endFlight() {
+        // Moving on (a push, Back, a close) finishes a page fade first, so only one page is there.
+        endReplaceFade();
         android.animation.ValueAnimator running = flight;
         View copy = flightCopy, from = flightFrom, to = flightTo;
         flight = null;
@@ -1760,7 +1766,17 @@ public final class SettingsMenu {
         return pages.getChildCount() > 0 ? pages.getChildAt(pages.getChildCount() - 1) : null;
     }
 
+    /** Builds the page on top again and swaps it in at once (a studio closed, an undo). */
     void replaceTop() {
+        replaceTop(false);
+    }
+
+    /** As {@link #replaceTop()}, the new page fading in over the old (a change of look, like Solid to Liquid Glass). */
+    void replaceTopFading() {
+        replaceTop(true);
+    }
+
+    private void replaceTop(boolean fading) {
         Page page = stack.peek();
         if (page == null) return;
         endFlight();
@@ -1768,9 +1784,65 @@ public final class SettingsMenu {
         if (old == leaving && pages.getChildCount() > 1) old = pages.getChildAt(pages.getChildCount() - 2);
         int index = pages.indexOfChild(old);
         View fresh = page.build();
-        pages.removeView(old);
-        pages.addView(fresh, index);
         restoreScroll(old, fresh);
+        if (!fading || old == null || !android.animation.ValueAnimator.areAnimatorsEnabled()) {
+            pages.removeView(old);
+            pages.addView(fresh, index);
+            return;
+        }
+        // The page as it is now fades in over the one before (e.g. Solid to Liquid Glass), and only
+        // then does the old one go: the screen never dims between them. It's drawn, all but
+        // invisible, for a few frames first, so its heavy first frames (a live bar starting) are
+        // done before anything moves.
+        pages.addView(fresh, index + 1);
+        fresh.setAlpha(0.01f);
+        View before = old;
+        replaced = before;
+        replacedBy = fresh;
+        android.animation.ValueAnimator fade = android.animation.ValueAnimator.ofFloat(0f, 1f);
+        fade.setDuration(320);
+        fade.setInterpolator(new android.view.animation.DecelerateInterpolator(1.4f));
+        fade.addUpdateListener(a -> {
+            float f = (float) a.getAnimatedValue();
+            fresh.setAlpha(Math.min(1f, f / 0.6f));
+            before.setAlpha(Math.max(0f, Math.min(1f, (1f - f) / 0.4f)));
+        });
+        fade.addListener(new android.animation.AnimatorListenerAdapter() {
+            @Override
+            public void onAnimationEnd(android.animation.Animator animation) {
+                if (replaceFade == animation) endReplaceFade();
+            }
+        });
+        replaceFade = fade;
+        int[] warm = {3};
+        Runnable[] wait = new Runnable[1];
+        wait[0] = () -> {
+            if (replaceFade != fade) return;
+            if (--warm[0] > 0) {
+                fresh.postOnAnimation(wait[0]);
+                return;
+            }
+            fade.start();
+        };
+        fresh.postOnAnimation(wait[0]);
+    }
+
+    /** The page {@link #replaceTop} is fading out, the one it fades in, and the fade. */
+    private View replaced, replacedBy;
+    private android.animation.ValueAnimator replaceFade;
+
+    /** Ends a page fade at once: the old page goes, the new one shows fully. */
+    private void endReplaceFade() {
+        android.animation.ValueAnimator fade = replaceFade;
+        replaceFade = null;
+        if (fade != null) {
+            fade.removeAllListeners();
+            fade.removeAllUpdateListeners();
+            fade.cancel();
+        }
+        if (replaced != null) pages.removeView(replaced);
+        if (replacedBy != null) replacedBy.setAlpha(1f);
+        replaced = replacedBy = null;
     }
 
     /** Marks a page and its header icon so the icon can fly to and from the row that opened it. */
