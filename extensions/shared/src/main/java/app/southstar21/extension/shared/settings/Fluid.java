@@ -1632,7 +1632,6 @@ public final class Fluid {
         return row;
     }
 
-    /** Sets the line under a {@link #switchRow}'s name. */
     /**
      * A setting's "changed" dot, after its name. It always keeps its room, shown or not, so
      * changing the setting never changes the room the name has: the name doesn't rewrap, the row
@@ -1663,6 +1662,7 @@ public final class Fluid {
         }
     }
 
+    /** Sets the line under a {@link #switchRow}'s name. */
     public static void setRowSub(LinearLayout row, String sub) {
         if (!(row.getTag() instanceof TextView)) return;
         TextView s = (TextView) row.getTag();

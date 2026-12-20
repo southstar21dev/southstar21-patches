@@ -1148,11 +1148,10 @@ public final class SettingsMenu {
 
     /** A solid card with big round corners, for a group of rows. */
     LinearLayout cardView() {
-        LinearLayout cardView = new LinearLayout(activity);
-        cardView.setOrientation(LinearLayout.VERTICAL);
+        // Its room above the first row and below the last goes inside them: a pressed row lights
+        // up right to the card's edges.
+        LinearLayout cardView = new Fluid.RowCard(activity, dp(4), dp(4));
         cardView.setBackground(Fluid.card(activity, pal(), Fluid.CARD_RADIUS));
-        cardView.setPadding(0, dp(4), 0, dp(4));
-        cardView.setClipToOutline(true);
         return cardView;
     }
 

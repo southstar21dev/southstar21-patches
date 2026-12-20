@@ -167,11 +167,8 @@ final class MenuHome {
 
     /** A solid card for the home's rows. */
     LinearLayout homeCard() {
-        LinearLayout card = new LinearLayout(activity);
-        card.setOrientation(LinearLayout.VERTICAL);
+        LinearLayout card = new Fluid.RowCard(activity, dp(4), dp(4));
         card.setBackground(Fluid.card(activity, pal(), Fluid.CARD_RADIUS));
-        card.setClipToOutline(true);
-        card.setPadding(0, dp(4), 0, dp(4));
         return card;
     }
 
