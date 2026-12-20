@@ -51,8 +51,9 @@ final class CompatibilityPage {
         for (Compatibility.Clash clash : all) if (clash.theirsOn()) menu.restart.forgetRestartNeeded("morphe:" + clash.setting);
 
         LinearLayout list = menu.pageList();
-        list.addView(menu.bigTitle(TITLE, "Settings of Morphe Patches' own YouTube Music patches that break these "
-                + "patches while both are on, found by patching YouTube Music with both and trying each one."));
+        list.addView(ArtHeader.build(activity, Arts.compatibility(activity, active.size()), Art.HEIGHT_DP, TITLE,
+                "Settings of Morphe Patches' own YouTube Music patches that break these patches while both are on, "
+                        + "found by patching YouTube Music with both and trying each one."));
 
         // Where things stand: green, or orange with a way out.
         LinearLayout status = menu.cardView();

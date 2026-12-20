@@ -49,7 +49,14 @@ final class MenuPatchPages {
         pageRefresh = new ArrayList<>();
         pageOn = patch.master == null || patch.master.get();
         LinearLayout list = menu.pageList();
-        list.addView(menu.bigTitle(patch.title, patch.description));
+        // A moving picture of the patch, then its name and what it's for; plain words if it has none.
+        View art = Arts.of(activity, patch, null);
+        if (art != null) {
+            list.addView(ArtHeader.build(activity, art, Art.HEIGHT_DP, patch.title, SettingsMenu.shortDescription(patch.description)));
+            menu.watch(art);
+        } else {
+            list.addView(menu.bigTitle(patch.title, patch.description));
+        }
 
         List<View> dependent = new ArrayList<>();
         ImageView tile = new ImageView(activity);
@@ -310,7 +317,10 @@ final class MenuPatchPages {
     /** "What is this?": what a patch does and what it's for, in plain words. */
     View buildAboutPage(PatchSettings patch) {
         LinearLayout list = menu.pageList();
-        list.addView(menu.bigTitle(patch.title, "What it does, and what it's for."));
+        // The patch's picture at the top here too, as on its page.
+        View art = Arts.of(activity, patch, null);
+        if (art != null) list.addView(ArtHeader.build(activity, art, Art.HEIGHT_DP, patch.title, "What it does, and what it's for."));
+        else list.addView(menu.bigTitle(patch.title, "What it does, and what it's for."));
         addAboutSection(list, "What it does", patch.aboutWhat);
         addAboutSection(list, "What it's for", patch.aboutWhy);
         return menu.page(patch.title, patch.title, list);

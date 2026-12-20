@@ -1348,8 +1348,25 @@ public final class SettingsMenu {
         return dot;
     }
 
+    /** The pages' pictures, told about each change so they can play it. */
+    private final List<java.lang.ref.WeakReference<View>> watching = new ArrayList<>();
+
+    void watch(View art) {
+        watching.add(new java.lang.ref.WeakReference<>(art));
+    }
+
     /** Fades the setting's dots in or out as it moves off or back onto its default. */
     void refreshDots(Setting setting) {
+        // Lighter settings menu: every picture draws again, still or moving as it now says.
+        if (setting == Performance.LIGHTER_MENU) Art.refreshAll();
+        for (java.lang.ref.WeakReference<View> ref : new ArrayList<>(watching)) {
+            View v = ref.get();
+            if (v == null || !v.isAttachedToWindow()) {
+                watching.remove(ref);
+                continue;
+            }
+            if (v instanceof Changes) ((Changes) v).changed(setting);
+        }
         List<View> list = dots.get(setting.key);
         if (list == null) return;
         boolean changed = setting.isChanged();

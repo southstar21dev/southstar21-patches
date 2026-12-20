@@ -50,28 +50,17 @@ final class MenuHome {
         LinearLayout list = menu.pageList();
         Fluid.Palette p = pal();
 
-        // southstar21.dev logo, centered, the glass one from the README. Its view is taller than
-        // the 26dp lettering, to leave room for the shadow.
-        ImageView logo = new ImageView(activity);
-        logo.setImageDrawable(new GlassLogo(dark));
-        logo.setScaleType(ImageView.ScaleType.FIT_CENTER);
+        // southstar21.dev's logo as a banner: the mark in its glass, "Made with love by southstar21.dev" under it.
+        LogoArt logo = new LogoArt(activity, p.accent);
         logo.setContentDescription("southstar21.dev");
-        float logoUnit = dp(26) / GlassLogo.HEIGHT;
-        LinearLayout.LayoutParams logoParams = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
-                Math.round((GlassLogo.HEIGHT + GlassLogo.PAD_TOP + GlassLogo.PAD_BOTTOM) * logoUnit));
-        logoParams.setMargins(dp(12), Math.max(0, dp(8) - Math.round(GlassLogo.PAD_TOP * logoUnit)), dp(12), 0);
-        list.addView(logo, logoParams);
-
-        TextView subtitle = Fluid.text(activity, "southstar21 Patches for YouTube Music", 14, p.sub, Typeface.DEFAULT);
-        subtitle.setTag("bar_anchor");
-        subtitle.setGravity(Gravity.CENTER);
-        subtitle.setPadding(dp(4), Math.max(0, dp(8) - Math.round(GlassLogo.PAD_BOTTOM * logoUnit)), dp(4), 0);
-        list.addView(subtitle, SettingsMenu.matchWrap());
+        list.addView(logo, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(LogoArt.HEIGHT_DP)));
         String version = app.southstar21.extension.youtubemusic.BuildConfig.PATCHES_VERSION;
         TextView versionLine = Fluid.text(activity, version.startsWith("v") ? version : "v" + version, 12, p.sub,
                 Typeface.DEFAULT);
+        // The small title fades into the top bar once this has scrolled under it.
+        versionLine.setTag("bar_anchor");
         versionLine.setGravity(Gravity.CENTER);
-        versionLine.setPadding(dp(4), dp(6), dp(4), dp(2));
+        versionLine.setPadding(dp(4), 0, dp(4), dp(2));
         list.addView(versionLine, SettingsMenu.matchWrap());
 
         int searchable = MenuSearch.settingCount(MenuSearch.searchIndex());
