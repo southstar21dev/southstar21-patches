@@ -56,6 +56,7 @@ public class SettingKeysTest {
             "boolean player_keep_open_on_mix true",
             "boolean hide_home_background true",
             "boolean menu_button_shown true",
+            "boolean lighter_menu false",
             "boolean home_hide_speed_dial false",
             "boolean home_hide_smart_downloads true",
             "int notification_lock_wallpaper_style 0",

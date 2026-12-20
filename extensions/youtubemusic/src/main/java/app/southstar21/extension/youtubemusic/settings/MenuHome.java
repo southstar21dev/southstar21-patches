@@ -50,28 +50,17 @@ final class MenuHome {
         LinearLayout list = menu.pageList();
         Fluid.Palette p = pal();
 
-        // southstar21.dev logo, centered, the glass one from the README. Its view is taller than
-        // the 26dp lettering, to leave room for the shadow.
-        ImageView logo = new ImageView(activity);
-        logo.setImageDrawable(new GlassLogo(dark));
-        logo.setScaleType(ImageView.ScaleType.FIT_CENTER);
+        // southstar21.dev's logo as a banner: the mark in its glass, "Made with love by southstar21.dev" under it.
+        LogoArt logo = new LogoArt(activity, p.accent);
         logo.setContentDescription("southstar21.dev");
-        float logoUnit = dp(26) / GlassLogo.HEIGHT;
-        LinearLayout.LayoutParams logoParams = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
-                Math.round((GlassLogo.HEIGHT + GlassLogo.PAD_TOP + GlassLogo.PAD_BOTTOM) * logoUnit));
-        logoParams.setMargins(dp(12), Math.max(0, dp(8) - Math.round(GlassLogo.PAD_TOP * logoUnit)), dp(12), 0);
-        list.addView(logo, logoParams);
-
-        TextView subtitle = Fluid.text(activity, "southstar21 Patches for YouTube Music", 14, p.sub, Typeface.DEFAULT);
-        subtitle.setTag("bar_anchor");
-        subtitle.setGravity(Gravity.CENTER);
-        subtitle.setPadding(dp(4), Math.max(0, dp(8) - Math.round(GlassLogo.PAD_BOTTOM * logoUnit)), dp(4), 0);
-        list.addView(subtitle, SettingsMenu.matchWrap());
+        list.addView(logo, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(LogoArt.HEIGHT_DP)));
         String version = app.southstar21.extension.youtubemusic.BuildConfig.PATCHES_VERSION;
         TextView versionLine = Fluid.text(activity, version.startsWith("v") ? version : "v" + version, 12, p.sub,
                 Typeface.DEFAULT);
+        // The small title fades into the top bar once this has scrolled under it.
+        versionLine.setTag("bar_anchor");
         versionLine.setGravity(Gravity.CENTER);
-        versionLine.setPadding(dp(4), dp(6), dp(4), dp(2));
+        versionLine.setPadding(dp(4), 0, dp(4), dp(2));
         list.addView(versionLine, SettingsMenu.matchWrap());
 
         int searchable = MenuSearch.settingCount(MenuSearch.searchIndex());
@@ -125,6 +114,18 @@ final class MenuHome {
         buttonRow.setTag("setting:" + Patches.MENU_BUTTON_SETTING.key);
         app.addView(buttonRow);
         app.addView(homeDivider(false));
+        View performance = homeRow(PatchIcons.line("bolt", p.icon, density, 22), false, "Performance",
+                Performance.LINE, null, p.text, true, () -> menu.push(this::buildPerformancePage, true));
+        // Its line in full, on two lines.
+        View rowWords = ((ViewGroup) performance).getChildAt(1);
+        if (rowWords instanceof ViewGroup && ((ViewGroup) rowWords).getChildCount() > 1
+                && ((ViewGroup) rowWords).getChildAt(1) instanceof TextView) {
+            TextView line = (TextView) ((ViewGroup) rowWords).getChildAt(1);
+            line.setSingleLine(false);
+            line.setMaxLines(2);
+        }
+        app.addView(performance);
+        app.addView(homeDivider(false));
         View restart = homeRow(PatchIcons.line("restart", p.icon, density, 22), false, MenuSearch.RESTART_TITLE, null, null,
                 p.text, false, () -> menu.sheets.confirm(MenuSearch.RESTART_TITLE + "?",
                         "YouTube Music closes and opens again, and whatever is playing stops. "
@@ -148,6 +149,23 @@ final class MenuHome {
         return menu.shell(null, true, "Patches", list, null);
     }
 
+    /** Performance: switches for older phones, to turn off what costs the most to draw. */
+    View buildPerformancePage() {
+        LinearLayout list = menu.pageList();
+        list.addView(ArtHeader.build(activity, new PerformanceArt(activity), Art.HEIGHT_DP, "Performance", Performance.LINE));
+        list.addView(menu.sectionHeader("Menu"));
+        LinearLayout card = menu.cardView();
+        card.addView(menu.rows.switchRow(Performance.LIGHTER_MENU));
+        list.addView(card);
+        if (Performance.glassIncluded()) {
+            list.addView(menu.sectionHeader("Navigation bar"));
+            LinearLayout bar = menu.cardView();
+            bar.addView(menu.rows.switchRow(Performance.LIGHTWEIGHT_GLASS));
+            list.addView(bar);
+        }
+        return menu.page("Patches", "Performance", list);
+    }
+
     /** Every included patch and the menu's own settings back to their defaults. */
     private void resetAll() {
         List<Setting> all = new ArrayList<>();
@@ -167,11 +185,8 @@ final class MenuHome {
 
     /** A solid card for the home's rows. */
     LinearLayout homeCard() {
-        LinearLayout card = new LinearLayout(activity);
-        card.setOrientation(LinearLayout.VERTICAL);
+        LinearLayout card = new Fluid.RowCard(activity, dp(4), dp(4));
         card.setBackground(Fluid.card(activity, pal(), Fluid.CARD_RADIUS));
-        card.setClipToOutline(true);
-        card.setPadding(0, dp(4), 0, dp(4));
         return card;
     }
 

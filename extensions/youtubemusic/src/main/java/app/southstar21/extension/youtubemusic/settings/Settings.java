@@ -138,6 +138,8 @@ public final class Settings {
     static final StoredBoolean KEEP_PLAYER_ON_MIX = new StoredBoolean("player_keep_open_on_mix", true);
     static final StoredBoolean HIDE_HOME_BACKGROUND = new StoredBoolean("hide_home_background", true);
     static final StoredBoolean MENU_BUTTON = new StoredBoolean("menu_button_shown", true);
+    /** Performance: the menu's page headers stay still (for older phones). Off by default. */
+    static final StoredBoolean LIGHTER_MENU = new StoredBoolean("lighter_menu", false);
     static final StoredBoolean HIDE_SPEED_DIAL = new StoredBoolean("home_hide_speed_dial", false);
     static final StoredBoolean HIDE_SMART_DOWNLOADS = new StoredBoolean("home_hide_smart_downloads", true);
     static final StoredInt LOCK_SCREEN_ART_STYLE = new StoredInt("notification_lock_wallpaper_style", 0);

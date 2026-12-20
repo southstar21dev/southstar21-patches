@@ -38,13 +38,25 @@ final class MenuSheets {
      * {@link BottomSheet}, in a window of its own.
      */
     void showHelp(Setting setting) {
-        showHelp(setting.title, setting.help);
+        showHelp(setting.title, setting.help, setting);
     }
 
     void showHelp(String title, String help) {
+        showHelp(title, help, null);
+    }
+
+    /** With {@code setting}: a moving demo of it first, going back and forth between its values. */
+    private void showHelp(String title, String help, Setting setting) {
         Fluid.Palette p = pal();
         LinearLayout sheet = sheetCard();
         sheet.addView(sheetTitle(title));
+        PatchSettings patch = setting == null ? null : Arts.patchOf(setting);
+        View demo = patch == null ? null : Arts.of(activity, patch, setting);
+        if (demo != null) {
+            LinearLayout.LayoutParams demoLp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(Art.DEMO_DP));
+            demoLp.setMargins(dp(12), dp(4), dp(12), dp(6));
+            sheet.addView(demo, demoLp);
+        }
         TextView body = Fluid.text(activity, help, 15, p.text, Typeface.DEFAULT);
         body.setLineSpacing(0, 1.3f);
         body.setGravity(Gravity.CENTER_HORIZONTAL);
