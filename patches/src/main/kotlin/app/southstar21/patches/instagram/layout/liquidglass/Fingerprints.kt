@@ -3,6 +3,7 @@ package app.southstar21.patches.instagram.layout.liquidglass
 import app.morphe.patcher.Fingerprint
 import com.android.tools.smali.dexlib2.AccessFlags
 import com.android.tools.smali.dexlib2.iface.instruction.ReferenceInstruction
+import com.android.tools.smali.dexlib2.iface.instruction.WideLiteralInstruction
 import com.android.tools.smali.dexlib2.iface.reference.FieldReference
 import com.android.tools.smali.dexlib2.iface.reference.MethodReference
 
@@ -69,5 +70,25 @@ internal object NavigationGapFingerprint : Fingerprint(
             calls.filter { it.isMarginSetter() }
                 .groupingBy { it.definingClass + "->" + it.name }
                 .eachCount().values.any { it >= 3 }
+    },
+)
+
+/** The id `tab_bar_scroll_behavior`, set by the patch before [TabBarScrollBehaviorFingerprint] is matched. */
+internal var tabBarScrollBehaviorId = -1L
+
+/**
+ * Instagram's lookup of its own scroll behavior for the tab bar, which some accounts get from the
+ * server: scrolling collapses the bar down to the selected tab, at the left. A static
+ * `(Activity, boolean)` method that finds the tab bar and returns the behavior kept in its
+ * `tab_bar_scroll_behavior` tag, making one when the boolean says so. Every caller handles none.
+ */
+internal object TabBarScrollBehaviorFingerprint : Fingerprint(
+    returnType = "L",
+    parameters = listOf("Landroid/app/Activity;", "Z"),
+    custom = { method, _ ->
+        AccessFlags.STATIC.isSet(method.accessFlags) && tabBarScrollBehaviorId != -1L &&
+            method.implementation?.instructions?.any {
+                (it as? WideLiteralInstruction)?.wideLiteral == tabBarScrollBehaviorId
+            } == true
     },
 )

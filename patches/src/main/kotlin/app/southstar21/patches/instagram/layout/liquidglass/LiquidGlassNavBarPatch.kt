@@ -1,11 +1,14 @@
 package app.southstar21.patches.instagram.layout.liquidglass
 
 import app.morphe.patcher.extensions.InstructionExtensions.addInstructions
+import app.morphe.patcher.extensions.InstructionExtensions.addInstructionsWithLabels
 import app.morphe.patcher.extensions.InstructionExtensions.instructions
 import app.morphe.patcher.extensions.InstructionExtensions.replaceInstruction
 import app.morphe.patcher.patch.booleanOption
 import app.morphe.patcher.patch.bytecodePatch
 import app.morphe.patcher.patch.intOption
+import app.morphe.patcher.resource.ResourceType
+import app.morphe.patcher.resource.resourceId
 import app.southstar21.patches.instagram.misc.extension.sharedExtensionPatch
 import app.southstar21.patches.instagram.shared.ClipsViewerFragmentOnViewCreatedFingerprint
 import app.southstar21.patches.instagram.shared.Constants.COMPATIBILITY_INSTAGRAM
@@ -164,6 +167,27 @@ val liquidGlassNavBarPatch = bytecodePatch(
                 )
             }
         }
+
+        // Some accounts get Instagram's own scroll behavior for the tab bar from the server: it
+        // collapses the bar to the selected tab, at the left. Under the floating bar that dragged
+        // ours off to the side while it shrank. While the floating bar is on, Instagram's lookup
+        // finds no behavior, which every caller already handles. Optional: without it the bar
+        // works as before on every other account.
+        optionalHook(PATCH_NAME, "Instagram's tab bar scroll behavior") {
+            tabBarScrollBehaviorId = resourceId(ResourceType.ID, "tab_bar_scroll_behavior")
+            TabBarScrollBehaviorFingerprint.method
+        }?.addInstructionsWithLabels(
+            0,
+            """
+                invoke-static { }, $EXTENSION_CLASS->instagramTabBarScrolls()Z
+                move-result v0
+                if-nez v0, :instagram_scrolls
+                const/4 v0, 0x0
+                return-object v0
+                :instagram_scrolls
+                nop
+            """,
+        )
 
         markExtensionIncluded(EXTENSION_CLASS)
     }
