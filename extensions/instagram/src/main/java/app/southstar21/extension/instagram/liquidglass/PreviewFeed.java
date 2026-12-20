@@ -347,7 +347,7 @@ final class PreviewFeed {
             // Its own top row: the scene's sheet rises over the page, the header stays put.
             igPaint.setColor(stage.dark ? Color.BLACK : Color.WHITE);
             c.drawRect(0, 0, w, 68 * d, igPaint);
-            igWords(c, "9:41", 16 * d, 17 * d, 12, ink, true);
+            if (!stage.framed) igWords(c, "9:41", 16 * d, 17 * d, 12, ink, true);
             igText.setTextAlign(Paint.Align.CENTER);
             igWords(c, "For you", w / 2f, 55 * d, 19, ink, true);
             igText.setTextAlign(Paint.Align.LEFT);
@@ -872,12 +872,14 @@ final class PreviewFeed {
                     paint.setColor(Color.BLACK);
                     canvas.drawRect(0, 0, w, statusH, paint);
                 }
-                igText.setShadowLayer(3 * d, 0, 1 * d, 0x66000000);
-                igWords(canvas, "9:41", dp(16), statusH - dp(7), 12, Color.WHITE, true);
-                igText.clearShadowLayer();
-                paint.setColor(Color.WHITE);
-                rect.set(w - dp(40), statusH - dp(15), w - dp(16), statusH - dp(7));
-                canvas.drawRoundRect(rect, dp(3), dp(3), paint);
+                if (!stage.framed) {
+                    igText.setShadowLayer(3 * d, 0, 1 * d, 0x66000000);
+                    igWords(canvas, "9:41", dp(16), statusH - dp(7), 12, Color.WHITE, true);
+                    igText.clearShadowLayer();
+                    paint.setColor(Color.WHITE);
+                    rect.set(w - dp(40), statusH - dp(15), w - dp(16), statusH - dp(7));
+                    canvas.drawRoundRect(rect, dp(3), dp(3), paint);
+                }
             }
         }
 

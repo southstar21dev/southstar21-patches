@@ -376,9 +376,11 @@ final class PreviewDemo {
                     }
                     paint.setColor(ink);
                     paint.setTextSize(12 * stage.density);
-                    canvas.drawText("9:41", dp(16), statusH - dp(7), paint);
-                    canvas.drawRoundRect(getWidth() - dp(40), statusH - dp(15), getWidth() - dp(16),
-                            statusH - dp(7), dp(3), dp(3), paint);
+                    if (!stage.framed) {
+                        canvas.drawText("9:41", dp(16), statusH - dp(7), paint);
+                        canvas.drawRoundRect(getWidth() - dp(40), statusH - dp(15), getWidth() - dp(16),
+                                statusH - dp(7), dp(3), dp(3), paint);
+                    }
                     paint.setTextSize(19 * stage.density);
                     paint.setTextAlign(Paint.Align.CENTER);
                     // White title: white with a soft shadow, as Instagram's turns over the posts.

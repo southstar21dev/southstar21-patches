@@ -1808,26 +1808,21 @@ final class LookStudio extends StudioBase {
                         return true;
                     }
                 };
-                frame.setBackground(Fluid.card(activity, p, 26));
-                frame.setPadding(dp(4), dp(4), dp(4), dp(4));
-                frame.setElevation(dp(10));
+                frame.setClipChildren(false);
+                frame.setClipToPadding(false);
                 frame.setOnClickListener(v -> {
                     if (which == stage) return;
                     tick(v);
                     pick(which);
                 });
-                FrameLayout clip = new FrameLayout(activity);
-                clip.setOutlineProvider(new ViewOutlineProvider() {
-                    @Override
-                    public void getOutline(View view, Outline outline) {
-                        outline.setRoundRect(0, 0, view.getWidth(), view.getHeight(), dp(22));
-                    }
-                });
-                clip.setClipToOutline(true);
+                // In a phone, its screen shaped like the user's own, as in the Liquid Glass studio.
                 LookPreview preview = new LookPreview(activity, i);
                 previews[i] = preview;
-                clip.addView(preview, new FrameLayout.LayoutParams(dp(142), dp(262)));
-                frame.addView(clip, new FrameLayout.LayoutParams(dp(142), dp(262)));
+                app.southstar21.extension.instagram.liquidglass.PhoneFrame phone =
+                        new app.southstar21.extension.instagram.liquidglass.PhoneFrame(activity, preview, p.dark,
+                                dp(266), dp(300));
+                phone.setElevation(dp(10));
+                frame.addView(phone, new FrameLayout.LayoutParams(phone.fullWidth(), dp(266), Gravity.CENTER));
                 frame.setContentDescription(LookPreview.NAMES[i] + " preview");
                 frames[i] = frame;
                 box.addView(frame, new FrameLayout.LayoutParams(dp(150), dp(270), Gravity.TOP | Gravity.CENTER_HORIZONTAL));

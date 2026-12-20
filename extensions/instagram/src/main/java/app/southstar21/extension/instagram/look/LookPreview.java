@@ -21,6 +21,8 @@ final class LookPreview extends View {
     static final String[] NAMES = {"Home", "Profile", "Chat"};
     /** The drawing's own size, in units. */
     static final float W = 300f, H = 554f;
+    /** The screen's height in units as drawn now: at least {@link #H}, taller in a phone. */
+    private float h = H;
 
     /** Instagram's own corner radii in units: buttons, chips, cards and chat bubbles. */
     private static final float BUTTON_RADIUS = 9f, CHIP_RADIUS = 7f, CARD_RADIUS = 12f, BUBBLE_RADIUS = 16f;
@@ -197,9 +199,11 @@ final class LookPreview extends View {
         if (p == null || values == null) return;
         float scale = getWidth() / W;
         pixel = scale > 0f ? 1f / scale : 1f;
+        // As tall as the view: a phone-shaped screen is taller than the design's H.
+        h = scale > 0f ? Math.max(H, getHeight() / scale) : H;
         c.save();
         c.scale(scale, scale);
-        c.clipRect(0, 0, W, H);
+        c.clipRect(0, 0, W, h);
         c.drawColor(p.background);
         if (screen == HOME) home(c);
         else if (screen == PROFILE) profile(c);
@@ -500,9 +504,9 @@ final class LookPreview extends View {
 
     /** The tab bar at the bottom, with the current tab filled. */
     private void tabBar(Canvas c, int current) {
-        float top = H - 54f;
+        float top = h - 54f;
         fill(p.background);
-        c.drawRect(0, top, W, H, paint);
+        c.drawRect(0, top, W, h, paint);
         fill(p.line);
         c.drawRect(0, top, W, top + 0.8f, paint);
         for (int i = 0; i < TABS.length; i++) {
@@ -647,12 +651,12 @@ final class LookPreview extends View {
     /** The top of the next post from {@code top}, as far as it shows above the tab bar. */
     private void nextPost(Canvas c, float top, float rowL, float rowR, float cardRadius) {
         if (postCards) {
-            round(c, rowL, top, rowR, H + cardRadius, cardRadius, cardColor());
+            round(c, rowL, top, rowR, h + cardRadius, cardRadius, cardColor());
             if (!dark) {
                 paint.setStyle(Paint.Style.STROKE);
                 paint.setStrokeWidth(pixel);
                 paint.setColor(p.line);
-                rect.set(rowL + pixel / 2f, top + pixel / 2f, rowR - pixel / 2f, H + cardRadius);
+                rect.set(rowL + pixel / 2f, top + pixel / 2f, rowR - pixel / 2f, h + cardRadius);
                 c.drawRoundRect(rect, cardRadius, cardRadius, paint);
                 paint.setStyle(Paint.Style.FILL);
             }
@@ -741,7 +745,7 @@ final class LookPreview extends View {
         float cell = (W - 2f) / 3f, gy = ty + 33f;
         for (int i = 0; i < 6; i++) {
             float gx = (i % 3) * (cell + 1f), yy = gy + (i / 3) * (cell + 1f);
-            if (yy > H - 54f) break;
+            if (yy > h - 54f) break;
             photo(c, gx, yy, cell, cell, i);
         }
         tabBar(c, 4);
@@ -790,7 +794,7 @@ final class LookPreview extends View {
         say(c, "Lake Bled", cl + 10f, ct + 110f, 8f, p.subtext, false);
 
         // The message field.
-        float fy = H - 62f;
+        float fy = h - 62f;
         round(c, 12f, fy, W - 12f, fy + 40f, 20f, p.surface);
         fill(p.accent);
         c.drawCircle(32f, fy + 20f, 12f, paint);
