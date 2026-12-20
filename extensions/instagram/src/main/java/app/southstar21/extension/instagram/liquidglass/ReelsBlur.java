@@ -73,7 +73,7 @@ final class ReelsBlur {
     private final float density;
     private final int pagerId, videoId, containerId, infoId, scrubberId, carouselId, carouselImageId;
     /** The "Add comment" bar under a reel opened from a post, a profile or Explore, and its field. */
-    private final int footerId, composerId, seekTouchId;
+    private final int footerId, composerId, replyComposerId, seekTouchId;
     /** The Reels header, a sheet's dimmer and the bottom sheet's container, looked up while a sheet is open. */
     private final int headerId, dimmerId, sheetPanelId;
     /** The layer over each reel that holds the "2x speed" hint while a reel is held (see {@link #liftHint}). */
@@ -243,6 +243,8 @@ final class ReelsBlur {
         scrubberId = res.getIdentifier("scrubber", "id", PKG);
         footerId = res.getIdentifier("clips_footer_mask_container", "id", PKG);
         composerId = res.getIdentifier("comment_composer_inner_layout", "id", PKG);
+        // A reel opened from a chat has a reply field there instead.
+        replyComposerId = res.getIdentifier("reel_viewer_message_composer", "id", PKG);
         seekTouchId = res.getIdentifier("clips_expanded_touch_view", "id", PKG);
         headerId = res.getIdentifier("clips_viewer_action_bar", "id", PKG);
         dimmerId = res.getIdentifier("background_dimmer", "id", PKG);
@@ -1636,8 +1638,9 @@ final class ReelsBlur {
     }
 
     /**
-     * Under a reel opened from a post, a profile or Explore, Instagram shows a solid "Add comment"
-     * bar and stops the reel above it, while on the Reels tab the reel goes on under the glass bar.
+     * Under a reel opened from a post, a profile, Explore or a chat, Instagram shows a solid "Add
+     * comment" bar ("Reply" in a chat) and stops the reel above it, while on the Reels tab the reel
+     * goes on under the glass bar.
      * Here the reel goes on under the comment bar too: the view above the bar gets a negative
      * bottom margin as tall as the bar (the column gives the reel that room, and the bar, drawn
      * after it, stays on top), the bar's backgrounds go, and its field becomes a glass capsule.
@@ -1704,6 +1707,7 @@ final class ReelsBlur {
             relaid = true;
         }
         View field = composerId != 0 ? footer.findViewById(composerId) : null;
+        if (field == null && replyComposerId != 0) field = footer.findViewById(replyComposerId);
         clearBackgrounds(footer, field, 0);
         if (field != null && field.getHeight() > 0) {
             if (fieldGlass == null) {

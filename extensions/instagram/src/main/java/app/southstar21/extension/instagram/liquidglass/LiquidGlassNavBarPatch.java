@@ -496,6 +496,12 @@ public final class LiquidGlassNavBarPatch {
         } catch (Throwable t) {
             Log.e(TAG, "Chat glass couldn't start watching", t);
         }
+        try {
+            // A reel opened from a chat shows in a modal activity: its Reels glass and sheets.
+            ModalReels.watch(activity);
+        } catch (Throwable t) {
+            Log.e(TAG, "Couldn't start watching chats' reels", t);
+        }
         if (!SETTINGS.isActive()) return;
         installTabBar(activity);
     }
