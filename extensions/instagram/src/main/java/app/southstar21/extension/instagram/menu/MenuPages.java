@@ -171,6 +171,38 @@ final class MenuPages {
         });
     }
 
+    /** Performance: switches for older phones, to turn off what costs the most to draw. */
+    View buildPerformancePage() {
+        LinearLayout list = settingsMenu.pageList();
+        list.addView(app.southstar21.extension.instagram.preview.HeroHeader.build(settingsMenu.activity,
+                app.southstar21.extension.instagram.preview.PageHeroes.performance(settingsMenu.activity),
+                "Performance", Performance.LINE, null, null));
+        list.addView(settingsMenu.sectionHeader("Menu"));
+        LinearLayout card = settingsMenu.cardView();
+        card.addView(settingsMenu.rowKit.switchRow(Performance.LIGHTER_MENU, Performance.LIGHTER_MENU.title,
+                Performance.LIGHTER_MENU.summary, on -> {
+                    app.southstar21.extension.instagram.preview.Hero.refreshAll();
+                    app.southstar21.extension.instagram.liquidglass.BarCard.refreshAll();
+                }));
+        list.addView(card);
+        // A shortcut to Navigation bar's Solid style: by far the lightest bar.
+        if (app.southstar21.extension.instagram.liquidglass.LiquidGlassNavBarPatch.isIncluded()) {
+            list.addView(settingsMenu.sectionHeader("Navigation bar"));
+            LinearLayout bar = settingsMenu.cardView();
+            bar.addView(settingsMenu.rowKit.switchRow(
+                    app.southstar21.extension.instagram.liquidglass.LiquidGlassNavBarPatch.SOLID,
+                    "Solid navigation bar", "A plain floating bar instead of Liquid Glass: nothing behind it is "
+                            + "blurred or bent, so it's by far the lightest. The same as Solid on the Navigation bar "
+                            + "page.", on -> {
+                        // The menu's own switches and buttons are glass or solid with the bar: the page
+                        // is made again (fading over), so the ones on it change too, as on Navigation bar.
+                        settingsMenu.replaceTopFading();
+                    }));
+            list.addView(bar);
+        }
+        return settingsMenu.page("Patches", "Performance", list, null);
+    }
+
     /**
      * Health: every included patch and whether it works, the parts that stopped (a tap says what
      * happened), and what stopped in the session before this one.

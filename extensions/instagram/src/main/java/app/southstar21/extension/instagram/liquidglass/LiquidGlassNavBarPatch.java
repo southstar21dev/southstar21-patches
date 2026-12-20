@@ -164,7 +164,7 @@ public final class LiquidGlassNavBarPatch {
                     + "time, so you can always see how far in you are and skip around. Ads keep Instagram's "
                     + "own choice. Applies to reels that load after you change it.");
     /** The bar's style, picked with the two cards on its page: a solid pill, or liquid glass. */
-    static final BooleanSetting SOLID = new BooleanSetting("liquid_glass_solid",
+    public static final BooleanSetting SOLID = new BooleanSetting("liquid_glass_solid",
             "Solid", "A plain floating bar: by far the lightest, recommended for older phones.", false,
             LiquidGlassNavBarPatch::solidByDefault);
 

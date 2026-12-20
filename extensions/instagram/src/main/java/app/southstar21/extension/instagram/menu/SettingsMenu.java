@@ -1480,6 +1480,18 @@ public final class SettingsMenu {
             app.addView(healthRow());
             app.addView(homeDivider(false));
         }
+        View performance = homeRow(PatchIcons.line("bolt", p.icon, density, 22), false, "Performance",
+                Performance.LINE, null, p.text, true, () -> push(pageBuilders::buildPerformancePage, true));
+        // Its line in full, on two lines.
+        View words = ((ViewGroup) performance).getChildAt(1);
+        if (words instanceof ViewGroup && ((ViewGroup) words).getChildCount() > 1
+                && ((ViewGroup) words).getChildAt(1) instanceof TextView) {
+            TextView line = (TextView) ((ViewGroup) words).getChildAt(1);
+            line.setSingleLine(false);
+            line.setMaxLines(2);
+        }
+        app.addView(performance);
+        app.addView(homeDivider(false));
         app.addView(restartRow());
         if (!patches.isEmpty()) {
             app.addView(homeDivider(false));
