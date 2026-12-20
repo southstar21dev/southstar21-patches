@@ -35,6 +35,12 @@ import java.util.WeakHashMap;
  * capsule and the action row sits on the same glass; on the comments the field you type in
  * becomes the capsule. Everything changed is saved first and put back when the content changes
  * or the container hides, so other bottom sheets (the three dot menu and the rest) stay stock.
+ * <p>
+ * A page opened from inside the comments (the GIF picker, the photos) comes in the same content
+ * root: Instagram swaps the page inside it and gives the root a background of its own. The
+ * glass goes as the comments leave and comes back with them (see {@link Watcher#frame}). The GIF
+ * picker is glass too, with the comments' setting: its search field becomes a glass capsule and,
+ * in dark mode, its text and icons light (Instagram keeps them dark on a light pill there).
  */
 final class ShareSheetGlass {
     /** How often to look again for the activity's bottom sheet container while it is missing. */
@@ -61,7 +67,8 @@ final class ShareSheetGlass {
     /** Resource ids, resolved once. 0 when Instagram doesn't have one. */
     static final class Ids {
         final int host, hostParent, dimmer, panel, share, recycler, stickySearch, searchRow, bottomControl,
-                reshareRow, reshareRowTop, buttonContainer, comments, commentField, commentComposer;
+                reshareRow, reshareRowTop, buttonContainer, comments, commentField, commentComposer,
+                gifs, searchBox, gifTabs;
         final int[] dividers;
 
         Ids(Activity activity) {
@@ -84,6 +91,10 @@ final class ShareSheetGlass {
             commentField = id(res, pkg, "comment_composer_text_parent");
             // Another way to tell the comments: some layouts have the composer without the pull-to-dismiss frame.
             commentComposer = id(res, pkg, "comment_composer_parent_updated");
+            // The GIF picker opened from the comment field.
+            gifs = id(res, pkg, "direct_gifs_tray_results_container");
+            searchBox = id(res, pkg, "search_box");
+            gifTabs = id(res, pkg, "tab_container");
             dividers = new int[]{
                     id(res, pkg, "direct_private_share_title_divider"),
                     id(res, pkg, "direct_private_share_bottom_control_container_divider"),
@@ -108,6 +119,8 @@ final class ShareSheetGlass {
         private long hostLookupAt;
         private Session session;
         private WeakReference<View> checked;
+        /** The content's background when it was last checked: Instagram gives it a new one with each page. */
+        private Drawable checkedBackground;
         private int checks;
         private long checkedSince, lastLateCheck;
 
@@ -201,10 +214,13 @@ final class ShareSheetGlass {
                     content = panel.getChildAt(0);
                 }
             }
-            if (session != null && (!session.isFor(panel, content) || !(session.comments ? comments : share))) {
+            if (session != null && (!session.isFor(panel, content) || !(session.comments ? comments : share)
+                    || session.pageLeft())) {
                 Session s = session;
                 session = null;
                 s.end();
+                // The next page is looked for from this very frame on, so it never shows stock.
+                checked = null;
             }
             if (content == null) {
                 // Hidden: look again when it shows, even if it is the same content.
@@ -212,8 +228,11 @@ final class ShareSheetGlass {
                 return;
             }
             if (session == null) {
-                if (checked == null || checked.get() != content) {
+                // A new page in the same content (back from the GIF picker to the comments) comes
+                // with a new background: looked at again then, however long the last one stayed.
+                if (checked == null || checked.get() != content || content.getBackground() != checkedBackground) {
                     checked = new WeakReference<>(content);
+                    checkedBackground = content.getBackground();
                     checks = 0;
                     checkedSince = SystemClock.uptimeMillis();
                 }
@@ -226,6 +245,7 @@ final class ShareSheetGlass {
                     checks++;
                 }
                 boolean isComments = false;
+                boolean isGifs = false;
                 View found = share && ids.share != 0 ? content.findViewById(ids.share) : null;
                 if (found == null && comments && ids.comments != 0) {
                     found = content.findViewById(ids.comments);
@@ -239,9 +259,13 @@ final class ShareSheetGlass {
                     found = content.findViewById(ids.commentComposer);
                     isComments = found != null;
                 }
+                if (found == null && comments && ids.gifs != 0) {
+                    found = content.findViewById(ids.gifs);
+                    isComments = isGifs = found != null;
+                }
                 if (found == null) return;
                 checks = MAX_CHECKS;
-                session = new Session(activity, ids, h, panel, content, isComments);
+                session = new Session(activity, ids, h, panel, content, found, isComments, isGifs);
             }
             session.frame();
         }
@@ -270,11 +294,43 @@ final class ShareSheetGlass {
         }
 
         void restore() {
-            if (view.getBackground() != background) view.setBackground(background);
+            // Only over what the glass put there: a background Instagram has set since (the next
+            // page's, in the same content) is its own and stays.
+            Drawable now = view.getBackground();
+            if (now != background && (now == null || isOurs(now))) view.setBackground(background);
             if (backgroundOnly) return;
             if (view.getOutlineProvider() != outline) view.setOutlineProvider(outline);
             if (view.getClipToOutline() != clip) view.setClipToOutline(clip);
             if (view.getAlpha() != alpha) view.setAlpha(alpha);
+        }
+    }
+
+    /** A text's or an icon's colors before the GIF picker's search field was made light. */
+    private static final class SavedColors {
+        final View view;
+        final android.content.res.ColorStateList text, hint;
+        final android.graphics.ColorFilter filter;
+
+        SavedColors(View v) {
+            view = v;
+            if (v instanceof android.widget.TextView) {
+                text = ((android.widget.TextView) v).getTextColors();
+                hint = ((android.widget.TextView) v).getHintTextColors();
+                filter = null;
+            } else {
+                text = hint = null;
+                filter = v instanceof android.widget.ImageView ? ((android.widget.ImageView) v).getColorFilter() : null;
+            }
+        }
+
+        void restore() {
+            if (view instanceof android.widget.TextView) {
+                android.widget.TextView t = (android.widget.TextView) view;
+                if (text != null) t.setTextColor(text);
+                if (hint != null) t.setHintTextColor(hint);
+            } else if (view instanceof android.widget.ImageView) {
+                ((android.widget.ImageView) view).setColorFilter(filter);
+            }
         }
     }
 
@@ -328,8 +384,15 @@ final class ShareSheetGlass {
         private final ViewGroup host;
         private final ViewGroup panel;
         private final View content;
-        /** The comments sheet, else the share sheet. */
+        /** The view that told the sheet apart (the share list, the comment list or field): it goes with its page. */
+        private final WeakReference<View> page;
+        /** The comments sheet (or the GIF picker opened from it), else the share sheet. */
         final boolean comments;
+        /** The GIF picker, styled with the comments' glass. */
+        private final boolean gifs;
+        private final ArrayList<SavedColors> savedColors = new ArrayList<>();
+        /** Views the glass hid (the GIF picker's one-tab bar), shown again at the end. */
+        private final ArrayList<WeakReference<View>> hidden = new ArrayList<>();
         private final View decor;
         private final float density;
         /** From the Glass studio, read when the sheet opens: glass on the share buttons, on the comment field. */
@@ -352,13 +415,16 @@ final class ShareSheetGlass {
         private final float[] bandOff = new float[2];
         private float lastBandX = Float.NaN, lastBandY = Float.NaN;
 
-        Session(Activity activity, Ids ids, ViewGroup host, ViewGroup panel, View content, boolean comments) {
+        Session(Activity activity, Ids ids, ViewGroup host, ViewGroup panel, View content, View page, boolean comments,
+                boolean gifs) {
             this.activity = activity;
             this.ids = ids;
             this.host = host;
             this.panel = panel;
             this.content = content;
+            this.page = new WeakReference<>(page);
             this.comments = comments;
+            this.gifs = gifs;
             this.decor = activity.getWindow().getDecorView();
             this.density = activity.getResources().getDisplayMetrics().density;
             this.glassButtons = comments || GlassLook.get(GlassLook.SHARE_BUTTONS);
@@ -367,6 +433,21 @@ final class ShareSheetGlass {
 
         boolean isFor(View panel, View content) {
             return this.panel == panel && this.content == content && content.isAttachedToWindow();
+        }
+
+        /**
+         * Whether the sheet's page has left its content: Instagram opened another one in it (the
+         * GIF picker, the photos), taking the comments out and putting a background of its own
+         * over the glass. Left styled, the picker lost its own background and its search text
+         * didn't show, and back on the comments they stayed solid.
+         */
+        boolean pageLeft() {
+            if (!styled) return false;
+            if (content.getBackground() != glass) return true;
+            View p = page.get();
+            if (p == null || !p.isAttachedToWindow()) return true;
+            for (Object v = p; v instanceof View; v = ((View) v).getParent()) if (v == content) return false;
+            return true;
         }
 
         void frame() {
@@ -426,6 +507,8 @@ final class ShareSheetGlass {
         /** The parts that can come and go: cleared backgrounds, dividers, search field, action row. */
         private void restyle() {
             int width = content.getWidth();
+            // Before the backgrounds go: the search pill is one of them, and becomes the capsule.
+            if (gifs) gifSearch();
             clearBackgrounds(content, width, 0);
             for (int d : ids.dividers) {
                 if (d == 0) continue;
@@ -434,6 +517,10 @@ final class ShareSheetGlass {
                     save(v);
                     v.setAlpha(0f);
                 }
+            }
+            if (gifs) {
+                gifTabs();
+                return;
             }
             if (comments) {
                 if (glassField) commentField();
@@ -495,6 +582,98 @@ final class ShareSheetGlass {
             }
             save(field);
             field.setBackground(new ShareCapsuleDrawable(density, dark, solidInsets(bg), glass));
+        }
+
+        /**
+         * The GIF picker's search pill becomes a glass capsule. In dark mode Instagram keeps it
+         * light with dark text, which on the glass couldn't be read: the text, hint and icons in
+         * it turn light.
+         */
+        private void gifSearch() {
+            View box = ids.searchBox != 0 ? content.findViewById(ids.searchBox) : null;
+            View field = box != null && ids.searchRow != 0 ? box.findViewById(ids.searchRow) : null;
+            if (field == null) return;
+            Drawable bg = field.getBackground();
+            if (bg instanceof ShareCapsuleDrawable) {
+                ((ShareCapsuleDrawable) bg).setDark(dark);
+            } else if (bg != null) {
+                save(field);
+                field.setBackground(new ShareCapsuleDrawable(density, dark, solidInsets(bg), glass));
+            }
+            if (dark) lighten(field, 0);
+        }
+
+        private static final int LIGHT_TEXT = 0xFFF5F5F5;
+        private static final int LIGHT_HINT = 0xFFA8A8A8;
+        private static final android.graphics.ColorFilter LIGHT_ICON =
+                new android.graphics.PorterDuffColorFilter(LIGHT_HINT, android.graphics.PorterDuff.Mode.SRC_IN);
+
+        /** Light text, hints and icons inside {@code v}, the colors saved to be put back. */
+        private void lighten(View v, int depth) {
+            if (v instanceof android.widget.TextView) {
+                android.widget.TextView t = (android.widget.TextView) v;
+                // The field you type in gets light text; the animated hint lines are hints.
+                boolean editable = v instanceof android.widget.EditText;
+                int want = editable ? LIGHT_TEXT : LIGHT_HINT;
+                if (t.getCurrentTextColor() != want || t.getCurrentHintTextColor() != LIGHT_HINT) {
+                    saveColors(v);
+                    t.setTextColor(want);
+                    t.setHintTextColor(LIGHT_HINT);
+                }
+            } else if (v instanceof android.widget.ImageView) {
+                android.widget.ImageView i = (android.widget.ImageView) v;
+                if (i.getColorFilter() != LIGHT_ICON) {
+                    saveColors(v);
+                    i.setColorFilter(LIGHT_ICON);
+                }
+            }
+            if (depth >= 4 || !(v instanceof ViewGroup)) return;
+            ViewGroup g = (ViewGroup) v;
+            for (int i = 0; i < g.getChildCount(); i++) lighten(g.getChildAt(i), depth + 1);
+        }
+
+        /**
+         * The GIF picker's tab bar at the bottom: a white bar with one dark GIF tab, which switches
+         * to nothing. On the glass it is hidden and the GIFs run on to the sheet's bottom; with
+         * more than one tab it stays, on the glass, its icons light in dark mode.
+         */
+        private void gifTabs() {
+            View tabs = ids.gifTabs != 0 ? content.findViewById(ids.gifTabs) : null;
+            if (!(tabs instanceof ViewGroup)) return;
+            ViewGroup g = (ViewGroup) tabs;
+            int shown = 0;
+            for (int i = 0; i < g.getChildCount(); i++) if (g.getChildAt(i).getVisibility() == View.VISIBLE) shown++;
+            if (shown <= 1) {
+                if (tabs.getVisibility() != View.GONE) {
+                    tabs.setVisibility(View.GONE);
+                    hidden.add(new WeakReference<>(tabs));
+                }
+                return;
+            }
+            if (!dark) return;
+            for (int i = 0; i < g.getChildCount(); i++) {
+                View c = g.getChildAt(i);
+                if (!(c instanceof android.widget.ImageView)) continue;
+                android.widget.ImageView icon = (android.widget.ImageView) c;
+                if (icon.getColorFilter() == INVERT) continue;
+                saveColors(icon);
+                icon.setColorFilter(INVERT);
+            }
+        }
+
+        /** Turns a dark icon with light lettering (the GIF tab's) into a light one with dark lettering. */
+        private static final android.graphics.ColorFilter INVERT = new android.graphics.ColorMatrixColorFilter(new float[]{
+                -1, 0, 0, 0, 255,
+                0, -1, 0, 0, 255,
+                0, 0, -1, 0, 255,
+                0, 0, 0, 1, 0,
+        });
+
+        private void saveColors(View v) {
+            for (int i = 0, n = savedColors.size(); i < n; i++) {
+                if (savedColors.get(i).view == v) return;
+            }
+            savedColors.add(new SavedColors(v));
         }
 
         /** The comment field's outlined pill becomes a glass capsule. */
@@ -623,8 +802,27 @@ final class ShareSheetGlass {
                 }
             }
             saved.clear();
+            for (int i = savedColors.size() - 1; i >= 0; i--) {
+                try {
+                    savedColors.get(i).restore();
+                } catch (Throwable t) {
+                    Log.w(LiquidGlassNavBarPatch.TAG, "Could not restore a GIF picker color", t);
+                }
+            }
+            savedColors.clear();
+            for (WeakReference<View> ref : hidden) {
+                View v = ref.get();
+                if (v != null && v.getVisibility() == View.GONE) v.setVisibility(View.VISIBLE);
+            }
+            hidden.clear();
             styled = false;
         }
+    }
+
+    /** A background the glass puts on a view. */
+    static boolean isOurs(Drawable d) {
+        return d instanceof ShareGlassDrawable || d instanceof ShareCapsuleDrawable
+                || d instanceof ShareGlassDrawable.Band || d instanceof RowPress;
     }
 
     /** True for a plain color or a GradientDrawable shape with a solid fill. */

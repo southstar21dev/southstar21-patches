@@ -463,6 +463,22 @@ public final class LiquidGlassNavBarPatch {
         return margin;
     }
 
+    /**
+     * Called by the patch when Instagram looks up its own scroll behavior for the tab bar, which
+     * some accounts get from the server: scrolling collapses the bar to the selected tab, at the
+     * left. False while the floating bar is on: Instagram then finds none, and the bar only does
+     * what its own When scrolling setting says, instead of being dragged off to the side.
+     */
+    @SuppressWarnings("unused")
+    public static boolean instagramTabBarScrolls() {
+        try {
+            return !barActive();
+        } catch (Throwable t) {
+            Log.e(TAG, "Tab bar scroll behavior check failed", t);
+            return true;
+        }
+    }
+
     /** Instagram's margin from the last {@link #navigationGap} call. Main thread only. */
     private static int instagramGap;
 
@@ -495,6 +511,12 @@ public final class LiquidGlassNavBarPatch {
             ChatGlass.watch(activity);
         } catch (Throwable t) {
             Log.e(TAG, "Chat glass couldn't start watching", t);
+        }
+        try {
+            // A reel opened from a chat shows in a modal activity: its Reels glass and sheets.
+            ModalReels.watch(activity);
+        } catch (Throwable t) {
+            Log.e(TAG, "Couldn't start watching chats' reels", t);
         }
         if (!SETTINGS.isActive()) return;
         installTabBar(activity);

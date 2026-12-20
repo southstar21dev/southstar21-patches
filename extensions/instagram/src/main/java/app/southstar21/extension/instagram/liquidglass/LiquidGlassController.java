@@ -700,15 +700,29 @@ final class LiquidGlassController implements ViewTreeObserver.OnPreDrawListener 
         ViewGroup parent = (ViewGroup) bar.getParent();
         android.view.WindowInsets insets = bar.getRootWindowInsets();
         if (insets == null || parent.getHeight() == 0) return;
-        int navBottom = android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.R
-                ? insets.getInsets(android.view.WindowInsets.Type.navigationBars()).bottom
-                : insets.getSystemWindowInsetBottom();
+        int navBottom = navigationReach(insets);
         parent.getLocationInWindow(location);
         int slack = dp(4);
         int bottom = bar.getRootView().getHeight() - (location[1] + parent.getHeight());
         int newBottom = navBottom > 0 && bottom > 0 && bottom <= navBottom + slack ? bottom : 0;
         if (newBottom > 0 && newBottom != bottomInset) unclipBelow(parent);
         bottomInset = newBottom;
+    }
+
+    /**
+     * How far up from the screen's bottom Instagram may end its containers to keep clear of the
+     * navigation bar: the navigation bar's height, or the gesture area's if that is taller. With
+     * Samsung's gesture hint hidden the navigation bar reports no height at all while Instagram
+     * still stops above the gesture area, and Reels ended there, over a black strip under the bar.
+     */
+    static int navigationReach(android.view.WindowInsets insets) {
+        if (android.os.Build.VERSION.SDK_INT < android.os.Build.VERSION_CODES.R) {
+            return insets.getSystemWindowInsetBottom();
+        }
+        int nav = insets.getInsets(android.view.WindowInsets.Type.navigationBars()).bottom;
+        int gestures = insets.getInsets(android.view.WindowInsets.Type.mandatorySystemGestures()).bottom;
+        int tappable = insets.getInsets(android.view.WindowInsets.Type.tappableElement()).bottom;
+        return Math.max(nav, Math.max(gestures, tappable));
     }
 
     /** Lets the bar's container draw below its parents' bounds, down to the screen bottom. */
