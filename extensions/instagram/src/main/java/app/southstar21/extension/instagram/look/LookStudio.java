@@ -1282,10 +1282,9 @@ final class LookStudio extends StudioBase {
     // endregion
 
     private LinearLayout card() {
-        LinearLayout card = new LinearLayout(activity);
-        card.setOrientation(LinearLayout.VERTICAL);
+        // Its rows' presses stay inside its corners and reach its edges.
+        LinearLayout card = new Fluid.RowCard(activity, dp(4), dp(10));
         card.setBackground(Fluid.card(activity, p, 24));
-        card.setPadding(0, dp(4), 0, dp(10));
         return card;
     }
 

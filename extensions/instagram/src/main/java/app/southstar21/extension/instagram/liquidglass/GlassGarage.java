@@ -719,10 +719,8 @@ final class GlassGarage {
         categoryRow = partsPanel.categories();
         content.addView(categoryRow);
         // One card for the category's settings.
-        partsList = new LinearLayout(activity);
-        partsList.setOrientation(LinearLayout.VERTICAL);
+        partsList = new Fluid.RowCard(activity, dp(6), dp(6));
         partsList.setBackground(Fluid.card(activity, pal, 24));
-        partsList.setPadding(0, dp(6), 0, dp(6));
         LinearLayout.LayoutParams listLp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.WRAP_CONTENT);
         listLp.setMargins(dp(16), dp(12), dp(16), 0);

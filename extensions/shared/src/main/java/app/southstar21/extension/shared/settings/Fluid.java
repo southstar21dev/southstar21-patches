@@ -171,7 +171,8 @@ public final class Fluid {
                 track = 0xFFE4E4E8;
                 off = 0xFFA9A9B0;
                 idle = 0x14000000;
-                seg = 0xFFEFEFF2;
+                // A step darker than the page and the cards, so the track shows on both.
+                seg = 0xFFE1E2E7;
                 segSel = Color.WHITE;
                 div = 0xFFECECEF;
                 icon = 0xFF111114;
@@ -340,6 +341,64 @@ public final class Fluid {
         d.setCornerRadius(dp(context, radiusDp >= 20 ? CARD_RADIUS : radiusDp));
         if (p.rim != 0) d.setStroke(Math.max(1, dp(context, 1)), p.rim);
         return d;
+    }
+
+    /**
+     * A card of rows. It clips to its rounded corners, and its room above the first row and below
+     * the last goes inside those rows instead of around them, so a pressed row's highlight reaches
+     * the card's edge and follows its corners rather than stopping short in a square box.
+     */
+    public static class RowCard extends LinearLayout {
+        private final int extraTop, extraBottom;
+        private View top, bottom;
+
+        public RowCard(Context context, int extraTopPx, int extraBottomPx) {
+            super(context);
+            setOrientation(VERTICAL);
+            extraTop = extraTopPx;
+            extraBottom = extraBottomPx;
+            setClipToOutline(true);
+        }
+
+        @Override
+        protected void onMeasure(int widthSpec, int heightSpec) {
+            View first = null, last = null;
+            for (int i = 0; i < getChildCount(); i++) {
+                View child = getChildAt(i);
+                if (child.getVisibility() == GONE) continue;
+                if (first == null) first = child;
+                last = child;
+            }
+            if (first != top) {
+                shift(top, -extraTop, 0);
+                shift(first, extraTop, 0);
+                top = first;
+            }
+            if (last != bottom) {
+                shift(bottom, 0, -extraBottom);
+                shift(last, 0, extraBottom);
+                bottom = last;
+            }
+            super.onMeasure(widthSpec, heightSpec);
+        }
+
+        @Override
+        public void onViewRemoved(View child) {
+            super.onViewRemoved(child);
+            if (child == top) {
+                shift(top, -extraTop, 0);
+                top = null;
+            }
+            if (child == bottom) {
+                shift(bottom, 0, -extraBottom);
+                bottom = null;
+            }
+        }
+
+        private static void shift(View v, int dTop, int dBottom) {
+            if (v == null || (dTop == 0 && dBottom == 0)) return;
+            v.setPaddingRelative(v.getPaddingStart(), v.getPaddingTop() + dTop, v.getPaddingEnd(), v.getPaddingBottom() + dBottom);
+        }
     }
 
     /** A setting's current value under its name: in the accent, as words. */
@@ -717,11 +776,8 @@ public final class Fluid {
      */
     public static View roundButton(Context context, Palette p, Icon kind, String description, Runnable action) {
         FrameLayout b = new FrameLayout(context);
-        if (kind == Icon.BACK) {
-            floatingDisc(context, p, b);
-        } else {
-            b.setBackground(pressWash(context, p, true));
-        }
+        // Every round button at the top is the same piece of glass as Back.
+        floatingDisc(context, p, b);
         android.widget.ImageView i = new android.widget.ImageView(context);
         i.setImageDrawable(icon(context, kind, p.icon, 22));
         b.addView(i, new FrameLayout.LayoutParams(dp(context, 22), dp(context, 22), Gravity.CENTER));
@@ -1577,6 +1633,36 @@ public final class Fluid {
     }
 
     /** Sets the line under a {@link #switchRow}'s name. */
+    /**
+     * A setting's "changed" dot, after its name. It always keeps its room, shown or not, so
+     * changing the setting never changes the room the name has: the name doesn't rewrap, the row
+     * keeps its height and its switch stays where it is. Show and hide it with {@link #showDot}.
+     */
+    public static View changedDot(Context context, int color, float density, boolean shown) {
+        View dot = new View(context);
+        dot.setBackground(pill(color));
+        dot.setContentDescription("Changed");
+        dot.setVisibility(shown ? View.VISIBLE : View.INVISIBLE);
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(Dims.dp(density, 7), Dims.dp(density, 7));
+        lp.setMarginStart(Dims.dp(density, 7));
+        dot.setLayoutParams(lp);
+        return dot;
+    }
+
+    /** Fades a {@link #changedDot} in or out, without it ever giving up its room. */
+    public static void showDot(View dot, boolean shown) {
+        dot.animate().cancel();
+        if (shown) {
+            if (dot.getVisibility() == View.VISIBLE && dot.getAlpha() == 1f) return;
+            dot.setVisibility(View.VISIBLE);
+            dot.setAlpha(0f);
+            dot.animate().alpha(1f).setDuration(200).setInterpolator(Motion.SPRING).start();
+        } else if (dot.getVisibility() == View.VISIBLE) {
+            dot.animate().alpha(0f).setDuration(160).setInterpolator(Motion.SPRING)
+                    .withEndAction(() -> dot.setVisibility(View.INVISIBLE)).start();
+        }
+    }
+
     public static void setRowSub(LinearLayout row, String sub) {
         if (!(row.getTag() instanceof TextView)) return;
         TextView s = (TextView) row.getTag();
