@@ -1,3 +1,14 @@
+## [1.9.0-dev.2](https://github.com/southstar21dev/southstar21-patches/compare/v1.9.0-dev.1...v1.9.0-dev.2) (2026-12-21)
+
+### 🐛 Bug Fixes
+
+* **Instagram - Liquid Glass:** A pinned message in a chat floats as a glass capsule under the header instead of a grey bar ([495c13f](https://github.com/southstar21dev/southstar21-patches/commit/495c13f68a0c515da5429bdfed6f0ded60038d54)), closes [#149](https://github.com/southstar21dev/southstar21-patches/issues/149)
+* **Instagram - Settings:** Phone previews on the Look and Liquid Glass pages keep their whole shadow, at rest and while swiping ([a9010c4](https://github.com/southstar21dev/southstar21-patches/commit/a9010c4323d33ccc7da270b041c60175a8c23dcb))
+
+### ✨ New Features
+
+* **Instagram - Liquid Glass:** Each feel on the Liquid Glass page has its own icon ([645d089](https://github.com/southstar21dev/southstar21-patches/commit/645d08959f4db4ef9201327a42e15da146e2d512))
+
 ## [1.9.0-dev.1](https://github.com/southstar21dev/southstar21-patches/compare/v1.8.0...v1.9.0-dev.1) (2026-12-20)
 
 ### ✨ New Features

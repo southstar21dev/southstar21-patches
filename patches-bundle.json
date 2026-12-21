@@ -1,7 +1,7 @@
 {
-  "created_at": "2026-12-20T11:08:51",
-  "description": "## [1.9.0-dev.1](https://github.com/southstar21dev/southstar21-patches/compare/v1.8.0...v1.9.0-dev.1) (2026-12-20)\n\n### ✨ New Features\n\n* **Instagram - Settings:** menu in 34 languages, following the phone's language ([24b8b11](https://github.com/southstar21dev/southstar21-patches/commit/24b8b11567f8d688edbeb7c1f1027e0e9c9a38b2)), refs [#135](https://github.com/southstar21dev/southstar21-patches/issues/135)\n* **YouTube Music - Settings:** menu in 34 languages, following the phone's language ([05d1b6e](https://github.com/southstar21dev/southstar21-patches/commit/05d1b6e3ea85788582f70eb833266e8053e1cc7f)), refs [#135](https://github.com/southstar21dev/southstar21-patches/issues/135)",
-  "download_url": "https://github.com/southstar21dev/southstar21-patches/releases/download/v1.9.0-dev.1/patches-1.9.0-dev.1.mpp",
+  "created_at": "2026-12-21T13:57:07",
+  "description": "## [1.9.0-dev.2](https://github.com/southstar21dev/southstar21-patches/compare/v1.9.0-dev.1...v1.9.0-dev.2) (2026-12-21)\n\n### 🐛 Bug Fixes\n\n* **Instagram - Liquid Glass:** A pinned message in a chat floats as a glass capsule under the header instead of a grey bar ([495c13f](https://github.com/southstar21dev/southstar21-patches/commit/495c13f68a0c515da5429bdfed6f0ded60038d54)), closes [#149](https://github.com/southstar21dev/southstar21-patches/issues/149)\n* **Instagram - Settings:** Phone previews on the Look and Liquid Glass pages keep their whole shadow, at rest and while swiping ([a9010c4](https://github.com/southstar21dev/southstar21-patches/commit/a9010c4323d33ccc7da270b041c60175a8c23dcb))\n\n### ✨ New Features\n\n* **Instagram - Liquid Glass:** Each feel on the Liquid Glass page has its own icon ([645d089](https://github.com/southstar21dev/southstar21-patches/commit/645d08959f4db4ef9201327a42e15da146e2d512))",
+  "download_url": "https://github.com/southstar21dev/southstar21-patches/releases/download/v1.9.0-dev.2/patches-1.9.0-dev.2.mpp",
   "signature_download_url": "",
-  "version": "1.9.0-dev.1"
+  "version": "1.9.0-dev.2"
 }
