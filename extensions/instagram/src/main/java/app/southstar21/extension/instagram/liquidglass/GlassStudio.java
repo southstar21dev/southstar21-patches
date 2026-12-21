@@ -470,8 +470,13 @@ final class GlassStudio extends StudioBase {
         if (status != null) list.addView(status);
 
         // Room under the subtitle, so the phones don't press onto it.
-        LinearLayout.LayoutParams carouselLp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(282));
-        carouselLp.topMargin = dp(12);
+        // The box reaches into the room its phones keep for their shadows, above and below, so
+        // the page doesn't cut them off; everything else stays where it was.
+        int room = dp(PhoneFrame.SHADOW_ROOM_DP);
+        LinearLayout.LayoutParams carouselLp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
+                dp(282) + 2 * room);
+        carouselLp.topMargin = dp(12) - room;
+        carouselLp.bottomMargin = -room;
         list.addView(carousel(), carouselLp);
         list.addView(carouselControls());
 
@@ -903,6 +908,13 @@ final class GlassStudio extends StudioBase {
             final int which = i;
             FrameLayout frame = new FrameLayout(activity) {
                 @Override
+                public boolean dispatchTouchEvent(MotionEvent e) {
+                    // The room around the phone is only for its shadow.
+                    if (e.getActionMasked() == MotionEvent.ACTION_DOWN && !PhoneFrame.onPhone(this, e)) return false;
+                    return super.dispatchTouchEvent(e);
+                }
+
+                @Override
                 public boolean onInterceptTouchEvent(MotionEvent e) {
                     // The previews only show: a tap picks the part.
                     return true;
@@ -935,7 +947,10 @@ final class GlassStudio extends StudioBase {
             frame.addView(phone, new FrameLayout.LayoutParams(phone.fullWidth(), dp(266), Gravity.CENTER));
             frame.setContentDescription(Tr.f("%s preview", Tr.t(NAMES[i])));
             frames[i] = frame;
-            box.addView(frame, new FrameLayout.LayoutParams(dp(150), dp(270), Gravity.TOP | Gravity.CENTER_HORIZONTAL));
+            // With room for the shadow all round (see PhoneFrame#SHADOW_ROOM_DP).
+            int room = dp(PhoneFrame.SHADOW_ROOM_DP);
+            box.addView(frame, new FrameLayout.LayoutParams(dp(150) + 2 * room, dp(270) + 2 * room,
+                    Gravity.TOP | Gravity.CENTER_HORIZONTAL));
         }
         placeFrames(false);
         box.postDelayed(this::addLater, 460);
