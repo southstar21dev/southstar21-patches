@@ -2,11 +2,15 @@ package app.southstar21.extension.instagram.liquidglass;
 
 import android.annotation.SuppressLint;
 import android.app.Activity;
+import android.graphics.BlurMaskFilter;
 import android.graphics.Canvas;
 import android.graphics.Color;
 import android.graphics.Outline;
+import android.graphics.LinearGradient;
 import android.graphics.Paint;
+import android.graphics.Path;
 import android.graphics.RectF;
+import android.graphics.Shader;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
 import android.view.Gravity;
@@ -1201,11 +1205,12 @@ final class GlassStudio extends StudioBase {
 
     private void fillStyles() {
         styleRow.removeAllViews();
-        for (Object[] style : STYLES) {
+        for (int k = 0; k < STYLES.length; k++) {
+            Object[] style = STYLES[k];
             LinearLayout tile = new LinearLayout(activity);
             tile.setOrientation(LinearLayout.VERTICAL);
             tile.setGravity(Gravity.CENTER_HORIZONTAL);
-            StyleChip chip = new StyleChip((int) style[1], (int) style[2], (int) style[3]);
+            StyleChip chip = new StyleChip(k);
             tile.addView(chip, new LinearLayout.LayoutParams(dp(68), dp(68)));
             TextView name = Fluid.text(activity, (String) style[0], 13, p.sub, Fluid.BOLD);
             name.setGravity(Gravity.CENTER_HORIZONTAL);
@@ -1247,20 +1252,22 @@ final class GlassStudio extends StudioBase {
     }
 
     /**
-     * A style's swatch: a colored square with a sun and a sea, and a pill of that style's glass
-     * across it. A flat drawing, no blur: the frost shows as how much the pill hides.
+     * A style's icon, each its own picture of that glass: iOS 26 a glass tab bar over a sunset,
+     * Crystal a clear cut gem, Frosted a snowflake half behind a frosted pane, Mist a sun through
+     * drifting fog. Drawn on a 100 unit square inside the tile.
      */
     private final class StyleChip extends View {
-        private final int frost, milk, rim;
+        private final int kind;
         private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
         private final RectF rect = new RectF();
+        private final Path path = new Path();
         private boolean chosen;
 
-        StyleChip(int frost, int milk, int rim) {
+        StyleChip(int kind) {
             super(activity);
-            this.frost = frost;
-            this.milk = milk;
-            this.rim = rim;
+            this.kind = kind;
+            paint.setStrokeCap(Paint.Cap.ROUND);
+            paint.setStrokeJoin(Paint.Join.ROUND);
         }
 
         void setChosen(boolean chosen) {
@@ -1274,6 +1281,7 @@ final class GlassStudio extends StudioBase {
             float w = getWidth(), h = getHeight(), u = density;
             float inset = 5 * u;
             if (chosen) {
+                paint.setShader(null);
                 paint.setStyle(Paint.Style.STROKE);
                 paint.setStrokeWidth(2.5f * u);
                 paint.setColor(p.accent);
@@ -1281,26 +1289,177 @@ final class GlassStudio extends StudioBase {
                 // Around the 17dp tile 3.5dp out: 20.5dp keeps the two concentric.
                 canvas.drawRoundRect(rect, 20.5f * u, 20.5f * u, paint);
             }
-            paint.setStyle(Paint.Style.FILL);
-            paint.setColor(0xFF7C74E8);
             rect.set(inset, inset, w - inset, h - inset);
-            canvas.drawRoundRect(rect, 17 * u, 17 * u, paint);
+            path.reset();
+            path.addRoundRect(rect, 17 * u, 17 * u, Path.Direction.CW);
             int save = canvas.save();
-            canvas.clipRect(rect);
-            paint.setColor(0xFFFFD36B);
-            canvas.drawCircle(w * 0.3f, h * 0.32f, 11 * u, paint);
-            paint.setColor(0xFF3AC2E8);
-            canvas.drawCircle(w * 0.72f, h * 0.62f, 15 * u, paint);
+            canvas.clipPath(path);
+            canvas.translate(inset, inset);
+            float unit = (w - 2 * inset) / 100f;
+            canvas.scale(unit, unit);
+            switch (kind) {
+                case 0:
+                    tabBar(canvas);
+                    break;
+                case 1:
+                    gem(canvas);
+                    break;
+                case 2:
+                    frost(canvas);
+                    break;
+                default:
+                    mist(canvas);
+                    break;
+            }
             canvas.restoreToCount(save);
-            // The pill: more frost and milk hide more of what's behind.
-            rect.set(inset + 5 * u, h * 0.42f, w - inset - 5 * u, h * 0.42f + 22 * u);
-            int fill = Math.min(235, 40 + frost * 9 + milk * 12);
-            paint.setColor(Color.argb(fill, 255, 255, 255));
-            canvas.drawRoundRect(rect, 11 * u, 11 * u, paint);
+            paint.setShader(null);
+            paint.setMaskFilter(null);
+        }
+
+        private void background(Canvas c, int from, int to) {
+            paint.setMaskFilter(null);
+            paint.setStyle(Paint.Style.FILL);
+            paint.setShader(new LinearGradient(0, 0, 100, 100, from, to, Shader.TileMode.CLAMP));
+            c.drawRect(0, 0, 100, 100, paint);
+            paint.setShader(null);
+        }
+
+        private void fill(int color) {
+            paint.setStyle(Paint.Style.FILL);
+            paint.setColor(color);
+        }
+
+        private void stroke(int color, float width) {
             paint.setStyle(Paint.Style.STROKE);
-            paint.setStrokeWidth(1.2f * u);
-            paint.setColor(Color.argb(Math.min(255, 60 + rim * 21), 255, 255, 255));
-            canvas.drawRoundRect(rect, 11 * u, 11 * u, paint);
+            paint.setStrokeWidth(width);
+            paint.setColor(color);
+        }
+
+        /** iOS 26: a sunset, and a capsule of glass across it like its tab bar. */
+        private void tabBar(Canvas c) {
+            paint.setShader(new LinearGradient(0, 0, 0, 100, new int[]{0xFFFFB067, 0xFFF2577F, 0xFF7B5CF0},
+                    null, Shader.TileMode.CLAMP));
+            paint.setStyle(Paint.Style.FILL);
+            c.drawRect(0, 0, 100, 100, paint);
+            paint.setShader(null);
+            fill(0xFFFFE6A0);
+            c.drawCircle(32, 34, 13, paint);
+            path.reset();
+            path.moveTo(0, 66);
+            path.quadTo(46, 48, 100, 64);
+            path.lineTo(100, 100);
+            path.lineTo(0, 100);
+            path.close();
+            fill(0x8C4A2FA8);
+            c.drawPath(path, paint);
+            rect.set(10, 62, 90, 86);
+            fill(0x66FFFFFF);
+            c.drawRoundRect(rect, 12, 12, paint);
+            stroke(0xE6FFFFFF, 1.6f);
+            c.drawRoundRect(rect, 12, 12, paint);
+            rect.set(14, 65.5f, 40, 82.5f);
+            fill(0x99FFFFFF);
+            c.drawRoundRect(rect, 8.5f, 8.5f, paint);
+            fill(0xFFFFFFFF);
+            for (float x : new float[]{52, 64, 76}) c.drawCircle(x, 74, 2.6f, paint);
+        }
+
+        /** Crystal: a clear cut gem, bright edges and nothing frosted. */
+        private void gem(Canvas c) {
+            background(c, 0xFF22307E, 0xFF27B6CC);
+            path.reset();
+            path.moveTo(35, 28);
+            path.lineTo(65, 28);
+            path.lineTo(80, 42);
+            path.lineTo(50, 80);
+            path.lineTo(20, 42);
+            path.close();
+            paint.setStyle(Paint.Style.FILL);
+            paint.setShader(new LinearGradient(0, 28, 0, 80, 0x59FFFFFF, 0x0DFFFFFF, Shader.TileMode.CLAMP));
+            c.drawPath(path, paint);
+            paint.setShader(null);
+            stroke(0xB3FFFFFF, 1.2f);
+            c.drawLine(20, 42, 80, 42, paint);
+            c.drawLine(35, 28, 42, 42, paint);
+            c.drawLine(42, 42, 50, 28, paint);
+            c.drawLine(50, 28, 58, 42, paint);
+            c.drawLine(58, 42, 65, 28, paint);
+            c.drawLine(42, 42, 50, 80, paint);
+            c.drawLine(58, 42, 50, 80, paint);
+            stroke(0xF2FFFFFF, 2.2f);
+            c.drawPath(path, paint);
+            sparkle(c, 78, 22, 6);
+            sparkle(c, 22, 70, 4);
+        }
+
+        private void sparkle(Canvas c, float x, float y, float r) {
+            path.reset();
+            path.moveTo(x, y - r);
+            path.quadTo(x, y, x + r, y);
+            path.quadTo(x, y, x, y + r);
+            path.quadTo(x, y, x - r, y);
+            path.quadTo(x, y, x, y - r);
+            path.close();
+            fill(0xFFFFFFFF);
+            c.drawPath(path, paint);
+        }
+
+        /** Frosted: a snowflake, its lower half blurred behind a frosted pane. */
+        private void frost(Canvas c) {
+            background(c, 0xFF7FD0FA, 0xFF3B78DF);
+            stroke(0xFFFFFFFF, 3.4f);
+            flake(c);
+            rect.set(12, 50, 88, 90);
+            int save = c.save();
+            c.clipRect(rect);
+            background(c, 0xFF7FD0FA, 0xFF3B78DF);
+            stroke(0xB3FFFFFF, 3.4f);
+            paint.setMaskFilter(new BlurMaskFilter(3.2f, BlurMaskFilter.Blur.NORMAL));
+            flake(c);
+            paint.setMaskFilter(null);
+            c.restoreToCount(save);
+            fill(0x80FFFFFF);
+            c.drawRoundRect(rect, 12, 12, paint);
+            stroke(0xD9FFFFFF, 1.5f);
+            c.drawRoundRect(rect, 12, 12, paint);
+        }
+
+        private void flake(Canvas c) {
+            float cx = 50, cy = 46, r = 26;
+            for (int i = 0; i < 3; i++) {
+                double a = Math.PI / 2 + i * Math.PI / 3;
+                float dx = (float) Math.cos(a), dy = (float) Math.sin(a);
+                c.drawLine(cx - dx * r, cy - dy * r, cx + dx * r, cy + dy * r, paint);
+                for (int end = -1; end <= 1; end += 2) {
+                    float bx = cx + end * dx * r * 0.62f, by = cy + end * dy * r * 0.62f;
+                    for (int side = -1; side <= 1; side += 2) {
+                        double b = a + (end > 0 ? 0 : Math.PI) + side * Math.PI / 4;
+                        c.drawLine(bx, by, bx + (float) Math.cos(b) * 8, by + (float) Math.sin(b) * 8, paint);
+                    }
+                }
+            }
+        }
+
+        /** Mist: a soft sun through bands of drifting fog. */
+        private void mist(Canvas c) {
+            paint.setShader(new LinearGradient(0, 0, 0, 100, 0xFFC3B8EC, 0xFF8796D6, Shader.TileMode.CLAMP));
+            paint.setStyle(Paint.Style.FILL);
+            c.drawRect(0, 0, 100, 100, paint);
+            paint.setShader(null);
+            paint.setMaskFilter(new BlurMaskFilter(5f, BlurMaskFilter.Blur.NORMAL));
+            fill(0xFFFFF1C2);
+            c.drawCircle(64, 36, 15, paint);
+            paint.setMaskFilter(new BlurMaskFilter(2.6f, BlurMaskFilter.Blur.NORMAL));
+            fill(0x99FFFFFF);
+            rect.set(4, 48, 70, 60);
+            c.drawRoundRect(rect, 6, 6, paint);
+            fill(0x80FFFFFF);
+            rect.set(30, 64, 98, 76);
+            c.drawRoundRect(rect, 6, 6, paint);
+            fill(0xA6FFFFFF);
+            rect.set(8, 80, 78, 92);
+            c.drawRoundRect(rect, 6, 6, paint);
+            paint.setMaskFilter(null);
         }
     }
 
