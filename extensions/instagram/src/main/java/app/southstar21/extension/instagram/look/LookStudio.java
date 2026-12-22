@@ -2239,7 +2239,8 @@ final class LookStudio extends StudioBase {
      * is hidden without a tinted background: then it points out the Backgrounds card that shows it.
      */
     private void reveal(Setting s) {
-        if (closing || applying || list == null) return;
+        // Before Android 11 the page only says what Look needs: there are no controls to point out.
+        if (closing || applying || list == null || !LookEngine.supported()) return;
         ensureSections();
         // On a part's page: that page opens first, then the setting is pointed out once it's in.
         int section = sectionOf(s);
