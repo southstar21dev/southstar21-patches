@@ -49,6 +49,13 @@ public final class PlayerFade {
     private static final long TICK_MS = 40;
     private static final long IDLE_TICK_MS = 400;
     private static final long SESSION_RETRY_MS = 3000;
+    /**
+     * A new track can play before YouTube Music's notification names the session. This long, it's
+     * looked for often, and a fade in waits at its start rather than letting the song in at full
+     * volume and dipping once the session is there.
+     */
+    static final long SESSION_WAIT_MS = 2000;
+    private static final long SESSION_WAIT_RETRY_MS = 100;
 
     /** The audio output's tracks, each with its shaper. Guarded by the class lock. */
     private static final Map<AudioTrack, Shaped> tracks = new WeakHashMap<>();
@@ -75,6 +82,8 @@ public final class PlayerFade {
     private static final Runnable TICK = PlayerFade::tick;
     private static volatile MediaController controller;
     private static long sessionCheckedAt;
+    /** When the latest track came (elapsed time), or 0 before the first. */
+    private static volatile long trackAt;
 
     private PlayerFade() {
     }
@@ -91,6 +100,7 @@ public final class PlayerFade {
                 added = !tracks.containsKey(audioTrack);
                 if (added) tracks.put(audioTrack, new Shaped());
             }
+            if (added) trackAt = SystemClock.elapsedRealtime();
             if (!fading()) return;
             // The ticker's thread first: the media session's callbacks run on it.
             start();
@@ -166,7 +176,8 @@ public final class PlayerFade {
             }
             MediaController session = controller;
             PlaybackState state = session == null ? null : session.getPlaybackState();
-            if (state == null || state.getState() != PlaybackState.STATE_PLAYING) next = IDLE_TICK_MS;
+            if (session == null && waitingForSession()) next = SESSION_WAIT_RETRY_MS;
+            else if (state == null || state.getState() != PlaybackState.STATE_PLAYING) next = IDLE_TICK_MS;
         } catch (Throwable t) {
             Log.e(YouTubeMusicHooks.TAG, "Fade", t);
             next = IDLE_TICK_MS;
@@ -221,6 +232,20 @@ public final class PlayerFade {
     /** Guards the pause and resume state below: gain() runs on the player's thread and the ticker's. */
     private static final Object GAIN_LOCK = new Object();
 
+    /** Whether a track came so recently that its session may still be on its way. */
+    private static boolean waitingForSession() {
+        return isWaiting(trackAt, SystemClock.elapsedRealtime());
+    }
+
+    static boolean isWaiting(long trackAt, long now) {
+        return trackAt > 0 && now - trackAt < SESSION_WAIT_MS;
+    }
+
+    /** The level while no session says where the song is: a fade in's start for a moment, else full. */
+    static float levelWithoutSession(boolean waiting, boolean fadeIn, float floor) {
+        return waiting && fadeIn ? floor : 1f;
+    }
+
     /** The volume's scale for where the song is now: 1 outside the fades. */
     private static float gain() {
         synchronized (GAIN_LOCK) {
@@ -230,7 +255,10 @@ public final class PlayerFade {
 
     private static float gainLocked() {
         MediaController session = session();
-        if (session == null) return 1f;
+        if (session == null) {
+            return levelWithoutSession(waitingForSession(), Settings.fadeIn() > 0,
+                    FLOOR[clamp(Settings.fadeDepth(), FLOOR.length)]);
+        }
         PlaybackState state = session.getPlaybackState();
         if (state == null) return 1f;
         int playback = state.getState();
@@ -294,7 +322,7 @@ public final class PlayerFade {
     private static MediaController session() {
         if (controller != null) return controller;
         long now = SystemClock.elapsedRealtime();
-        if (now - sessionCheckedAt < SESSION_RETRY_MS) return null;
+        if (now - sessionCheckedAt < (waitingForSession() ? SESSION_WAIT_RETRY_MS : SESSION_RETRY_MS)) return null;
         sessionCheckedAt = now;
         Context context = Settings.context();
         if (context == null) return null;
