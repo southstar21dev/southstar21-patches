@@ -12,8 +12,8 @@ final class Privacy {
      * The policy's version. Raise it, and add what changed to {@link #CHANGES}, whenever its words
      * change: everyone who agreed to an older one is asked again before anything more is sent.
      */
-    static final int VERSION = 4;
-    static final String UPDATED = "11 December 2026"; // i18n: skip
+    static final int VERSION = 5;
+    static final String UPDATED = "22 December 2026"; // i18n: skip
 
     /** {@link #UPDATED}, written in the menu's language. */
     static String updated() {
@@ -117,6 +117,10 @@ final class Privacy {
                             + "made for this install, so this phone can list your reports. The server keeps only a "
                             + "one-way hash of the id. Sent while signed in, a report is also tied to your account, "
                             + "so it's listed and deleted with it."),
+                    new Item("warning", "Crashes", "If Instagram crashed in the last day, a report says so too, "
+                            + "unless you turn off What stopped working: the error's type, a short message with quoted "
+                            + "text and links left out, where in Instagram's or the patches' code it happened, and "
+                            + "which glass parts were on screen. The full crash logs stay on this phone."),
                     new Item("grid", "Screenshots", "Up to 4, 10 MB each. They're public on the issue, on GitHub. "
                             + "Screen recordings can only be added on GitHub itself, with your own GitHub account."),
                     new Item("eye", "What becomes public", "The issue on GitHub: everything the Review screen shows "
@@ -184,6 +188,10 @@ final class Privacy {
                             + "type and where in the patches' code, if you leave it on. Never text from the screen."},
                     {"Health messages", "The app asks the server for my notes on the patches as Instagram "
                             + "starts and when you open Health. The request carries nothing about you or this phone."},
+            },
+            {
+                    {"Crashes", "A bug report also says where Instagram crashed in the last day, unless you turn off "
+                            + "What stopped working. The report becomes a public issue on GitHub."},
             },
     };
 
