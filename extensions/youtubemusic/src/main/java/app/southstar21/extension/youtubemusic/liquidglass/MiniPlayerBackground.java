@@ -41,6 +41,14 @@ final class MiniPlayerBackground extends Drawable implements Drawable.Callback {
         invalidateSelf();
     }
 
+    /** Hands over the background it wraps, for another one that takes its place. */
+    Drawable takeOriginal() {
+        Drawable taken = original;
+        if (taken != null) taken.setCallback(null);
+        original = null;
+        return taken;
+    }
+
     void setGlassAlpha(float alpha) {
         if (alpha == glassAlpha) return;
         glassAlpha = alpha;

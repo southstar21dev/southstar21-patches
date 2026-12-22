@@ -344,10 +344,16 @@ final class LockScreenArt {
                     File target = pictureFile(app);
                     File temporary = new File(target.getParentFile(), PICTURE_FILE + ".tmp");
                     try (FileOutputStream out = new FileOutputStream(temporary)) {
-                        bitmap.compress(Bitmap.CompressFormat.JPEG, 92, out);
+                        saved = bitmap.compress(Bitmap.CompressFormat.JPEG, 92, out);
+                    } catch (java.io.IOException e) {
+                        saved = false;
+                        Log.e(YouTubeMusicHooks.TAG, "Lock screen picture not written", e);
                     }
                     bitmap.recycle();
-                    saved = temporary.renameTo(target);
+                    // Only a whole picture takes the last one's place (the storage may be full).
+                    saved = saved && temporary.renameTo(target);
+                    //noinspection ResultOfMethodCallIgnored
+                    if (!saved) temporary.delete();
                 }
             } catch (Throwable t) {
                 Log.e(YouTubeMusicHooks.TAG, "Lock screen picture", t);
@@ -379,6 +385,35 @@ final class LockScreenArt {
         if (context == null) return;
         //noinspection ResultOfMethodCallIgnored
         pictureFile(context).delete();
+        pictureRevision++;
+        notifyChanged();
+    }
+
+    /** The picked picture's file, kept in memory while its removal can be undone; null without one. */
+    static byte[] pictureBytes(Context context) {
+        if (!hasPicture(context)) return null;
+        try {
+            return java.nio.file.Files.readAllBytes(pictureFile(context).toPath());
+        } catch (Throwable t) {
+            Log.e(YouTubeMusicHooks.TAG, "Lock screen picture not kept", t);
+            return null;
+        }
+    }
+
+    /** Puts a removed picture back, unless another one was picked since. */
+    static void restorePicture(Context context, byte[] picture) {
+        if (context == null || picture == null || hasPicture(context)) return;
+        File target = pictureFile(context);
+        File temporary = new File(target.getParentFile(), PICTURE_FILE + ".undo");
+        try {
+            java.nio.file.Files.write(temporary.toPath(), picture);
+            if (!temporary.renameTo(target)) throw new java.io.IOException("Not renamed");
+        } catch (Throwable t) {
+            Log.e(YouTubeMusicHooks.TAG, "Lock screen picture not put back", t);
+            //noinspection ResultOfMethodCallIgnored
+            temporary.delete();
+            return;
+        }
         pictureRevision++;
         notifyChanged();
     }

@@ -10,6 +10,7 @@ import android.view.View;
 
 import app.southstar21.extension.shared.settings.SystemColors;
 import app.southstar21.extension.youtubemusic.playercolor.PlayerColorPatch;
+import app.southstar21.extension.shared.settings.Tr;
 
 /**
  * Every patch's picture (see {@link Art}): a small piece of YouTube Music, drawn, as the patch
@@ -966,7 +967,7 @@ final class Arts {
             c.drawCircle(cx, cy, 34f * s, paint);
             paint.setStyle(Paint.Style.FILL);
             icon(c, clashes == 0 ? "shield" : "warning", cx, cy, 30f * s, color, 2.2f, 1f);
-            if (clashes > 0) say(c, clashes == 1 ? "1 clash" : clashes + " clashes", cx, cy + 64f, 15f, color, true);
+            if (clashes > 0) say(c, Tr.n(clashes, "1 clash", "%s clashes"), cx, cy + 64f, 15f, color, true);
         }
 
         private void tile(Canvas c, float x, float y, int color, String mark) {

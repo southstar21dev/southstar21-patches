@@ -121,7 +121,7 @@ final class CompatibilityPage {
         TextView name = Fluid.text(activity, clash.setting, 17, p.text, Fluid.REGULAR);
         words.addView(name);
         words.addView(line(activity, clash.path(), 13, p.sub, 4));
-        words.addView(line(activity, "With " + clash.ours, 13, p.sub, 2));
+        words.addView(line(activity, Tr.f("With %s", Tr.t(clash.ours)), 13, p.sub, 2));
         words.addView(line(activity, clash.problem, 14, p.text, 8));
 
         String state;

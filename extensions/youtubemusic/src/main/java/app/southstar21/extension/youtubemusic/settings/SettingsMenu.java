@@ -197,7 +197,7 @@ public final class SettingsMenu {
                 android.graphics.Bitmap shot = android.graphics.Bitmap.createBitmap(decor.getWidth(), decor.getHeight(),
                         android.graphics.Bitmap.Config.ARGB_8888);
                 android.view.PixelCopy.request(app, shot,
-                        result -> open(result == android.view.PixelCopy.SUCCESS ? shot : null),
+                        result -> openSafely(result == android.view.PixelCopy.SUCCESS ? shot : null),
                         new android.os.Handler(android.os.Looper.getMainLooper()));
                 return;
             } catch (Throwable ignored) {
@@ -205,6 +205,21 @@ public final class SettingsMenu {
             }
         }
         open(null);
+    }
+
+    /** From the picture's callback, where nothing above catches: a failure never closes YouTube Music. */
+    private void openSafely(android.graphics.Bitmap shot) {
+        try {
+            open(shot);
+        } catch (Throwable t) {
+            Log.e(YouTubeMusicHooks.TAG, "Settings menu failed", t);
+            gone = true;
+            try {
+                if (dialog != null) dialog.dismiss();
+            } catch (Throwable ignored) {
+                // It never came up.
+            }
+        }
     }
 
     /** The picture of YouTube Music behind the menu, zoomed in its place; null when there's none. */
@@ -257,6 +272,22 @@ public final class SettingsMenu {
             window.setWindowAnimations(0);
             window.setSoftInputMode(android.view.WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE);
         }
+        // Turned or resized with the menu open: where things sit is looked up again. The picture is
+        // of the old size, so it's stretched to the new one behind the shade.
+        shell.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> {
+            if (ol == or || (r - l == or - ol && b - t == ob - ot)) return;
+            shellAt = null;
+            pivotsSet = false;
+            origin = null;
+            if (backdrop == null) return;
+            backdrop.post(() -> {
+                View under = activity.getWindow().getDecorView();
+                ViewGroup.LayoutParams lp = backdrop.getLayoutParams();
+                lp.width = under.getWidth();
+                lp.height = under.getHeight();
+                backdrop.setLayoutParams(lp);
+            });
+        });
         Window app = activity.getWindow();
         if (backdrop != null) {
             behind.add(backdrop);

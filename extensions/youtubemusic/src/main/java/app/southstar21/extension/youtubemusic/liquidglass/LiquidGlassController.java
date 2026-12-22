@@ -52,8 +52,8 @@ final class LiquidGlassController implements ViewTreeObserver.OnPreDrawListener 
     private int basePadLeft, basePadTop, basePadRight, basePadBottom;
     private int appliedForWidth = -1;
     private int appliedForTabsHeight = -1;
-    /** The NavbarStyle version the geometry and shadow were last applied for. */
-    private int appliedStyleVersion = -1;
+    /** Whether the shadow was set. */
+    private boolean styleApplied;
     /** Driving a preview in the settings rather than YouTube Music's bar. */
     private boolean preview;
 
@@ -395,8 +395,8 @@ final class LiquidGlassController implements ViewTreeObserver.OnPreDrawListener 
         int width = ((View) bar.getParent()).getWidth();
         if (width <= 0) return;
         NavbarStyle style = styleSource.get();
-        if (style.version != appliedStyleVersion) {
-            appliedStyleVersion = style.version;
+        if (!styleApplied) {
+            styleApplied = true;
             appliedForWidth = -1;
             if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.S) {
                 // 3dp at the default 50%; the lens stays just above the bar.

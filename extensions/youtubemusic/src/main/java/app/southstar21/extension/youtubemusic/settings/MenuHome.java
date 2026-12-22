@@ -179,9 +179,12 @@ final class MenuHome {
         List<Setting> all = new ArrayList<>();
         for (PatchSettings patch : Patches.included()) all.addAll(patch.settings());
         all.add(Patches.MENU_BUTTON_SETTING);
+        all.add(Performance.LIGHTER_MENU);
         Map<Setting, Object> before = MenuRestart.restartValues(all);
         for (PatchSettings patch : Patches.included()) patch.reset(activity);
         Patches.MENU_BUTTON_SETTING.reset(activity);
+        Performance.LIGHTER_MENU.reset(activity);
+        Art.refreshAll();
         for (Map.Entry<Setting, Object> e : before.entrySet()) menu.restart.trackChange(e.getKey(), e.getValue(), e.getKey().value());
         menu.replaceTop();
     }

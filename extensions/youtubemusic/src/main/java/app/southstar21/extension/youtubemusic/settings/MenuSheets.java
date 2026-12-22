@@ -228,7 +228,7 @@ final class MenuSheets {
             close[0].run();
             menu.replaceTop();
         });
-        if (!changed) {
+        if (!changed || !setting.canReset()) {
             reset.setEnabled(false);
             reset.setAlpha(0.4f);
         }
