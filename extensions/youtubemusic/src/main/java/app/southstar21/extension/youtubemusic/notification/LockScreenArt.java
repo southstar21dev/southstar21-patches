@@ -383,6 +383,35 @@ final class LockScreenArt {
         notifyChanged();
     }
 
+    /** The picked picture's file, kept in memory while its removal can be undone; null without one. */
+    static byte[] pictureBytes(Context context) {
+        if (!hasPicture(context)) return null;
+        try {
+            return java.nio.file.Files.readAllBytes(pictureFile(context).toPath());
+        } catch (Throwable t) {
+            Log.e(YouTubeMusicHooks.TAG, "Lock screen picture not kept", t);
+            return null;
+        }
+    }
+
+    /** Puts a removed picture back, unless another one was picked since. */
+    static void restorePicture(Context context, byte[] picture) {
+        if (context == null || picture == null || hasPicture(context)) return;
+        File target = pictureFile(context);
+        File temporary = new File(target.getParentFile(), PICTURE_FILE + ".undo");
+        try {
+            java.nio.file.Files.write(temporary.toPath(), picture);
+            if (!temporary.renameTo(target)) throw new java.io.IOException("Not renamed");
+        } catch (Throwable t) {
+            Log.e(YouTubeMusicHooks.TAG, "Lock screen picture not put back", t);
+            //noinspection ResultOfMethodCallIgnored
+            temporary.delete();
+            return;
+        }
+        pictureRevision++;
+        notifyChanged();
+    }
+
     // endregion
 
     // region Drawing

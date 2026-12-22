@@ -362,7 +362,12 @@ public final class Patches {
     static final CustomSetting LOCK_PICTURE = new CustomSetting("notification_lock_wallpaper_picture",
             "Pick your picture", null, false, () -> NotificationTweaksPatch.hasLockPicture(Settings.context()),
             v -> {
-                if (!((Boolean) v)) NotificationTweaksPatch.clearLockPicture(Settings.context());
+                if (v instanceof byte[]) NotificationTweaksPatch.restoreLockPicture(Settings.context(), (byte[]) v);
+                else if (Boolean.FALSE.equals(v)) NotificationTweaksPatch.clearLockPicture(Settings.context());
+            })
+            .undoWith(() -> {
+                byte[] picture = NotificationTweaksPatch.lockPictureBytes(Settings.context());
+                return picture != null ? picture : (Object) false;
             })
             .words(() -> NotificationTweaksPatch.hasLockPicture(Settings.context()) ? "Picked" : "None: black")
             .help(LOCK_PICTURE_HELP).icon("image").row(CustomRows::lockPicture);

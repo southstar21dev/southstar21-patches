@@ -150,6 +150,14 @@ public abstract class Setting {
     /** The value now, as stored (a Boolean, an Integer, a list...). */
     public abstract Object value();
 
+    /**
+     * What puts the setting back as it is now, for the Undo after a reset: the value, unless that
+     * alone can't bring it back (a picture whose file the reset deletes).
+     */
+    Object undoValue() {
+        return value();
+    }
+
     public abstract Object defaultValue();
 
     /** Writes {@code value} through {@link Settings}, without putting it into effect. */

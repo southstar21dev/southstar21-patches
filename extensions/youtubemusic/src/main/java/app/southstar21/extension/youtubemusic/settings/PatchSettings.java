@@ -193,10 +193,10 @@ public final class PatchSettings {
         if (alsoReset != null) alsoReset.run();
     }
 
-    /** The value of each setting now, to put back with {@link #restore}. */
+    /** What puts each setting back as it is now, for {@link #restore}. */
     public Map<Setting, Object> snapshot() {
         Map<Setting, Object> values = new LinkedHashMap<>();
-        for (Setting s : settings()) values.put(s, s.value());
+        for (Setting s : settings()) values.put(s, s.undoValue());
         return values;
     }
 
