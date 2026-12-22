@@ -421,6 +421,15 @@ final class GateView extends FrameLayout {
         if (closed) startCountdown();
     }
 
+    /** Instagram left and opened again: the wait starts over, or it could be sat out in another app. */
+    @Override
+    protected void onWindowVisibilityChanged(int visibility) {
+        super.onWindowVisibilityChanged(visibility);
+        if (!shown || !closed) return;
+        if (visibility == VISIBLE) startCountdown();
+        else removeCallbacks(countdownTick);
+    }
+
     void hide() {
         if (!shown) return;
         shown = false;

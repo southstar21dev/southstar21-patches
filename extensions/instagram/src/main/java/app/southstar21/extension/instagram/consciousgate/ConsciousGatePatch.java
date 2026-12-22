@@ -521,12 +521,20 @@ public final class ConsciousGatePatch {
         }
     }
 
+    /**
+     * The day's extra time after one more grant: counted from the time used when that's already
+     * past the budget (the allowance was lowered during the day), so a grant always opens the gate.
+     */
+    static long extraAfterGrant(long extraMs, long usedMs, long allowanceMs, long grantMs) {
+        return Math.max(extraMs, usedMs - allowanceMs) + grantMs;
+    }
+
     /** Called from the gate's extra time button. */
     static void takeExtra() {
         if (!canTakeExtra()) return;
         lastGrantMs = EXTRA_MINUTES.get() * MINUTE_MS;
         grantedAtMs = usedMs;
-        extraMs += lastGrantMs;
+        extraMs = extraAfterGrant(extraMs, usedMs, allowanceMinutes() * MINUTE_MS, lastGrantMs);
         extraCount++;
         save();
         GatedScreens screens = currentScreens();
