@@ -114,6 +114,14 @@ public final class LockScreenPreview extends View implements LockScreenArt.Liste
         if (isAttachedToWindow()) updateEffect();
     }
 
+    /** YouTube Music left with the menu open: the view still counts as visible, its window doesn't. */
+    @Override
+    protected void onWindowVisibilityChanged(int visibility) {
+        super.onWindowVisibilityChanged(visibility);
+        if (visibility != VISIBLE) stopLoop();
+        else if (isAttachedToWindow()) updateEffect();
+    }
+
     @Override
     protected void onSizeChanged(int w, int h, int oldw, int oldh) {
         super.onSizeChanged(w, h, oldw, oldh);
@@ -160,7 +168,8 @@ public final class LockScreenPreview extends View implements LockScreenArt.Liste
             float scale = w / (float) Math.max(1, getResources().getDisplayMetrics().widthPixels);
             effect = WallpaperEffect.create(kind, w, h, density * Math.max(0.35f, scale * 1.6f));
         }
-        boolean show = effect != null && isShown() && isAttachedToWindow();
+        boolean show = effect != null && isShown() && isAttachedToWindow()
+                && getWindowVisibility() == VISIBLE;
         if (show && !looping) {
             looping = true;
             lastFrameNanos = System.nanoTime();

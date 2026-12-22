@@ -344,10 +344,16 @@ final class LockScreenArt {
                     File target = pictureFile(app);
                     File temporary = new File(target.getParentFile(), PICTURE_FILE + ".tmp");
                     try (FileOutputStream out = new FileOutputStream(temporary)) {
-                        bitmap.compress(Bitmap.CompressFormat.JPEG, 92, out);
+                        saved = bitmap.compress(Bitmap.CompressFormat.JPEG, 92, out);
+                    } catch (java.io.IOException e) {
+                        saved = false;
+                        Log.e(YouTubeMusicHooks.TAG, "Lock screen picture not written", e);
                     }
                     bitmap.recycle();
-                    saved = temporary.renameTo(target);
+                    // Only a whole picture takes the last one's place (the storage may be full).
+                    saved = saved && temporary.renameTo(target);
+                    //noinspection ResultOfMethodCallIgnored
+                    if (!saved) temporary.delete();
                 }
             } catch (Throwable t) {
                 Log.e(YouTubeMusicHooks.TAG, "Lock screen picture", t);

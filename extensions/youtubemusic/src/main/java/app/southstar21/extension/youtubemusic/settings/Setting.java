@@ -187,6 +187,11 @@ public abstract class Setting {
         put(defaultValue(), activity);
     }
 
+    /** Whether a reset does anything: not for one only the phone's own settings can change. */
+    public boolean canReset() {
+        return true;
+    }
+
     /** Away from its default, for the menu's "changed" dot. */
     public boolean isChanged() {
         return !Objects.equals(value(), defaultValue());
