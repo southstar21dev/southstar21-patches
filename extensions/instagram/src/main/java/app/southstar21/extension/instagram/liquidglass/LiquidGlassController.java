@@ -527,6 +527,7 @@ final class LiquidGlassController implements ViewTreeObserver.OnPreDrawListener 
                     Health.report(REELS_GLASS, t);
                 }
             }
+            if (!preview && isReelsSelected() && isBarShown()) BarSizes.note(bar);
             if (sheetFill != null) {
                 try {
                     sheetFill.onPreDraw(contentBehindBar());
