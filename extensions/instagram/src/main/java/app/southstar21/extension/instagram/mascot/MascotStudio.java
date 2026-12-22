@@ -933,15 +933,15 @@ final class MascotStudio extends StudioBase {
             boolean on = k == now;
             wearTiles.get(k).setChosen(on);
             wearNames.get(k).setTextColor(on ? p.accentInk : p.sub);
-            ((View) wearTiles.get(k).getParent()).setContentDescription(Tr.t(Mascot.Wear.of(k).title
-                    + (on ? ", chosen" : "")));
+            ((View) wearTiles.get(k).getParent()).setContentDescription(Tr.t(Mascot.Wear.of(k).title)
+                    + (on ? Tr.t(", chosen") : ""));
         }
     }
 
     private void refreshSwatches() {
         int now = i(MascotPatch.HUE);
         for (Swatch s : swatches) {
-            s.setContentDescription(Tr.t(colorName(character(), s.index) + (s.index == now ? ", chosen" : "")));
+            s.setContentDescription(Tr.t(colorName(character(), s.index)) + (s.index == now ? Tr.t(", chosen") : ""));
             s.invalidate();
         }
     }
@@ -1254,12 +1254,13 @@ final class MascotStudio extends StudioBase {
         mascotLp.topMargin = dp(10);
         sheet.addView(mascot, mascotLp);
         int n = list.size();
-        TextView title = BottomSheet.title(activity, p, n == 1 ? "Apply 1 change?" : "Apply " + n + " changes?");
+        TextView title = BottomSheet.title(activity, p, Tr.n(n, "Apply 1 change?", "Apply %s changes?"));
         title.setPaddingRelative(title.getPaddingStart(), dp(4), title.getPaddingEnd(), 0);
         sheet.addView(title);
-        sheet.addView(BottomSheet.note(activity, p, list.contains(MascotPatch.CHARACTER)
-                ? character().title + " " + movesIn(home()) + " right away. No restart needed."
-                : "They show right away. No restart needed."));
+        boolean moves = list.contains(MascotPatch.CHARACTER);
+        sheet.addView(BottomSheet.note(activity, p, (moves
+                ? Tr.f(movesIn(home()), Tr.t(character().title)) : Tr.t("They show right away."))
+                + " " + Tr.t("No restart needed.")));
         LinearLayout changes = new LinearLayout(activity);
         changes.setOrientation(LinearLayout.VERTICAL);
         for (int k = 0; k < list.size(); k++) {
@@ -1310,15 +1311,15 @@ final class MascotStudio extends StudioBase {
         dismiss[0] = BottomSheet.present(activity, sheet, 0.3f, p.dark, false, () -> sheets--);
     }
 
-    /** "moves onto your bar", for the apply sheet's line. */
+    /** The apply sheet's line for a new character, with room for its name. */
     private static String movesIn(Mascot.Home home) {
         switch (home) {
             case BUBBLE:
-                return "moves into its bubble";
+                return "%s moves into its bubble right away.";
             case EDGES:
-                return "moves to the edges";
+                return "%s moves to the edges right away.";
             default:
-                return "moves onto your bar";
+                return "%s moves onto your bar right away.";
         }
     }
 

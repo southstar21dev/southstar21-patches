@@ -192,7 +192,6 @@ public final class HomeHeader {
     }
 
     private static void setText(TextView view, String text) {
-        text = Tr.t(text);
         if (text.isEmpty() || text.contentEquals(view.getText())) return;
         view.setText(text);
         view.setSingleLine(true);
@@ -201,7 +200,7 @@ public final class HomeHeader {
 
     private static String text() {
         int mode = LookSettings.header();
-        return mode == LookSettings.HEADER_GREETING ? greetingText()
+        return mode == LookSettings.HEADER_GREETING ? Tr.t(greetingText())
                 : mode == LookSettings.HEADER_TEXT ? LookSettings.HEADER_CUSTOM.get().trim() : "";
     }
 

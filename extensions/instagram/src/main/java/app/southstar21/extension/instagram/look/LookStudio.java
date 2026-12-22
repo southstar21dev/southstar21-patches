@@ -2381,12 +2381,12 @@ final class LookStudio extends StudioBase {
         sheet.addView(BottomSheet.title(activity, p, off ? "Turn off Look?" : "Apply your look?"));
         String glass = "";
         if (!off && glassChanged()) {
-            glass = draft.get(GLASS) == GlassPresets.ON ? " The look turns Liquid Glass on too."
-                    : " Liquid Glass goes off with it.";
+            glass = draft.get(GLASS) == GlassPresets.ON ? "The look turns Liquid Glass on too."
+                    : "Liquid Glass goes off with it.";
         }
         sheet.addView(BottomSheet.note(activity, p, off
                 ? "Instagram goes back to its own colors after it restarts."
-                : "Instagram restarts to paint the new look." + glass));
+                : Tr.t("Instagram restarts to paint the new look.") + (glass.isEmpty() ? "" : " " + Tr.t(glass))));
         Runnable[] dismiss = new Runnable[1];
         sheet.addView(BottomSheet.buttons(activity,
                 BottomSheet.plain(activity, p, "Restart later", () -> {

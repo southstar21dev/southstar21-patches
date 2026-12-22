@@ -17,6 +17,7 @@ import android.widget.TextView;
 
 import app.southstar21.extension.shared.settings.Dims;
 import app.southstar21.extension.shared.settings.SystemColors;
+import java.lang.ref.WeakReference;
 import java.util.WeakHashMap;
 
 import app.southstar21.extension.instagram.InstagramHooks;
@@ -40,7 +41,8 @@ final class ClashBadge {
 
     /** Whether the clash was on when Instagram started, which is when HushGram applies it. */
     private static Boolean onAtLaunch;
-    private static final WeakHashMap<Activity, View> shown = new WeakHashMap<>();
+    /** Weak both ways: a badge holds its activity, and would keep it here. */
+    private static final WeakHashMap<Activity, WeakReference<View>> shown = new WeakHashMap<>();
 
     private ClashBadge() {
     }
@@ -55,7 +57,8 @@ final class ClashBadge {
             // Built for the state, and for light or dark: a change of either builds it again.
             String tag = state + (dark(activity) ? ":dark" : ":light");
 
-            View old = shown.get(activity);
+            WeakReference<View> ref = shown.get(activity);
+            View old = ref != null ? ref.get() : null;
             if (old != null && tag.equals(old.getTag()) && old.getParent() != null) {
                 // The same badge: only where it sits can change, over the keyboard or the gesture bar.
                 ViewGroup.MarginLayoutParams lp = (ViewGroup.MarginLayoutParams) old.getLayoutParams();
@@ -75,7 +78,7 @@ final class ClashBadge {
             View badge = build(activity, state);
             badge.setTag(tag);
             ((ViewGroup) activity.getWindow().getDecorView()).addView(badge);
-            shown.put(activity, badge);
+            shown.put(activity, new WeakReference<>(badge));
         } catch (Throwable t) {
             Log.e(InstagramHooks.TAG, "Clash badge failed", t);
         }

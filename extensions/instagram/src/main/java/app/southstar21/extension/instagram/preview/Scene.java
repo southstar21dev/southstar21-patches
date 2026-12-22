@@ -31,29 +31,18 @@ import app.southstar21.extension.shared.settings.Fluid;
 import app.southstar21.extension.shared.settings.Tr;
 
 /**
- * A small drawn piece of Instagram that acts out a patch's options. One scene serves both places
- * options are shown:
- * <ul>
- *   <li>On the patch's page, pinned under the top bar: it shows the stored values, and each time
- *       an option changes it plays that change once (the old value turning into the new one) with
- *       the option's name and value in a caption, then rests on the last frame.</li>
- *   <li>In an option's "?" sheet ({@code demo}): it loops what the option does. A switch is shown
- *       on or off as the sheet's Off and On pick it ({@link #force}); a number sweeps from its
- *       lowest to its highest value.</li>
- * </ul>
+ * A small drawn piece of Instagram that acts out a patch's options in an option's "?" sheet: it
+ * loops what the option does. A switch is shown on or off as the sheet's Off and On pick it
+ * ({@link #force}); a number sweeps from its lowest to its highest value.
  * Scenes draw in dp: the canvas is scaled once, and {@link #w} and {@link #h} are the size in dp.
- * They only draw new frames while something moves: on a page for a few seconds after a change, in
- * a sheet while it's on screen.
+ * They draw new frames only while they're on screen.
  */
 @SuppressLint("ViewConstructor")
 public abstract class Scene extends View implements Demo {
-    /** How long a page's scene plays a change before it rests on its last frame. */
-    static final long PAGE_PLAY_MS = 5200;
     /** A demo's loop: before, the change, after, and back. */
     static final long LOOP_MS = 3600;
 
     protected final PatchSettings patch;
-    protected final boolean demo;
     protected final float density;
     /** The menu's theme: the scene shows Instagram in the same one. */
     protected final boolean dark;
@@ -63,7 +52,6 @@ public abstract class Scene extends View implements Demo {
     /** The option acted out; null for the patch as a whole. */
     protected Setting focus;
     private final Map<Setting, Object> forced = new HashMap<>();
-    private Object before;
     private long start;
     private Consumer<Boolean> onToggled;
 
@@ -78,11 +66,10 @@ public abstract class Scene extends View implements Demo {
     private static final int[][] SKIES = {{0xFF3F95DA, 0xFFC4E8F8}, {0xFF5B3E7A, 0xFFE98A6B},
             {0xFF2E3A6E, 0xFFF6BD60}, {0xFF2F7D6B, 0xFFCDEBB8}, {0xFFB0487A, 0xFFF7C6A3}};
 
-    protected Scene(Context context, PatchSettings patch, Setting focus, boolean demo) {
+    protected Scene(Context context, PatchSettings patch, Setting focus) {
         super(context);
         this.patch = patch;
         this.focus = focus;
-        this.demo = demo;
         density = context.getResources().getDisplayMetrics().density;
         dark = Fluid.Palette.of(context).dark;
         bg = dark ? 0xFF000000 : 0xFFFFFFFF;
@@ -97,7 +84,7 @@ public abstract class Scene extends View implements Demo {
         captionPaint.setTypeface(Typeface.create("sans-serif-medium", Typeface.BOLD));
         paint.setStrokeCap(Paint.Cap.ROUND);
         paint.setStrokeJoin(Paint.Join.ROUND);
-        if (demo && focus instanceof BooleanSetting) forced.put(focus, true);
+        if (focus instanceof BooleanSetting) forced.put(focus, true);
         start = SystemClock.uptimeMillis();
         setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_YES);
         // Described once attached: a subclass isn't set up yet while this runs.
@@ -105,10 +92,7 @@ public abstract class Scene extends View implements Demo {
 
     // region Values
 
-    /**
-     * Whether the scene shows the patch at work: as a demo's Off and On pick it, and always on a
-     * page, where a patch that's off still previews what it would do (the caption says it's off).
-     */
+    /** Whether the scene shows the patch at work, as the sheet's Off and On pick it. */
     protected boolean patchOn() {
         Object f = forced.get(patch.enabled);
         if (f != null) return (Boolean) f;
@@ -124,40 +108,27 @@ public abstract class Scene extends View implements Demo {
     }
 
     /**
-     * A switch as 0 (off) to 1 (on), moving while it's the option being acted out: from its old
-     * value on a page, looping off to on in a demo that shows it on.
+     * A switch as 0 (off) to 1 (on), looping off to on while it's the option being acted out
+     * and shown on.
      */
     protected float onF(BooleanSetting s) {
         boolean now = on(s);
         // The patch's own demo: what it changes, turning on and off together.
-        if (demo && focus == patch.enabled && s != patch.enabled) {
+        if (focus == patch.enabled && s != patch.enabled) {
             return patchOn() && (s.get() || s == firstSwitch()) ? loop() : 0f;
         }
-        // A page that just opened, or whose patch was switched: Instagram as it is turning into the
-        // patch's, every switch that's on at once.
-        if (!demo && focus == null) return now ? change() : 0f;
         if (s != focus) return now ? 1f : 0f;
-        if (demo) return now ? loop() : 0f;
-        boolean was = before instanceof Boolean ? (Boolean) before : now;
-        if (!patchOn() && s != patch.enabled) was = false;
-        return lerp(was ? 1f : 0f, now ? 1f : 0f, change());
+        return now ? loop() : 0f;
     }
 
-    /** A number as the scene shows it: sweeping in a demo of it, moving from its old value on a page. */
+    /** A number as the scene shows it: sweeping while it's the option acted out. */
     protected float num(IntSetting s) {
-        int now = s.get();
-        if (s != focus) return now;
-        if (demo) return lerp(s.min, s.max, sweep());
-        int was = before instanceof Integer ? (Integer) before : now;
-        return lerp(was, now, change());
+        return s == focus ? lerp(s.min, s.max, sweep()) : s.get();
     }
 
-    /** A time in minutes after midnight, moving from its old value on a page. */
+    /** A time in minutes after midnight. */
     protected float minutes(TimeSetting s) {
-        int now = s.get();
-        if (s != focus || demo) return now;
-        int was = before instanceof Integer ? (Integer) before : now;
-        return lerp(was, now, change());
+        return s.get();
     }
 
     /**
@@ -180,15 +151,6 @@ public abstract class Scene extends View implements Demo {
 
     protected String words(StringSetting s) {
         return s.get();
-    }
-
-    private static Object value(Setting s) {
-        if (s instanceof BooleanSetting) return ((BooleanSetting) s).get();
-        if (s instanceof IntSetting) return ((IntSetting) s).get();
-        if (s instanceof ChoiceSetting) return ((ChoiceSetting) s).get();
-        if (s instanceof TimeSetting) return ((TimeSetting) s).get();
-        if (s instanceof StringSetting) return ((StringSetting) s).get();
-        return null;
     }
 
     // endregion
@@ -219,19 +181,13 @@ public abstract class Scene extends View implements Demo {
         return SystemClock.uptimeMillis() - start;
     }
 
-    /** A page's scene has played its change and stays on the last frame. */
+    /** Animations are off on this phone: the scene stands still. */
     protected boolean resting() {
-        return !demo && clock() >= PAGE_PLAY_MS || !animating();
+        return !animating();
     }
 
     private static boolean animating() {
         return ValueAnimator.areAnimatorsEnabled();
-    }
-
-    /** A page's change, 0 (old value) to 1 (new), after a short beat so the eye finds it. */
-    protected float change() {
-        if (!animating()) return 1f;
-        return ease(clamp((clock() - 600) / 1000f));
     }
 
     /** A demo's loop: off for a beat, turning on, on for a while, turning back. */
@@ -279,7 +235,7 @@ public abstract class Scene extends View implements Demo {
         paintScene(canvas);
         drawCaption(canvas);
         canvas.restore();
-        if (isShown() && (demo || clock() < PAGE_PLAY_MS) && animating()) postInvalidateOnAnimation();
+        if (isShown() && animating()) postInvalidateOnAnimation();
     }
 
     /** Draws the scene in dp, {@link #w} by {@link #h}. */
@@ -308,12 +264,7 @@ public abstract class Scene extends View implements Demo {
     /** The caption: the option's name and its value, or the patch and whether it's on. */
     protected String caption() {
         if (focus == patch.enabled) return Tr.t(patch.title) + "  " + Tr.t(patchOn() ? "On" : "Off");
-        if (focus == null) {
-            if (demo) return null;
-            if (!patch.enabled.get()) return Tr.t("Off: a preview of what it does");
-            return before == null ? null : Tr.t(patch.title) + "  " + Tr.t("On");
-        }
-        if (!demo && !patch.enabled.get()) return Tr.t(focus.title) + "  " + Tr.f("%s, while off", Tr.t(valueText(focus)));
+        if (focus == null) return null;
         return Tr.t(focus.title) + "  " + Tr.t(valueText(focus));
     }
 
@@ -321,7 +272,7 @@ public abstract class Scene extends View implements Demo {
         if (s instanceof BooleanSetting) return word((BooleanSetting) s, on((BooleanSetting) s));
         if (s instanceof IntSetting) {
             IntSetting n = (IntSetting) s;
-            return unit(n, demo && s == focus ? Math.round(num(n)) : n.get());
+            return unit(n, s == focus ? Math.round(num(n)) : n.get());
         }
         if (s instanceof TimeSetting) return TimeSetting.format(((TimeSetting) s).get());
         if (s instanceof ChoiceSetting) {
@@ -558,7 +509,6 @@ public abstract class Scene extends View implements Demo {
     @SuppressLint("ClickableViewAccessibility")
     @Override
     public boolean onTouchEvent(MotionEvent e) {
-        if (!demo) return super.onTouchEvent(e);
         if (!(focus instanceof BooleanSetting)) return super.onTouchEvent(e);
         if (e.getActionMasked() == MotionEvent.ACTION_UP) {
             BooleanSetting s = (BooleanSetting) focus;

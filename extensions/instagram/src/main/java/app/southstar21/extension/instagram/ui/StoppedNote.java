@@ -76,7 +76,7 @@ public final class StoppedNote {
             line.setGravity(Gravity.CENTER_VERTICAL);
             line.setPadding(Dims.dp(density, sideDp), Dims.dp(density, 10), Dims.dp(density, sideDp), Dims.dp(density, 2));
             LinearLayout.LayoutParams dotLp = new LinearLayout.LayoutParams(Dims.dp(density, 7), Dims.dp(density, 7));
-            dotLp.rightMargin = Dims.dp(density, 8);
+            dotLp.setMarginEnd(Dims.dp(density, 8));
             line.addView(dot(activity, p.dark), dotLp);
             TextView words = Fluid.text(activity, Tr.f("Stopped working: %s. Tap for what happened.", names(failures)),
                     13, p.sub, Typeface.DEFAULT);

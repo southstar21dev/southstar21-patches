@@ -183,8 +183,8 @@ public abstract class Hero extends View implements Changes {
         boolean own = setting == patch.enabled || patch.settings.contains(setting);
         if (!own) return;
         update(setting);
-        say(setting == patch.enabled ? patch.title + "  " + (patch.enabled.get() ? "On" : "Off")
-                : setting.title + "  " + valueText(setting));
+        say(setting == patch.enabled ? Tr.t(patch.title) + "  " + Tr.t(patch.enabled.get() ? "On" : "Off")
+                : Tr.t(setting.title) + "  " + Tr.t(valueText(setting)));
     }
 
     /** Moves the springs to the stored values; {@code setting} is what changed, or null at the start. */
@@ -198,10 +198,7 @@ public abstract class Hero extends View implements Changes {
     protected String valueText(Setting s) {
         if (s instanceof BooleanSetting) return word((BooleanSetting) s, ((BooleanSetting) s).get());
         if (s instanceof IntSetting) {
-            IntSetting n = (IntSetting) s;
-            String u = n.unit == null ? "" : n.unit;
-            if (":00".equals(u)) return TimeSetting.format(n.get() * 60);
-            return u.isEmpty() || "%".equals(u) || "×".equals(u) ? n.get() + u : n.get() + " " + u;
+            return Scene.unit((IntSetting) s, ((IntSetting) s).get());
         }
         if (s instanceof TimeSetting) return TimeSetting.format(((TimeSetting) s).get());
         if (s instanceof ChoiceSetting) {
@@ -216,13 +213,14 @@ public abstract class Hero extends View implements Changes {
     private String capsuleText = "";
     private final Runnable closeCapsule = () -> capsule.to(0f);
 
+    /** {@code s} is translated already, part by part: glued together it's in no table. */
     private void say(String s) {
-        capsuleText = Tr.t(s);
+        capsuleText = s;
         capsule.to(1f);
         removeCallbacks(closeCapsule);
         postDelayed(closeCapsule, 1900);
-        setContentDescription(Tr.t(s));
-        announceForAccessibility(Tr.t(s));
+        setContentDescription(s);
+        announceForAccessibility(s);
     }
 
     // endregion

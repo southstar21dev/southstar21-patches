@@ -272,8 +272,9 @@ final class MenuSearch {
             results.addView(card);
         }
         int count = found.size() + appRows.size();
-        results.addView(menu.homeFootnote(count + (count == 1 ? " match" : " matches")
-                + (anySwitch ? ". A switch flips right here; tap a row to open where it lives." : ". Tap one to open where it lives.")));
+        results.addView(menu.homeFootnote(Tr.n(count, "1 setting matches", "%s settings match") + ". "
+                + Tr.t(anySwitch ? "A switch flips right here; tap a row to open where it lives."
+                        : "Tap one to open where it lives.")));
     }
 
     /** Whether a result's switch can flip right in the list: a plain switch, not one in an editor's draft. */
