@@ -199,4 +199,14 @@ public class ConsciousGateTimeTest {
         ConsciousGatePatch.GATE_EXPLORE.set(true);
         assertEquals("Explore opens", ConsciousGatePatch.whatOpens());
     }
+
+    @Test
+    public void theGateStaysWithTheActivityInFront() {
+        // Stories from a profile came to the front, then the main activity lost focus.
+        assertTrue(ConsciousGatePatch.keepsFollowing(true, false));
+        // The main activity is back, or was the one followed all along.
+        assertFalse(ConsciousGatePatch.keepsFollowing(true, true));
+        assertFalse(ConsciousGatePatch.keepsFollowing(false, false));
+        assertFalse(ConsciousGatePatch.keepsFollowing(false, true));
+    }
 }
