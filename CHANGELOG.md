@@ -1,3 +1,32 @@
+## [1.9.0-dev.3](https://github.com/southstar21dev/southstar21-patches/compare/v1.9.0-dev.2...v1.9.0-dev.3) (2026-12-22)
+
+### 🐛 Bug Fixes
+
+* **Instagram - Community:** Signing out sticks when a sign-in refresh is still on its way ([0ab2e4d](https://github.com/southstar21dev/southstar21-patches/commit/0ab2e4d8e8a6a7bc19030346170103db3fb5d7d3))
+* **Instagram - Community:** The privacy policy says that bug reports include Instagram's recent crashes, and asks you to agree again ([9ce0a76](https://github.com/southstar21dev/southstar21-patches/commit/9ce0a765b20a554a7d3f842be89c36afa1ea8059))
+* **Instagram - Conscious gate:** Extra time always opens the gate, and its wait starts over when you leave Instagram ([ccdfac5](https://github.com/southstar21dev/southstar21-patches/commit/ccdfac50d25398a6a2c466763c3a7c376b82f58d))
+* **Instagram - Conscious gate:** The time limit keeps counting after Instagram opens another of its screens ([9212af7](https://github.com/southstar21dev/southstar21-patches/commit/9212af79609616e62c3c63c22815b6ac2902e5e4))
+* **Instagram - Disable Reels:** The Reels page stays blocked when Instagram builds it again ([ed7c7cd](https://github.com/southstar21dev/southstar21-patches/commit/ed7c7cda79a6007ddb5bf3b896a536393e5389ea))
+* **Instagram - Glass garage:** Loading a build no longer crashes when there's a "ß" before its code ([e60a02e](https://github.com/southstar21dev/southstar21-patches/commit/e60a02e8f619646006ecd7c47571845b225aca3b))
+* **Instagram - Liquid Glass:** Reels opened from a chat follow the Solid bar and the Extend content switch ([073f928](https://github.com/southstar21dev/southstar21-patches/commit/073f928fde568196343f525fa366477bf4db356c))
+* **Instagram - Liquid Glass:** Sliding off the bar cancels the tap, and pages go back to normal if the glass can't start ([66694ee](https://github.com/southstar21dev/southstar21-patches/commit/66694ee8d58c2143ba478af8d8bf4e69ff1c3ef9))
+* **Instagram - Look:** Opening a Look setting from the menu's search no longer crashes on Android 9 and 10 ([562ee4e](https://github.com/southstar21dev/southstar21-patches/commit/562ee4e9f53c8af18a8f5e76589e6fc2148bb993))
+* **Instagram - Navigation bar:** Reels run to the bottom of the screen behind the bar when Instagram's page margin differs from its bar height ([fd070cc](https://github.com/southstar21dev/southstar21-patches/commit/fd070cc46fdd5032c962d19e5ceb6cfdcae20194)), closes [#133](https://github.com/southstar21dev/southstar21-patches/issues/133), refs [#150](https://github.com/southstar21dev/southstar21-patches/issues/150)
+* **Instagram - Navigation buttons:** Hidden buttons stay hidden when Instagram adds the bar again ([d17972f](https://github.com/southstar21dev/southstar21-patches/commit/d17972ff8427adf779c05383398d455c4c390ac1))
+* **Instagram - Settings:** Menu texts that stayed in English are translated ([57084d7](https://github.com/southstar21dev/southstar21-patches/commit/57084d7b1966ee768d63dc6bd7ebbdc95ec2872b))
+* **YouTube Music - Liquid Glass:** The mini player keeps a single glass when its page is set up again ([45d8e4b](https://github.com/southstar21dev/southstar21-patches/commit/45d8e4ba5a9152bd6be14a19559f369a6b53a74e))
+* **YouTube Music - Lock screen:** A picture that can't be saved whole no longer replaces the last one ([b319523](https://github.com/southstar21dev/southstar21-patches/commit/b319523c1de5a40bbfd472f1bb8e26d66e03010f))
+* **YouTube Music - Lock screen:** Going back to the last song no longer brings in the other song's cover ([dde1c56](https://github.com/southstar21dev/southstar21-patches/commit/dde1c56add4e84c28e97e4433922dc65f69c9482))
+* **YouTube Music - Lock screen:** Undo after a reset brings back the picture you picked ([bc2a8d7](https://github.com/southstar21dev/southstar21-patches/commit/bc2a8d75e899a24d5187c337550145e152219b52))
+* **YouTube Music - Player color:** The lyrics get their own color back after you pick another one ([f555749](https://github.com/southstar21dev/southstar21-patches/commit/f55574956db661f92ee119d0ed91cd14ec48ccf0))
+* **YouTube Music - Player:** The fade waits for the player to be ready instead of giving up ([7d601b3](https://github.com/southstar21dev/southstar21-patches/commit/7d601b395d4da0b74514b394479955d7dab85028)), refs [#12](https://github.com/southstar21dev/southstar21-patches/issues/12)
+* **YouTube Music - Settings menu:** Menu texts that stayed in English are translated ([cd8cafa](https://github.com/southstar21dev/southstar21-patches/commit/cd8cafa0bb080ccb7ccc06b41356c49ab52fed2d))
+* **YouTube Music - Settings menu:** The menu follows a turned screen, and the welcome card scrolls when it doesn't fit ([a4c68e6](https://github.com/southstar21dev/southstar21-patches/commit/a4c68e632d0875af003eda65597fbd728fbe67da))
+
+### ✨ New Features
+
+* **Instagram - Community:** Bug reports about the bar or the glass include the Reels settings and the bar's sizes ([ca3cb3b](https://github.com/southstar21dev/southstar21-patches/commit/ca3cb3ba405867780931265a01ffe5854d0bca67))
+
 ## [1.9.0-dev.2](https://github.com/southstar21dev/southstar21-patches/compare/v1.9.0-dev.1...v1.9.0-dev.2) (2026-12-21)
 
 ### 🐛 Bug Fixes
