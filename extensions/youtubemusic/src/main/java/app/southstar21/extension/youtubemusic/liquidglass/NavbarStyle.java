@@ -21,12 +21,8 @@ final class NavbarStyle {
     final float opacity;
     final float vibrancy = 1.25f;
     final float edgeClarity = 0.55f;
-    // No line around the bar.
-    final float rim = 0f;
     final float glare = 0.30f;
     final float shadow = 0.50f;
-    /** The tint color, or 0 for none. */
-    final int tint = 0;
     final int heightDp = 64;
     /** 8dp from the screen edges, like the mini player card. */
     final int sideMarginDp = 8;
@@ -42,7 +38,6 @@ final class NavbarStyle {
     final int selectionWidthDp = 10;
     final int selectionInsetDp = 4;
     final float dropScale = 1.30f;
-    final float shrunkScale = 0.83f;
     final boolean southstar21 = LiquidGlassNavBarPatch.southstar21Style();
     /**
      * One blur and plain shading: no refraction shader, no edge blur (see LiquidGlassDrawable).
@@ -51,16 +46,9 @@ final class NavbarStyle {
     boolean lightweight() {
         return app.southstar21.extension.youtubemusic.settings.Settings.lightweightGlass();
     }
-    final boolean glassyPill = false;
-    /** iOS style: the capsule turns into clear glass while pressed (off: stays grey, like iOS). */
-    final boolean glassWhileDragging = false;
     /** 0..1 */
     final float edgeColors = 0.5f;
     final boolean haptics = true;
-    /** Instagram's iOS bar shrinks while scrolling; this one doesn't. */
-    final boolean shrinkOnScroll = false;
-    /** Never changes: there are no settings to change it. */
-    final int version = 0;
 
     private static NavbarStyle current;
     private static NavbarStyle miniPlayer;
@@ -86,16 +74,9 @@ final class NavbarStyle {
 
     /**
      * The glass material's color at {@code alpha}: iOS's near black rgb(12, 14, 17) in dark
-     * mode or white in light mode, with the tint mixed in.
+     * mode or white in light mode.
      */
     int material(boolean dark, int alpha) {
-        int r = dark ? 12 : 0xFA, g = dark ? 14 : 0xFA, b = dark ? 17 : 0xFC;
-        if (tint != 0) {
-            float k = dark ? 0.32f : 0.16f;
-            r = Math.round(r + (Color.red(tint) - r) * k);
-            g = Math.round(g + (Color.green(tint) - g) * k);
-            b = Math.round(b + (Color.blue(tint) - b) * k);
-        }
-        return Color.argb(alpha, r, g, b);
+        return dark ? Color.argb(alpha, 12, 14, 17) : Color.argb(alpha, 0xFA, 0xFA, 0xFC);
     }
 }

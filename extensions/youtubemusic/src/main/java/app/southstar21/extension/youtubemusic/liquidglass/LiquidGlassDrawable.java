@@ -11,7 +11,6 @@ import android.annotation.SuppressLint;
 import android.graphics.Canvas;
 import android.graphics.Color;
 import android.graphics.ColorFilter;
-import android.graphics.LinearGradient;
 import android.graphics.Outline;
 import android.graphics.Paint;
 import android.graphics.PixelFormat;
@@ -133,7 +132,6 @@ final class LiquidGlassDrawable extends Drawable {
 
     final RectF pill = new RectF();
     private final RectF fullPill = new RectF();
-    private float minimize;
     private boolean southstar21;
     /** iOS style: 0..1 while the bar is pressed, its glass bending more and over a wider rim. */
     private float liquid;
@@ -153,7 +151,6 @@ final class LiquidGlassDrawable extends Drawable {
     private float tint = -1f;
 
     private final Paint tintPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
-    private final Paint rimPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
 
     // Backdrop, lazily created on Android 12+.
     /** Views the glass looks past, such as YouTube Music's dark gradient behind the bar. */
@@ -169,7 +166,6 @@ final class LiquidGlassDrawable extends Drawable {
     private boolean effectValid;
     private int effW, effH, effPad, effTint, effRadius, effStrength, effLiquid;
     private boolean effDark, effRefract, effSouthstar21;
-    private int effStyleVersion;
     final LightweightGlass lightweight;
 
 
@@ -180,8 +176,6 @@ final class LiquidGlassDrawable extends Drawable {
         this.styleSource = styleSource;
         this.style = styleSource.get();
 
-        rimPaint.setStyle(Paint.Style.STROKE);
-        rimPaint.setStrokeWidth(Math.max(1f, 0.8f * density));
         glowPaint.setXfermode(new android.graphics.PorterDuffXfermode(android.graphics.PorterDuff.Mode.ADD));
     }
 
@@ -337,18 +331,12 @@ final class LiquidGlassDrawable extends Drawable {
     }
 
     /**
-     * Current pill bounds in the host's coordinates: scaled down around the bottom center while
-     * shrunk, then swollen around its own center and leaning sideways while pressed.
+     * Current pill bounds in the host's coordinates: swollen around its own center and leaning
+     * sideways while pressed.
      */
     RectF getPill() {
         RectF full = getFullPill();
         pill.set(full);
-        if (minimize > 0f) {
-            float s = currentScale();
-            float w = full.width() * s;
-            float h = full.height() * s;
-            pill.set(full.centerX() - w / 2f, full.bottom - h, full.centerX() + w / 2f, full.bottom);
-        }
         if (swell != 1f) {
             float cx = pill.centerX(), cy = pill.centerY();
             float hw = pill.width() * swell / 2f, hh = pill.height() * swell / 2f;
@@ -374,17 +362,6 @@ final class LiquidGlassDrawable extends Drawable {
         invalidateSelf();
     }
 
-    float currentScale() {
-        return 1f - (1f - style.shrunkScale) * minimize;
-    }
-
-    /** {@code progress} 0 = full bar, 1 = shrunk while scrolling. */
-    void setMinimize(float progress) {
-        if (minimize == progress) return;
-        minimize = progress;
-        invalidateSelf();
-    }
-
     @Override
     public void draw(Canvas canvas) {
         style = styleSource.get();
@@ -407,7 +384,6 @@ final class LiquidGlassDrawable extends Drawable {
             }
             lightweight.drawLightweight(canvas, radius);
             drawGlow(canvas, radius);
-            if (style.rim > 0f) drawRim(canvas, radius);
             return;
         }
 
@@ -423,8 +399,6 @@ final class LiquidGlassDrawable extends Drawable {
         }
 
         drawGlow(canvas, radius);
-        // No line around the bar (see NavbarStyle): nothing to draw.
-        if (style.rim > 0f) drawRim(canvas, radius);
     }
 
     @Override
@@ -691,7 +665,7 @@ final class LiquidGlassDrawable extends Drawable {
         int roundedLiquid = Math.round(liquid * 20);
         if (effectValid && effW == w && effH == h && effPad == pad && effDark == dark && effRefract == refract
                 && effTint == roundedTint && effSouthstar21 == southstar21 && effRadius == roundedRadius
-                && effStrength == roundedStrength && effStyleVersion == style.version
+                && effStrength == roundedStrength
                 && effLiquid == roundedLiquid) {
             return;
         }
@@ -705,7 +679,6 @@ final class LiquidGlassDrawable extends Drawable {
         effSouthstar21 = southstar21;
         effRadius = roundedRadius;
         effStrength = roundedStrength;
-        effStyleVersion = style.version;
         effLiquid = roundedLiquid;
 
         if (!refract) {
@@ -745,57 +718,6 @@ final class LiquidGlassDrawable extends Drawable {
                 Color.blue(material) / 255f, tint);
         shader.setFloatUniform("dark", dark ? 1f : 0f);
         glassEffect = RenderEffect.createRuntimeShaderEffect(shader, "content");
-    }
-
-    private final Paint edgeGlowPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
-
-    /** {@code alpha} scaled by NavbarStyle's rim. */
-    private int rimAlpha(int alpha) {
-        return Math.max(0, Math.min(255, Math.round(alpha * style.rim)));
-    }
-    private final RectF rimRect = new RectF();
-
-    /**
-     * The edge as on iOS Instagram. Light mode: a crisp white line all around. Dark mode: a
-     * fine light line, brighter along the bottom than the top, and a soft glow rising inside
-     * from the bottom edge.
-     */
-    private float rimShaderTop = Float.NaN, rimShaderBottom, rimShaderGlow, rimShaderStrength;
-
-    private void drawRim(Canvas canvas, float radius) {
-        if (dark) {
-            float glow = 5f * density;
-            boolean rebuild = rimShaderTop != pill.top || rimShaderBottom != pill.bottom
-                    || rimShaderGlow != glow || rimShaderStrength != style.rim;
-            if (rebuild) {
-                rimShaderTop = pill.top;
-                rimShaderBottom = pill.bottom;
-                rimShaderGlow = glow;
-                rimShaderStrength = style.rim;
-                edgeGlowPaint.setShader(new LinearGradient(0, pill.bottom - glow, 0, pill.bottom,
-                        Color.argb(0, 0xFF, 0xFF, 0xFF), Color.argb(rimAlpha(0x1C), 0xFF, 0xFF, 0xFF),
-                        Shader.TileMode.CLAMP));
-            }
-            canvas.drawRoundRect(pill, radius, radius, edgeGlowPaint);
-            rimPaint.setStrokeWidth(Math.max(1f, 0.6f * density));
-            rimPaint.setColor(Color.WHITE);
-            if (rebuild) {
-                rimPaint.setShader(new LinearGradient(0, pill.top, 0, pill.bottom,
-                        new int[]{Color.argb(rimAlpha(0x48), 0xFF, 0xFF, 0xFF),
-                                Color.argb(rimAlpha(0x0C), 0xFF, 0xFF, 0xFF),
-                                Color.argb(rimAlpha(0x66), 0xFF, 0xFF, 0xFF)},
-                        new float[]{0f, 0.5f, 1f}, Shader.TileMode.CLAMP));
-            }
-        } else {
-            rimPaint.setStrokeWidth(Math.max(1f, 0.8f * density));
-            rimPaint.setShader(null);
-            // The dark shaders were dropped, so the next dark draw builds them again.
-            rimShaderTop = Float.NaN;
-            rimPaint.setColor(Color.argb(rimAlpha(0xF2), 0xFF, 0xFF, 0xFF));
-        }
-        float half = rimPaint.getStrokeWidth() / 2f;
-        rimRect.set(pill.left + half, pill.top + half, pill.right - half, pill.bottom - half);
-        canvas.drawRoundRect(rimRect, radius - half, radius - half, rimPaint);
     }
 
     @Override
