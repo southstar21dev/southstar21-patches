@@ -17,6 +17,7 @@ import app.southstar21.extension.youtubemusic.notification.NotificationTweaksPat
 import app.southstar21.extension.youtubemusic.player.PlayerFade;
 import app.southstar21.extension.youtubemusic.player.PlayerTweaksPatch;
 import app.southstar21.extension.youtubemusic.playercolor.PlayerColorPatch;
+import app.southstar21.extension.shared.settings.Tr;
 
 /**
  * Every YouTube Music patch with settings, as the menu shows it: its name, icon, what it does and
@@ -358,7 +359,7 @@ public final class Patches {
             })
             .onWhen(() -> NotificationTweaksPatch.lockWallpaperActive(Settings.context()))
             .words(() -> NotificationTweaksPatch.lockWallpaperActive(Settings.context()) ? "On: it's your wallpaper" : "Off")
-            .help(LOCK_WALLPAPER_HELP).icon("lock").row(CustomRows::lockWallpaper);
+            .notResettable().help(LOCK_WALLPAPER_HELP).icon("lock").row(CustomRows::lockWallpaper);
     static final CustomSetting LOCK_PICTURE = new CustomSetting("notification_lock_wallpaper_picture",
             "Pick your picture", null, false, () -> NotificationTweaksPatch.hasLockPicture(Settings.context()),
             v -> {
@@ -586,7 +587,7 @@ public final class Patches {
                     // Shelves, the speed dial and the Smart downloads prompts (hidden by default).
                     int hidden = Settings.hiddenShelves().size() + (Settings.hideSpeedDial() ? 1 : 0)
                             + (Settings.hideSmartDownloads() ? 1 : 0);
-                    return hidden == 0 ? "Off" : hidden + " hidden";
+                    return hidden == 0 ? "Off" : Tr.f("%s hidden", hidden);
                 })
                 .alsoReset(Settings::showAllShelves)
                 .afterReset(SHELVES)

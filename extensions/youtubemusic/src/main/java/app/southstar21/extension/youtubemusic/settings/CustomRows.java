@@ -152,7 +152,7 @@ final class CustomRows {
         void setChosen(boolean chosen) {
             shape.setStroke(menu.dp(chosen ? 2 : 1), chosen ? p.accent : p.rim);
             tick.setOn(chosen);
-            setContentDescription(Tr.t(name + (chosen ? ", chosen" : "")));
+            setContentDescription(Tr.t(name) + (chosen ? Tr.t(", chosen") : ""));
             setSelected(chosen);
         }
     }

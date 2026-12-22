@@ -307,8 +307,8 @@ final class MenuRows {
         Fluid.Palette p = pal();
         for (int i = 0; i < names.size(); i++) {
             names.get(i).setTextColor(i == chosen ? p.text : p.sub);
-            ((View) names.get(i).getParent()).setContentDescription(Tr.t(names.get(i).getText()
-                    + (i == chosen ? ", chosen" : "")));
+            ((View) names.get(i).getParent()).setContentDescription(names.get(i).getText()
+                    + (i == chosen ? Tr.t(", chosen") : ""));
         }
     }
 

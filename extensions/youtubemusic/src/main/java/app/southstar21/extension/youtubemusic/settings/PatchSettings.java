@@ -13,6 +13,7 @@ import java.util.Map;
 
 import app.southstar21.extension.shared.settings.Icons;
 import app.southstar21.extension.youtubemusic.YouTubeMusicHooks;
+import app.southstar21.extension.shared.settings.Tr;
 
 /**
  * One patch as the menu shows it: its row on the home page (colored icon, name, the first
@@ -163,7 +164,7 @@ public final class PatchSettings {
         if (status != null) return status.text();
         if (master != null) return master.get() ? "On" : "Off";
         int on = onCount();
-        return on == 0 ? "Off" : on + " on";
+        return on == 0 ? "Off" : Tr.f("%s on", on);
     }
 
     /** Whether anything of it is on, for the home page's "N of M patches on". */
