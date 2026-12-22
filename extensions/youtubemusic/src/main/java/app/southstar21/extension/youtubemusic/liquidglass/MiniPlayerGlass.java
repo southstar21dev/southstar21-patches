@@ -229,18 +229,34 @@ final class MiniPlayerGlass implements ViewTreeObserver.OnPreDrawListener {
         }
         page.getViewTreeObserver().addOnPreDrawListener(this);
         page.getViewTreeObserver().addOnGlobalLayoutListener(layoutListener);
-        page.addOnAttachStateChangeListener(new View.OnAttachStateChangeListener() {
-            @Override
-            public void onViewAttachedToWindow(View v) {
-                v.getViewTreeObserver().addOnPreDrawListener(MiniPlayerGlass.this);
-                v.getViewTreeObserver().addOnGlobalLayoutListener(layoutListener);
-            }
+        page.addOnAttachStateChangeListener(attachListener);
+    }
 
-            @Override
-            public void onViewDetachedFromWindow(View v) {
-                v.getViewTreeObserver().removeOnPreDrawListener(MiniPlayerGlass.this);
-            }
-        });
+    private final View.OnAttachStateChangeListener attachListener = new View.OnAttachStateChangeListener() {
+        @Override
+        public void onViewAttachedToWindow(View v) {
+            v.getViewTreeObserver().addOnPreDrawListener(MiniPlayerGlass.this);
+            v.getViewTreeObserver().addOnGlobalLayoutListener(layoutListener);
+        }
+
+        @Override
+        public void onViewDetachedFromWindow(View v) {
+            v.getViewTreeObserver().removeOnPreDrawListener(MiniPlayerGlass.this);
+            v.getViewTreeObserver().removeOnGlobalLayoutListener(layoutListener);
+        }
+    };
+
+    boolean isOn(View page) {
+        return this.page == page;
+    }
+
+    /** Takes its glass off the page: a new tab bar on the same page brings a new one. */
+    void remove() {
+        page.removeOnAttachStateChangeListener(attachListener);
+        page.getViewTreeObserver().removeOnPreDrawListener(this);
+        page.getViewTreeObserver().removeOnGlobalLayoutListener(layoutListener);
+        if (chip.getParent() instanceof ViewGroup) ((ViewGroup) chip.getParent()).removeView(chip);
+        if (page.getBackground() == background) page.setBackground(background.takeOriginal());
     }
 
     /**
@@ -382,6 +398,8 @@ final class MiniPlayerGlass implements ViewTreeObserver.OnPreDrawListener {
     private void adoptBackground() {
         Drawable current = page.getBackground();
         if (current == background) return;
+        // Another one's glass on the same page: wrapped, the two would draw each other for good.
+        if (current instanceof MiniPlayerBackground) current = ((MiniPlayerBackground) current).takeOriginal();
         background.setOriginal(current);
         page.setBackground(background);
     }
@@ -1179,8 +1197,9 @@ final class MiniPlayerGlass implements ViewTreeObserver.OnPreDrawListener {
             text.setSpan(new ForegroundColorSpan(0xA6FFFFFF), start, text.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
             text.setSpan(new RelativeSizeSpan(13f / 14f), start, text.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
         }
-        chipText.setText(Tr.t(text));
-        chipText.setContentDescription(TextUtils.isEmpty(subtitle) ? Tr.t(title) : Tr.t(title) + ", " + Tr.t(subtitle));
+        // The song's own words, never the menu's translations of them.
+        chipText.setText(text);
+        chipText.setContentDescription(TextUtils.isEmpty(subtitle) ? title : title + ", " + subtitle);
         onTitleChanged();
         return true;
     }
