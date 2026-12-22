@@ -34,6 +34,11 @@ android {
     testOptions {
         unitTests.isReturnDefaultValues = true
     }
+
+    // A report (see lint.yml), never a reason to stop a build.
+    lint {
+        abortOnError = false
+    }
 }
 
 dependencies {
@@ -42,7 +47,8 @@ dependencies {
 
 // The extension is plain Java. Kotlin's default stdlib dependency would add about 2.3 MB of
 // unused dex to the .mpe, so keep it off the classpath.
-configurations.configureEach {
+// Not off Android lint's own classpath: lint is written in Kotlin.
+configurations.matching { !it.name.contains("lint", ignoreCase = true) }.configureEach {
     exclude(group = "org.jetbrains.kotlin", module = "kotlin-stdlib")
     exclude(group = "org.jetbrains", module = "annotations")
 }
