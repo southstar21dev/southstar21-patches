@@ -45,6 +45,8 @@ final class LiquidGlassController implements ViewTreeObserver.OnPreDrawListener 
     private final LiquidGlassDrawable glass;
     private final LiquidGlassLens lens;
     private final int reelsTabId;
+    /** Instagram's own page containers under the bar: the pager of the tabs, and the one beside it. */
+    private final int tabPagerId, mainContainerId;
     /** Siblings whose bottom margin reserves room for the tab bar, and which we now manage. */
     private final java.util.WeakHashMap<View, Boolean> managedContent = new java.util.WeakHashMap<>();
     private final BackdropSampler sampler;
@@ -118,6 +120,8 @@ final class LiquidGlassController implements ViewTreeObserver.OnPreDrawListener 
         this.glass = new LiquidGlassDrawable(bar, density, styleSource);
         this.lens = new LiquidGlassLens(bar.getContext(), bar, glass, density, styleSource);
         this.reelsTabId = reelsTabId(bar);
+        this.tabPagerId = instagramId(bar, "swipeable_tab_view_pager");
+        this.mainContainerId = instagramId(bar, "layout_container_main");
         this.sampler = new BackdropSampler(bar, glass::setBackdropLuminance);
         this.snapshots = new SurfaceSnapshots(bar);
         glass.setSnapshots(snapshots);
@@ -129,9 +133,13 @@ final class LiquidGlassController implements ViewTreeObserver.OnPreDrawListener 
 
     /** The Reels tab's id, under Instagram's package or, renamed, the app's own. 0 if none. */
     static int reelsTabId(View view) {
+        return instagramId(view, "clips_tab");
+    }
+
+    private static int instagramId(View view, String name) {
         android.content.res.Resources res = view.getResources();
-        int id = res.getIdentifier("clips_tab", "id", "com.instagram.android");
-        return id != 0 ? id : res.getIdentifier("clips_tab", "id", view.getContext().getPackageName());
+        int id = res.getIdentifier(name, "id", "com.instagram.android");
+        return id != 0 ? id : res.getIdentifier(name, "id", view.getContext().getPackageName());
     }
 
     /** Installs on Instagram's bar: also routes the window's touches and samples the backdrop. */
@@ -1157,6 +1165,16 @@ final class LiquidGlassController implements ViewTreeObserver.OnPreDrawListener 
 
 
     /**
+     * Whether a bottom margin is the room Instagram leaves for its tab bar. On its own page
+     * containers any margin is: with its newer floating bar Instagram works that room out apart
+     * from the bar's height, 0 on most pages and more on Reels, and the two can differ (with
+     * Samsung's gesture hint hidden, for one). Elsewhere only a margin of the bar's exact height.
+     */
+    static boolean isBarMargin(int margin, int barHeight, boolean pageContainer) {
+        return margin > 0 && (pageContainer || margin == barHeight);
+    }
+
+    /**
      * Siblings under the bar (the main container, and the ViewPager2 holding the feed) stop
      * at the top of the tab bar with a bottom margin equal to its height, some set in XML and
      * some in code. Drop those margins so content scrolls underneath the glass, or grow them
@@ -1173,7 +1191,9 @@ final class LiquidGlassController implements ViewTreeObserver.OnPreDrawListener 
             if (!(child.getLayoutParams() instanceof ViewGroup.MarginLayoutParams)) continue;
             ViewGroup.MarginLayoutParams lp = (ViewGroup.MarginLayoutParams) child.getLayoutParams();
             // Only take over the tab bar margin, leave other margins Instagram may set alone.
-            if (lp.bottomMargin == baseHeight && managedContent.put(child, Boolean.TRUE) == null) {
+            boolean page = child.getId() != View.NO_ID
+                    && (child.getId() == tabPagerId || child.getId() == mainContainerId);
+            if (isBarMargin(lp.bottomMargin, baseHeight, page) && managedContent.put(child, Boolean.TRUE) == null) {
                 child.addOnLayoutChangeListener(marginKeeper);
             }
             if (!managedContent.containsKey(child)) continue;
