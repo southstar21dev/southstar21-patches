@@ -195,10 +195,20 @@ final class BuildCode {
         return values;
     }
 
+    /**
+     * {@code text} in capitals, letter by letter, so each stays where it was: as a whole, "\u00DF"
+     * becomes "SS" and everything after it moves along.
+     */
+    private static String upperInPlace(String text) {
+        char[] letters = text.toCharArray();
+        for (int i = 0; i < letters.length; i++) letters[i] = Character.toUpperCase(letters[i]);
+        return new String(letters);
+    }
+
     /** The first thing in {@code text} that looks like a code (SS21, then G), or null. */
     static String find(String text) {
         if (text == null) return null;
-        String upper = text.toUpperCase(Locale.ROOT);
+        String upper = upperInPlace(text);
         for (int start = upper.indexOf("SS21"); start >= 0; start = upper.indexOf("SS21", start + 1)) {
             int at = start + 4;
             while (at < upper.length() && (upper.charAt(at) == '-' || upper.charAt(at) == ' ')) at++;
