@@ -111,6 +111,7 @@ final class MenuSearch {
             }
         }
         hits.add(new Hit(null, "App", Patches.MENU_BUTTON_SETTING));
+        hits.add(new Hit(null, "Performance", Performance.LIGHTER_MENU));
         hits.add(new Hit(RESTART_KEY, RESTART_TITLE, "Puts changes that wait for a restart into effect.", "restart"));
         if (!Patches.included().isEmpty()) {
             hits.add(new Hit(RESET_ALL_KEY, RESET_ALL_TITLE, "Every patch back to its defaults.", "reset"));

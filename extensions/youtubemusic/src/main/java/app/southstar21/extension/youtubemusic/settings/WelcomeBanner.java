@@ -146,6 +146,8 @@ public final class WelcomeBanner {
         private final int[] here = new int[2];
         private final int[] there = new int[2];
         private final LinearLayout card;
+        /** Scrolls the card where it's taller than the room under the button (landscape, big fonts). */
+        private final android.widget.ScrollView cardHolder;
         private float cx, cy, radius;
         /** 0..1, how far the dim has faded in; and the ring's pulse, 0..1 repeating. */
         private float shown, pulse;
@@ -160,8 +162,15 @@ public final class WelcomeBanner {
             glow.setStyle(Paint.Style.STROKE);
             arrow.setColor(CARD);
             card = buildCard();
-            card.setAlpha(0f);
-            addView(card, new LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+            cardHolder = new android.widget.ScrollView(context);
+            cardHolder.setVerticalScrollBarEnabled(false);
+            // The card's shadow, and its overshoot as it grows, reach past it.
+            cardHolder.setClipChildren(false);
+            cardHolder.setClipToPadding(false);
+            setClipChildren(false);
+            cardHolder.addView(card);
+            cardHolder.setAlpha(0f);
+            addView(cardHolder, new LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
         }
 
         @Override
@@ -204,9 +213,11 @@ public final class WelcomeBanner {
             int cardTop = Math.round(cy + radius + dp(14));
             int width = Math.min(right - left - 2 * side, dp(420));
             int cardLeft = (right - left - width) / 2;
-            card.measure(MeasureSpec.makeMeasureSpec(width, MeasureSpec.EXACTLY),
-                    MeasureSpec.makeMeasureSpec(bottom - top, MeasureSpec.AT_MOST));
-            card.layout(cardLeft, cardTop, cardLeft + width, cardTop + card.getMeasuredHeight());
+            // No taller than the room left under the button: it scrolls there instead.
+            int room = Math.max(dp(120), bottom - top - cardTop - dp(16));
+            cardHolder.measure(MeasureSpec.makeMeasureSpec(width, MeasureSpec.EXACTLY),
+                    MeasureSpec.makeMeasureSpec(room, MeasureSpec.AT_MOST));
+            cardHolder.layout(cardLeft, cardTop, cardLeft + width, cardTop + cardHolder.getMeasuredHeight());
 
             float ax = Math.max(cardLeft + dp(28), Math.min(cardLeft + width - dp(28), cx));
             tip.reset();
@@ -215,14 +226,14 @@ public final class WelcomeBanner {
             tip.lineTo(ax + dp(11), cardTop + 1);
             tip.close();
 
-            if (changed && card.getAlpha() == 0f) {
+            if (changed && cardHolder.getAlpha() == 0f) {
                 // Grows out of the button.
-                card.setPivotX(ax - cardLeft);
-                card.setPivotY(0);
-                card.setScaleX(0.86f);
-                card.setScaleY(0.86f);
-                card.setTranslationY(-dp(8));
-                card.animate().alpha(1f).scaleX(1f).scaleY(1f).translationY(0f).setStartDelay(120)
+                cardHolder.setPivotX(ax - cardLeft);
+                cardHolder.setPivotY(0);
+                cardHolder.setScaleX(0.86f);
+                cardHolder.setScaleY(0.86f);
+                cardHolder.setTranslationY(-dp(8));
+                cardHolder.animate().alpha(1f).scaleX(1f).scaleY(1f).translationY(0f).setStartDelay(120)
                         .setDuration(420).setInterpolator(new OvershootInterpolator(1.1f)).start();
             }
         }
@@ -245,7 +256,7 @@ public final class WelcomeBanner {
             ring.setAlpha(Math.round(230 * shown));
             canvas.drawCircle(cx, cy, radius, ring);
 
-            arrow.setAlpha(Math.round(255 * card.getAlpha()));
+            arrow.setAlpha(Math.round(255 * cardHolder.getAlpha()));
             canvas.drawPath(tip, arrow);
         }
 
