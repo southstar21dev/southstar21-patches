@@ -63,8 +63,8 @@ final class ModalReels implements ViewTreeObserver.OnPreDrawListener, ViewTreeOb
 
     private static boolean on() {
         if (!LiquidGlassNavBarPatch.barActive()) return false;
-        if (LiquidGlassNavBarPatch.solidChosen()) {
-            return LiquidGlassNavBarPatch.extendContentBehindBar() && LiquidGlassNavBarPatch.SOLID_REELS.get();
+        if (LiquidGlassNavBarPatch.solidNow()) {
+            return LiquidGlassNavBarPatch.EXTEND_CONTENT.get() && LiquidGlassNavBarPatch.SOLID_REELS.get();
         }
         return LiquidGlassNavBarPatch.effect(LiquidGlassNavBarPatch.REELS_BLUR)
                 && LiquidGlassNavBarPatch.BLUR_VIDEOS.get() && ReelsBlur.frostSupported();
@@ -90,7 +90,7 @@ final class ModalReels implements ViewTreeObserver.OnPreDrawListener, ViewTreeOb
             }
             // Only a Reels viewer Instagram reported in this window counts: a chat costs nothing.
             boolean opened = on() && reels.shownViewer() != null;
-            relaid = reels.onPreDraw(opened, true, LiquidGlassNavBarPatch.solidChosen(), -1);
+            relaid = reels.onPreDraw(opened, true, LiquidGlassNavBarPatch.solidNow(), -1);
             if (enforceGap(opened && reels.behindNavigation())) relaid = true;
         } catch (Throwable t) {
             failed = true;
