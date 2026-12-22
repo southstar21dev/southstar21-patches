@@ -521,12 +521,20 @@ public final class ConsciousGatePatch {
         }
     }
 
+    /**
+     * The day's extra time after one more grant: counted from the time used when that's already
+     * past the budget (the allowance was lowered during the day), so a grant always opens the gate.
+     */
+    static long extraAfterGrant(long extraMs, long usedMs, long allowanceMs, long grantMs) {
+        return Math.max(extraMs, usedMs - allowanceMs) + grantMs;
+    }
+
     /** Called from the gate's extra time button. */
     static void takeExtra() {
         if (!canTakeExtra()) return;
         lastGrantMs = EXTRA_MINUTES.get() * MINUTE_MS;
         grantedAtMs = usedMs;
-        extraMs += lastGrantMs;
+        extraMs = extraAfterGrant(extraMs, usedMs, allowanceMinutes() * MINUTE_MS, lastGrantMs);
         extraCount++;
         save();
         GatedScreens screens = currentScreens();
@@ -613,6 +621,10 @@ public final class ConsciousGatePatch {
         try {
             loadState(activity);
             watchActivities(activity);
+            // Stories opened from a profile come up in an activity of their own, and the main one
+            // loses focus only after that: the gate stays with the one in front.
+            Activity followed = activityRef.get();
+            if (keepsFollowing(followed != null && followed != activity, activity.hasWindowFocus())) return;
             follow(activity);
         } catch (Throwable t) {
             Log.e(TAG, "Failed to start", t);
@@ -670,6 +682,11 @@ public final class ConsciousGatePatch {
         });
     }
 
+    /** Whether a focus change of the main activity leaves the gate with the activity it follows. */
+    static boolean keepsFollowing(boolean followsAnother, boolean mainFocused) {
+        return followsAnother && !mainFocused;
+    }
+
     /** Makes {@code activity} the one the ticker watches, and ticks right away. */
     private static void follow(Activity activity) {
         activityRef = new WeakReference<>(activity);
@@ -677,7 +694,9 @@ public final class ConsciousGatePatch {
             screensByActivity.put(activity, new GatedScreens(activity));
             // Other activities have no focus hook, so restart the ticker when they get focus.
             activity.getWindow().getDecorView().getViewTreeObserver().addOnWindowFocusChangeListener(focused -> {
-                if (focused && activityRef.get() == activity) restartTicker();
+                if (!focused) return;
+                activityRef = new WeakReference<>(activity);
+                restartTicker();
             });
         }
         restartTicker();

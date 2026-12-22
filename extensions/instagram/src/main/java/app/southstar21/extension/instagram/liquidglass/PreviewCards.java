@@ -428,9 +428,9 @@ final class PreviewCards {
      * preset the settings match now is ringed.
      */
     static final class PresetCard extends View {
-        private String name;
-        private NavbarStyle style;
-        boolean dark;
+        private final String name;
+        private final NavbarStyle style;
+        private final boolean dark;
         private boolean active;
         /** How chosen it shows, 0 to 1: the ring and the check come and go with it. */
         private float on;
@@ -469,31 +469,6 @@ final class PreviewCards {
         private float shadersW = -1f, shadersH = -1f;
         private boolean shadersDark;
         private static final Typeface NAME_FACE = Typeface.create("sans-serif", Typeface.BOLD);
-        /** A small label in the card's top left corner (up to two lines), or null, and its color. */
-        String badge;
-        int badgeColor;
-        private android.text.StaticLayout badgeLayout;
-
-        /**
-         * Lays out the badge in at most two lines. StaticLayout.Builder.obtain is called by
-         * reflection: Piko's Custom emoji font patch rewrites every direct call to it and stops
-         * if it finds one more than Instagram has, so a direct call here would make it fail.
-         */
-        @SuppressWarnings("deprecation")
-        private static android.text.StaticLayout badgeLayout(String text, android.text.TextPaint paint, int width) {
-            try {
-                Object builder = android.text.StaticLayout.Builder.class
-                        .getMethod("obtain", CharSequence.class, int.class, int.class,
-                                android.text.TextPaint.class, int.class)
-                        .invoke(null, text, 0, text.length(), paint, width);
-                return ((android.text.StaticLayout.Builder) builder).setMaxLines(2).build();
-            } catch (ReflectiveOperationException e) {
-                return new android.text.StaticLayout(text, paint, width,
-                        android.text.Layout.Alignment.ALIGN_NORMAL, 1f, 0f, false);
-            }
-        }
-        private int badgeLayoutWidth = -1;
-
         PresetCard(Activity activity, String name, NavbarStyle style, boolean dark, boolean active) {
             super(activity);
             this.name = name;
@@ -505,19 +480,6 @@ final class PreviewCards {
             text.setTextSize(13 * density);
             text.setTextAlign(Paint.Align.CENTER);
             setContentDescription(Tr.f("%s preset", Tr.t(name)));
-        }
-
-        void setDark(boolean dark) {
-            if (this.dark == dark) return;
-            this.dark = dark;
-            invalidate();
-        }
-
-        /** Shows another look under another name, e.g. as the garage's preview bubble moves. */
-        void show(String name, NavbarStyle style) {
-            this.name = name;
-            this.style = style;
-            invalidate();
         }
 
         @Override
@@ -608,32 +570,6 @@ final class PreviewCards {
             }
             canvas.restore();
 
-            if (badge != null) {
-                // Wrapped to the card: a rounded tag with the text in white.
-                int maxW = Math.round(rect.width() - 16 * d - 16 * d);
-                if (badgeLayout == null || badgeLayoutWidth != maxW) {
-                    badgeLayoutWidth = maxW;
-                    android.text.TextPaint tp = new android.text.TextPaint(Paint.ANTI_ALIAS_FLAG);
-                    tp.setTextSize(11 * d);
-                    tp.setTypeface(Typeface.create("sans-serif-medium", Typeface.BOLD));
-                    tp.setColor(Color.WHITE);
-                    badgeLayout = badgeLayout(badge, tp, Math.max(1, maxW));
-                }
-                float lw = 0;
-                for (int line = 0; line < badgeLayout.getLineCount(); line++) {
-                    lw = Math.max(lw, badgeLayout.getLineWidth(line));
-                }
-                RectF tag = box;
-                tag.set(rect.left + 8 * d, rect.top + 8 * d,
-                        rect.left + 8 * d + lw + 16 * d, rect.top + 8 * d + badgeLayout.getHeight() + 8 * d);
-                paint.setColor(badgeColor);
-                canvas.drawRoundRect(tag, 9 * d, 9 * d, paint);
-                canvas.save();
-                canvas.translate(tag.left + 8 * d, tag.top + 4 * d);
-                badgeLayout.draw(canvas);
-                canvas.restore();
-            }
-
             // Ring around the chosen one, inside the card so nothing cuts it.
             if (on > 0f) {
                 paint.setStyle(Paint.Style.STROKE);
@@ -654,10 +590,11 @@ final class PreviewCards {
                     Math.round(android.graphics.Color.blue(pal.text) + (android.graphics.Color.blue(pal.accent) - android.graphics.Color.blue(pal.text)) * on)));
             Paint.FontMetrics fm = text.getFontMetrics();
             float baseline = h - labelH / 2f - (fm.ascent + fm.descent) / 2f;
-            float tw = text.measureText(name);
+            String shown = Tr.t(name);
+            float tw = text.measureText(shown);
             float check = 22 * d * on;
             float cx = w / 2f + check / 2f;
-            canvas.drawText(name, cx, baseline, text);
+            canvas.drawText(shown, cx, baseline, text);
             if (on > 0f) {
                 float x0 = cx - tw / 2f - check, ly = h - labelH / 2f;
                 paint.setStyle(Paint.Style.STROKE);

@@ -68,7 +68,7 @@ public final class StatusNote {
                 line.setPadding(Dims.dp(density, sideDp), Dims.dp(density, 10), Dims.dp(density, sideDp),
                         Dims.dp(density, 2));
                 LinearLayout.LayoutParams dotLp = new LinearLayout.LayoutParams(Dims.dp(density, 7), Dims.dp(density, 7));
-                dotLp.rightMargin = Dims.dp(density, 8);
+                dotLp.setMarginEnd(Dims.dp(density, 8));
                 // In line with the first line of words.
                 dotLp.topMargin = Dims.dp(density, 6);
                 line.addView(dot(activity, m.level, p.dark), dotLp);

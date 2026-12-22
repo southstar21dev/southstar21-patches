@@ -15,6 +15,8 @@ import java.util.Map;
 import java.util.Set;
 import java.util.regex.Pattern;
 
+import app.southstar21.extension.instagram.liquidglass.LiquidGlassNavBarPatch;
+import app.southstar21.extension.instagram.liquidglass.BarSizes;
 import app.southstar21.extension.instagram.PatchRegistry;
 import app.southstar21.extension.instagram.BuildConfig;
 import app.southstar21.extension.instagram.Crashes;
@@ -163,9 +165,27 @@ final class Diagnostics {
                 }
                 rows.add(new String[]{title, value(s)});
             }
+            rows.addAll(reelsRows(patch, names.keySet()));
         } catch (Throwable ignored) {
             // What was read so far.
         }
+        return rows;
+    }
+
+    /**
+     * For a report about the bar or the glass: how Reels are set up, whichever of the two pages
+     * the setting is on, and how the Reels tab sat on this screen. Both decide what's under a reel.
+     */
+    private static List<String[]> reelsRows(PatchSettings patch, Set<String> listed) {
+        List<String[]> rows = new ArrayList<>();
+        if (patch != LiquidGlassNavBarPatch.SETTINGS && patch != LiquidGlassNavBarPatch.EFFECTS) return rows;
+        for (Setting s : LiquidGlassNavBarPatch.reelsSettings()) {
+            if (listed.contains(s.title)) continue;
+            // Named as on its page, where "Full screen" sits under Reels.
+            rows.add(new String[]{s.title.startsWith("Reels") ? s.title : s.title + " (Reels)", value(s)});
+        }
+        String sizes = BarSizes.reels();
+        if (sizes != null) rows.add(new String[]{"Reels sizes in pixels", sizes});
         return rows;
     }
 

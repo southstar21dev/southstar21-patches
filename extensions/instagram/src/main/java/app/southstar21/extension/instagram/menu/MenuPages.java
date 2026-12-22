@@ -553,7 +553,7 @@ final class MenuPages {
                 LinearLayout toggle = new LinearLayout(settingsMenu.activity);
                 toggle.setGravity(Gravity.CENTER);
                 toggle.setMinimumHeight(dp(48));
-                TextView words = Fluid.text(settingsMenu.activity, "Show " + more.size() + " more", 15, p.accentInk, Fluid.BOLD);
+                TextView words = Fluid.text(settingsMenu.activity, Tr.f("Show %s more", more.size()), 15, p.accentInk, Fluid.BOLD);
                 toggle.addView(words);
                 ImageView arrow = new ImageView(settingsMenu.activity);
                 arrow.setImageDrawable(PatchIcons.line("chev", p.accentInk, settingsMenu.density, 13, 2.8f));
@@ -580,7 +580,7 @@ final class MenuPages {
 
         if (installed) {
             list.addView(settingsMenu.sectionHeader(null));
-            TextView open = Fluid.text(settingsMenu.activity, "Open " + name + " settings", 17, p.text, Fluid.REGULAR);
+            TextView open = Fluid.text(settingsMenu.activity, Tr.f("Open %s settings", name), 17, p.text, Fluid.REGULAR);
             open.setGravity(Gravity.CENTER);
             open.setMinHeight(dp(54));
             open.setCompoundDrawablesRelativeWithIntrinsicBounds(null, null,

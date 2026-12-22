@@ -1509,7 +1509,7 @@ final class GlassStudio extends StudioBase {
         for (Setting s : list) restart |= s.requiresRestart;
         LinearLayout sheet = sheetCard();
         int n = list.size();
-        sheet.addView(sheetTitle(n == 1 ? "Apply 1 change?" : "Apply " + n + " changes?"));
+        sheet.addView(sheetTitle(Tr.n(n, "Apply 1 change?", "Apply %s changes?")));
         sheet.addView(sheetText(restart ? "Some of them show after Instagram restarts. The rest show right away, "
                 + "sheets and chats the next time they open." : "They show right away, sheets and chats the next time they open."));
         LinearLayout rows = new LinearLayout(activity);

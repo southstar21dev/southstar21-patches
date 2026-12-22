@@ -434,7 +434,7 @@ final class BugPages {
         t.setPadding(ui.dp(14), 0, ui.dp(14), 0);
         t.setBackground(Fluid.pill(on ? Ui.ACCENT : ui.field));
         t.setClickable(true);
-        t.setContentDescription(Tr.t(label + (on ? ", shown" : "")));
+        t.setContentDescription(Tr.t(label) + (on ? Tr.t(", shown") : ""));
         t.setOnClickListener(v -> {
             if (!on) onClick.run();
         });

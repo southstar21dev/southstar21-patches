@@ -27,6 +27,7 @@ import app.southstar21.extension.instagram.settings.BooleanSetting;
 import app.southstar21.extension.instagram.settings.ChoiceSetting;
 import app.southstar21.extension.instagram.settings.IntSetting;
 import app.southstar21.extension.instagram.settings.Setting;
+import app.southstar21.extension.shared.settings.Tr;
 
 /** The preview's demos: what plays in a setting's help sheet, and the header and share sheet scenes. */
 final class PreviewDemo {
@@ -286,7 +287,7 @@ final class PreviewDemo {
             if (setting instanceof ChoiceSetting) return ((ChoiceSetting) setting).labels[v];
             IntSetting s = (IntSetting) setting;
             if (s.unit == null) return String.valueOf(v);
-            return "%".equals(s.unit) ? v + "%" : v + " " + s.unit;
+            return "%".equals(s.unit) ? v + "%" : v + " " + app.southstar21.extension.instagram.menu.SettingsMenu.unitWord(s.unit);
         }
     }
 
@@ -316,7 +317,7 @@ final class PreviewDemo {
             String value = stage.demo.valueText();
             if (!value.equals(shownValue)) {
                 shownValue = value;
-                text = stage.demo.setting.title + "  " + value;
+                text = Tr.t(stage.demo.setting.title) + "  " + Tr.t(value);
                 textW = label.measureText(text);
             }
             float w = textW + 24 * stage.density;

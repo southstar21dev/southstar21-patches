@@ -98,6 +98,15 @@ final class FrostedEdges implements ViewTreeObserver.OnPreDrawListener {
         if (bottom != null && bottom.getParent() instanceof ViewGroup) {
             ((ViewGroup) bottom.getParent()).removeView(bottom);
         }
+        // The header backgrounds and the list's place it changed go back too.
+        HeaderBlurController header = top;
+        top = null;
+        if (header == null) return;
+        try {
+            header.release();
+        } catch (Throwable ignored) {
+            // Going anyway.
+        }
     }
 
     @Override

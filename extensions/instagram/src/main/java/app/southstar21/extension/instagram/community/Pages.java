@@ -1086,7 +1086,7 @@ public final class Pages {
 
     private View addsLabel(int adds) {
         TextView t = ui.text("+" + Ui.count(adds), 14, ui.text2, true);
-        t.setContentDescription(Tr.t(Ui.count(adds) + (adds == 1 ? " add" : " adds")));
+        t.setContentDescription(Tr.f(adds == 1 ? "%s add" : "%s adds", Ui.count(adds)));
         return t;
     }
 

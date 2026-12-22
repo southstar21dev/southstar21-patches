@@ -64,9 +64,8 @@ public final class PatchSettings {
     public interface SceneFactory {
         /**
          * @param focus the option to act out, or null for the patch as a whole
-         * @param demo  a "?" sheet's looping demo of {@code focus}
          */
-        android.view.View create(android.app.Activity activity, Setting focus, boolean demo);
+        android.view.View create(android.app.Activity activity, Setting focus);
     }
 
     /** The patch's scene, or null. */
@@ -280,7 +279,7 @@ public final class PatchSettings {
      */
     public PatchSettings scenes(SceneFactory scene) {
         this.scene = scene;
-        if (demo == null) demo = (activity, setting) -> scene.create(activity, setting, true);
+        if (demo == null) demo = (activity, setting) -> scene.create(activity, setting);
         return this;
     }
 

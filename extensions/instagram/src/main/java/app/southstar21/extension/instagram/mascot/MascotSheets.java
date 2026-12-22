@@ -285,8 +285,8 @@ public final class MascotSheets {
         // Takes the first focus itself, so the name field doesn't (and no keyboard comes up) until it's tapped.
         sheet.setFocusableInTouchMode(true);
         sheet.addView(BottomSheet.title(activity, p, "Meet your mascot"));
-        sheet.addView(BottomSheet.note(activity, p, lives(MascotPatch.home()) + " and keeps you company. "
-                + "It never posts, never sends anything and naps when you do."));
+        sheet.addView(BottomSheet.note(activity, p, Tr.t(lives(MascotPatch.home())) + ". "
+                + Tr.t("It keeps you company, never posts, never sends anything and naps when you do.")));
 
         // The three, with the one it is now among them (it may be one of the studio's others).
         Mascot.Character now = MascotPatch.character();
@@ -321,7 +321,7 @@ public final class MascotSheets {
                 if (on) ring.setStroke(Dims.dp(density, 2.5f), p.accent);
                 rings[k].setBackground(ring);
                 names[k].setTextColor(on ? p.accentInk : p.text);
-                rings[k].setContentDescription(Tr.t(offer[k].title + (on ? ", chosen" : "")));
+                rings[k].setContentDescription(Tr.t(offer[k].title) + (on ? Tr.t(", chosen") : ""));
                 rings[k].setSelected(on);
             }
         };

@@ -617,7 +617,7 @@ final class ProfilePictureViewer {
                     : fullSizePending ? ", loading full size…"
                     : fullSizeFailed ? ", full size failed to load"
                     : ", full size not available";
-            info.setText(Tr.t(shownSize + fullSize));
+            info.setText(shownSize + Tr.t(fullSize));
         } else if (fullSizePending) {
             info.setText(Tr.t("Loading full size…"));
         } else if (!fullSizeFailed) {

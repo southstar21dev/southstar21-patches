@@ -631,7 +631,7 @@ final class MenuRows {
         final boolean[] kept = {false};
 
         LinearLayout content = settingsMenu.sheets.sheetCard();
-        content.addView(settingsMenu.sheets.sheetTitle("Custom " + setting.title.toLowerCase(java.util.Locale.ROOT)));
+        content.addView(settingsMenu.sheets.sheetTitle("Custom color"));
         content.addView(settingsMenu.sheets.sheetText("It shows on the preview as you pick it."));
 
         // The color as a swatch and an editable hex code, in a field.

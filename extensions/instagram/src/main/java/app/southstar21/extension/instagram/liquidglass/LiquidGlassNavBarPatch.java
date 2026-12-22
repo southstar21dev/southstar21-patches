@@ -21,6 +21,7 @@ import app.southstar21.extension.instagram.settings.ChoiceSetting;
 import app.southstar21.extension.shared.settings.Icons;
 import app.southstar21.extension.instagram.settings.IntSetting;
 import app.southstar21.extension.instagram.settings.PatchSettings;
+import app.southstar21.extension.instagram.settings.Setting;
 import app.southstar21.extension.instagram.settings.SettingsGroup;
 
 /**
@@ -577,6 +578,11 @@ public final class LiquidGlassNavBarPatch {
             Log.e(TAG, "Failed to install liquid glass tab bar", t);
             return false;
         }
+    }
+
+    /** What decides how a reel sits behind the bar, for a bug report about either page. */
+    public static Setting[] reelsSettings() {
+        return new Setting[]{REELS_BLUR, REELS_FULL_SCREEN, BLUR_VIDEOS, EXTEND_CONTENT};
     }
 
     static View findView(Activity activity, String name) {

@@ -28,12 +28,12 @@ final class GateScene extends Scene {
             ConsciousGatePatch.GATE_EXPLORE, ConsciousGatePatch.GATE_STORIES, ConsciousGatePatch.GATE_FEEDS};
     private static final String[] SCREEN_NAMES = {"Home feed", "Reels", "Explore", "Stories", "Post feeds"};
 
-    private GateScene(Activity activity, Setting focus, boolean demo) {
-        super(activity, ConsciousGatePatch.SETTINGS, focus, demo);
+    private GateScene(Activity activity, Setting focus) {
+        super(activity, ConsciousGatePatch.SETTINGS, focus);
     }
 
-    static View create(Activity activity, Setting focus, boolean demo) {
-        return new GateScene(activity, focus, demo);
+    static View create(Activity activity, Setting focus) {
+        return new GateScene(activity, focus);
     }
 
     @Override
@@ -104,7 +104,7 @@ final class GateScene extends Scene {
             c.drawRoundRect(rect, 10f, 10f, paint);
             paint.setStyle(Paint.Style.FILL);
             if (SCREENS[i] == focus) {
-                float a = demo ? 1f : clamp(1f - (clock() - 1600) / 2000f);
+                float a = 1f;
                 if (a > 0f) {
                     paint.setStyle(Paint.Style.STROKE);
                     paint.setStrokeWidth(2.4f);
@@ -245,9 +245,9 @@ final class GateScene extends Scene {
     // region Schedule
 
     private void schedule(Canvas c) {
-        // In a demo the hand does the showing, so the parts stay as picked rather than blinking.
-        float quiet = demo ? (on(ConsciousGatePatch.QUIET_HOURS) ? 1f : 0f) : onF(ConsciousGatePatch.QUIET_HOURS);
-        float morning = demo ? (on(ConsciousGatePatch.MORNING_START) ? 1f : 0f) : onF(ConsciousGatePatch.MORNING_START);
+        // The hand does the showing, so the parts stay as picked rather than blinking.
+        float quiet = on(ConsciousGatePatch.QUIET_HOURS) ? 1f : 0f;
+        float morning = on(ConsciousGatePatch.MORNING_START) ? 1f : 0f;
         float qFrom = minutes(ConsciousGatePatch.QUIET_FROM) / 60f;
         float qUntil = minutes(ConsciousGatePatch.QUIET_UNTIL) / 60f;
         float mUntil = minutes(ConsciousGatePatch.MORNING_TIME) / 60f;
@@ -350,7 +350,7 @@ final class GateScene extends Scene {
         int extraMin = Math.round(num(ConsciousGatePatch.EXTRA_MINUTES));
         int times = Math.round(num(ConsciousGatePatch.EXTRA_TIMES));
         String message = ConsciousGatePatch.MESSAGE.get();
-        if (TextUtils.isEmpty(message) && focus == ConsciousGatePatch.MESSAGE && demo) message = "Go for a walk";
+        if (TextUtils.isEmpty(message) && focus == ConsciousGatePatch.MESSAGE) message = "Go for a walk";
         String title = TextUtils.isEmpty(message) ? "That's the feed for today" : message;
 
         // A compact gate card, under the caption's room at the top.

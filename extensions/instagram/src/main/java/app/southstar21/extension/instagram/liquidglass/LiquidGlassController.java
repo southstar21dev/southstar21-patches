@@ -535,6 +535,7 @@ final class LiquidGlassController implements ViewTreeObserver.OnPreDrawListener 
                     Health.report(REELS_GLASS, t);
                 }
             }
+            if (!preview && isReelsSelected() && isBarShown()) BarSizes.note(bar);
             if (sheetFill != null) {
                 try {
                     sheetFill.onPreDraw(contentBehindBar());
@@ -560,6 +561,7 @@ final class LiquidGlassController implements ViewTreeObserver.OnPreDrawListener 
                 lens.releaseStatusBar();
             } catch (Throwable ignored) {
             }
+            putPagesBack();
         }
         // A frame drawn now would still show the old layout: the reel's video blanks and the
         // feed and reel swap back and forth while it opens or closes. Skip it and draw once the
@@ -1243,6 +1245,28 @@ final class LiquidGlassController implements ViewTreeObserver.OnPreDrawListener 
     private java.lang.ref.WeakReference<View> gapView;
     private boolean gapWasPadding;
 
+    /** Nothing runs per frame any more: what the header and the reels changed on the pages goes back. */
+    private void putPagesBack() {
+        HeaderBlurController header = headerBlur;
+        headerBlur = null;
+        try {
+            if (header != null) header.release();
+        } catch (Throwable ignored) {
+            // The reels still go back.
+        }
+        ReelsBlur reels = reelsBlur;
+        reelsBlur = null;
+        try {
+            if (reels != null) {
+                reels.release();
+                bar.setAlpha(1f);
+            }
+            enforceReelBehindNavigation();
+        } catch (Throwable ignored) {
+            // The bar stays as it is.
+        }
+    }
+
     /**
      * While the bar is hidden Instagram ends its main container above the navigation bar, so a
      * reel opened from Explore, a post or a profile stopped there, over a black band behind the
@@ -1351,13 +1375,13 @@ final class LiquidGlassController implements ViewTreeObserver.OnPreDrawListener 
         relaidOut = true;
     }
 
-    private static int gapOf(View view, boolean padding) {
+    static int gapOf(View view, boolean padding) {
         if (padding) return view.getPaddingBottom();
         return view.getLayoutParams() instanceof ViewGroup.MarginLayoutParams
                 ? ((ViewGroup.MarginLayoutParams) view.getLayoutParams()).bottomMargin : -1;
     }
 
-    private static void setGap(View view, boolean padding, int value) {
+    static void setGap(View view, boolean padding, int value) {
         if (padding) {
             if (view.getPaddingBottom() != value) {
                 view.setPadding(view.getPaddingLeft(), view.getPaddingTop(), view.getPaddingRight(), value);
