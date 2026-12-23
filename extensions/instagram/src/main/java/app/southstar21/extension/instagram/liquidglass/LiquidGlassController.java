@@ -105,6 +105,8 @@ final class LiquidGlassController implements ViewTreeObserver.OnPreDrawListener 
     private static final long SWITCH_COPY_PAUSE_MS = 300;
     /** How far above the pill the Reels strip (and the caption's bottom) starts, like iOS. */
     private static final int REELS_STRIP_ABOVE_PILL_DP = 26;
+    /** The room between a floating Expressive bar and the seek bar above it on Reels. */
+    private static final int REELS_ABOVE_EXPRESSIVE_DP = 12;
 
     LiquidGlassController(ViewGroup bar, View shadow, boolean extendContent) {
         this(bar, shadow, extendContent, NavbarStyle::get);
@@ -516,8 +518,10 @@ final class LiquidGlassController implements ViewTreeObserver.OnPreDrawListener 
                     // the glass bar's frost under the caption. The solid bar's strip is only a
                     // shade, so its caption and seek bar stay where stock Reels has them, right
                     // on top of the bar, instead of floating a strip's height above the pill.
+                    // The Expressive bars float with round ends: a line all across the screen
+                    // touching them looked cramped, so they get a little room.
                     int barTop = location[1] + bar.getTop();
-                    int stripTop = solid ? barTop
+                    int stripTop = solid ? barTop - (styleSource.get().floating() ? dp(REELS_ABOVE_EXPRESSIVE_DP) : 0)
                             : barTop + Math.round(glass.getPill().top) - dp(REELS_STRIP_ABOVE_PILL_DP);
                     if (reelsBlur.onPreDraw(on, opened, solid, slidOff ? -1 : stripTop)) relaidOut = true;
                     // The reel may have just gone under (or come out from) the comment bar: the
@@ -683,7 +687,8 @@ final class LiquidGlassController implements ViewTreeObserver.OnPreDrawListener 
             // The lip is under the pill. Stop the stack at the bar's top (the 8dp added below
             // would otherwise sink into it), not at the lip, or it would sit under the bar.
             int top;
-            if (bottomBlur != null && bottomBlur.getVisibility() == View.VISIBLE && bottomBlur.edgeOnly()) {
+            if (styleSource.get().docked()
+                    || bottomBlur != null && bottomBlur.getVisibility() == View.VISIBLE && bottomBlur.edgeOnly()) {
                 top = bar.getTop() - dp(8);
             } else if (blurLaidOut) {
                 top = bottomBlur.getTop();
@@ -940,7 +945,7 @@ final class LiquidGlassController implements ViewTreeObserver.OnPreDrawListener 
             // Only a size or margin needs the padding again. A preview dragging a slider makes a
             // new version every frame, and a needless relayout would throw that frame away.
             long geometry = ((long) style.sideMarginDp << 48) ^ ((long) style.tabInsetDp << 32)
-                    ^ ((long) style.bottomGapDp << 16) ^ style.heightDp;
+                    ^ ((long) style.bottomGapDp << 16) ^ style.heightDp ^ ((long) style.expressive << 56);
             if (geometry != appliedGeometry) {
                 appliedGeometry = geometry;
                 appliedForWidth = -1;
@@ -1012,12 +1017,20 @@ final class LiquidGlassController implements ViewTreeObserver.OnPreDrawListener 
             }
         }
 
+        int usable = width - padLeft - padRight;
+        // The Expressive bars are as wide as their tabs need, which can change with them.
+        int expressiveWidth = style.expressive == ExpressiveLayout.NONE ? 0
+                : lens.expressive().width(style, usable);
+        if (expressiveWidth != appliedExpressiveWidth) {
+            appliedExpressiveWidth = expressiveWidth;
+            appliedForWidth = -1;
+        }
         if (appliedForWidth == width) return;
 
         int side = dp(style.sideMarginDp);
         int maxPill = dp(MAX_PILL_WIDTH_DP);
-        int usable = width - padLeft - padRight;
         if (usable - 2 * side > maxPill) side = (usable - maxPill) / 2;
+        if (expressiveWidth > 0) side = Math.max(0, (usable - expressiveWidth) / 2);
 
         int inner = dp(style.tabInsetDp);
         appliedPadLeft = padLeft + side + inner;
@@ -1035,6 +1048,8 @@ final class LiquidGlassController implements ViewTreeObserver.OnPreDrawListener 
         bar.invalidateOutline();
     }
 
+    /** The width the Expressive bar asked for when the padding was last applied. */
+    private int appliedExpressiveWidth;
     /** The bottom padding of Instagram's the padding was last applied with (see keptPadBottom()). */
     private int keptPadBottom = -1;
 
@@ -1111,7 +1126,7 @@ final class LiquidGlassController implements ViewTreeObserver.OnPreDrawListener 
      * end up behind the pill. Everywhere else content scrolls underneath the glass.
      */
     private boolean contentBehindBar() {
-        return extendContent && (!isReelsSelected() || reelsBlurShown());
+        return extendContent && !styleSource.get().docked() && (!isReelsSelected() || reelsBlurShown());
     }
 
     /** Reels runs behind the bar, with a strip per reel (see ReelsBlur). */
@@ -1124,7 +1139,7 @@ final class LiquidGlassController implements ViewTreeObserver.OnPreDrawListener 
      * Reels glass for the glass bar and Reels behind solid bar for the solid one.
      */
     private boolean reelsBehindBar(boolean solid) {
-        return solid ? solidReels : glassReels;
+        return solid ? solidReels && !styleSource.get().docked() : glassReels;
     }
 
     /** False while Instagram hides the bar (gone, collapsed or slid off screen). */

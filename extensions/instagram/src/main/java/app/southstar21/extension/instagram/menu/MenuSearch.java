@@ -222,7 +222,7 @@ final class MenuSearch {
                 boolean master = hit.setting == hit.patch.enabled;
                 String text = pass == 0 ? (master ? hit.patch.title : hit.setting.title)
                         : pass == 1 ? (master ? hit.patch.description : hit.setting.summary) : hit.setting.help;
-                if (has(text, q)) found.add(hit);
+                if (has(text, q) || pass == 0 && master && has(hit.patch.pageTitle, q)) found.add(hit);
             }
         }
         // The App card's actions: a row each, after the settings.
@@ -230,6 +230,7 @@ final class MenuSearch {
         if ("restart instagram".contains(q) || q.contains("restart") || has("Restart Instagram", q)) appRows.add(menu.restartRow());
         if (!PatchRegistry.includedPatches().isEmpty() && ("reset all settings".contains(q) || q.contains("reset all")
                 || has("Reset all settings", q))) appRows.add(menu.resetAllRow());
+        if (q.length() >= 2 && StylePages.available() && isStyle(q)) appRows.add(menu.stylePages.row());
         if (q.length() >= 2 && (has("Language", q) || "language".contains(q))) appRows.add(menu.languageRow());
         if (q.length() >= 2 && app.southstar21.extension.instagram.community.Community.healthShown()) {
             for (String word : new String[]{"health", "stopped", "errors", "not working"}) {
@@ -261,7 +262,7 @@ final class MenuSearch {
         }
         boolean anySwitch = false;
         for (Map.Entry<PatchSettings, List<Hit>> entry : byPatch.entrySet()) {
-            results.addView(menu.homeHeading(entry.getKey().title));
+            results.addView(menu.homeHeading(entry.getKey().pageTitle));
             LinearLayout card = menu.homeCard();
             List<Hit> hits = entry.getValue();
             for (int i = 0; i < hits.size(); i++) {
@@ -275,6 +276,12 @@ final class MenuSearch {
         results.addView(menu.homeFootnote(Tr.n(count, "1 setting matches", "%s settings match") + ". "
                 + Tr.t(anySwitch ? "A switch flips right here; tap a row to open where it lives."
                         : "Tap one to open where it lives.")));
+    }
+
+    private static boolean isStyle(String q) {
+        if (has("Style", q) || "style".contains(q) || "theme".contains(q)) return true;
+        for (String name : app.southstar21.extension.instagram.liquidglass.InstagramStyle.NAMES) if (has(name, q)) return true;
+        return false;
     }
 
     /** Whether a result's switch can flip right in the list: a plain switch, not one in an editor's draft. */
@@ -303,14 +310,14 @@ final class MenuSearch {
 
         LinearLayout labels = new LinearLayout(menu.activity);
         labels.setOrientation(LinearLayout.VERTICAL);
-        String shownTitle = Tr.t(s == hit.patch.enabled ? hit.patch.title : s.title);
+        String shownTitle = Tr.t(s == hit.patch.enabled ? hit.patch.pageTitle : s.title);
         TextView title = Fluid.text(menu.activity, shownTitle, 17, p.text, Fluid.REGULAR);
         title.setText(highlight(shownTitle, q));
         labels.addView(title);
         String group = hit.group != null ? Tr.t(hit.group) : null;
         String where = hit.studio ? Tr.t(hit.patch.studioTitle) + (group != null ? ", " + group : "")
                 : hit.page != null ? Tr.t(hit.page.title) + (group != null ? ", " + group : "")
-                : (group != null ? group : Tr.t(hit.patch.title));
+                : (group != null ? group : Tr.t(hit.patch.pageTitle));
         TextView path = Fluid.text(menu.activity, where, 12, p.accentInk, Fluid.BOLD);
         path.setSingleLine(true);
         path.setEllipsize(TextUtils.TruncateAt.END);

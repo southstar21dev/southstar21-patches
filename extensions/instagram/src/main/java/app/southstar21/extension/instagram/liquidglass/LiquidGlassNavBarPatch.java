@@ -89,7 +89,8 @@ public final class LiquidGlassNavBarPatch {
             new String[]{"Shrink", "Hide"}, null, SCROLL_SHRINK)
             .help("What scrolling down does while Shrink while scrolling is on. Shrink makes the bar "
                     + "smaller. Hide slides the whole bar off the bottom of the screen. Scrolling up "
-                    + "or switching tab brings it back. Shrunk size only applies to Shrink.");
+                    + "or switching tab brings it back. Shrunk size only applies to Shrink. The Material 3 "
+                    + "Expressive bars fold to the open tab instead of getting smaller, and the docked one stays.");
     static final BooleanSetting HIDE_STATUS_BAR = new BooleanSetting("liquid_glass_hide_status_bar",
             "Hide status bar", "Also hide the Android status bar while the bar is hidden.", false, false)
             .help("Only works with When scrolling set to Hide. Swipe down from the top edge to peek at the status bar.");
@@ -170,6 +171,50 @@ public final class LiquidGlassNavBarPatch {
             LiquidGlassNavBarPatch::solidByDefault);
 
     /**
+     * Material 3 Expressive, the third style card. Kept beside {@link #SOLID}, which is on with
+     * it: like the solid bar it shows nothing of what's behind it, and turning Solid off gives glass.
+     */
+    static final BooleanSetting EXPRESSIVE = new BooleanSetting("expressive_bar_on",
+            "Material 3 Expressive", "Bold shapes and springy motion.", false, false);
+    /** Stored by index, one less than {@link NavbarStyle#expressive}. */
+    static final ChoiceSetting EXPRESSIVE_BAR = new ChoiceSetting("expressive_bar",
+            "Bar", "Which Expressive bar.", false,
+            new String[]{"Shape toolbar", "Button group", "Named tab", "Docked", "Glow"}, null, 0);
+    static final ChoiceSetting EXPRESSIVE_COLORS = new ChoiceSetting("expressive_bar_colors",
+            "Colors", "Where the bar's colors come from.", false,
+            ExpressiveColors.NAMES, ExpressiveColors.SWATCHES, 0, SystemColors.INDIGO)
+            .help("Wallpaper uses the colors Android makes from your wallpaper, like Google's own apps. It needs "
+                    + "Android 12 or newer; before that it's Material's purple. The others are fixed colors.");
+    static final BooleanSetting EXPRESSIVE_NAMES = new BooleanSetting("expressive_bar_names",
+            "Tab names", "Shows each tab's name under its icon. Docked bar only.", false, true)
+            .help("The docked bar shows the name of every tab under its icon. Off, it's icons only. The named "
+                    + "tab bar always shows the open tab's name, and the others never show names.");
+
+    static final BooleanSetting EXPRESSIVE_REELS = new BooleanSetting("expressive_reels_buttons",
+            "Reels buttons", "Like, comment and the others beside a reel sit on round, colored shapes.", false, true);
+
+    /** Whether the bar is one of the Expressive ones. */
+    static boolean expressiveChosen() {
+        return SOLID.get() && EXPRESSIVE.get();
+    }
+
+    /** False for the docked bar, which pages always end above. */
+    static boolean floats() {
+        return !expressiveChosen() || EXPRESSIVE_BAR.get() + 1 != ExpressiveLayout.DOCKED;
+    }
+
+    /** The Solid switch on another page only knows Solid and glass. */
+    public static void leaveExpressive() {
+        if (EXPRESSIVE.get()) EXPRESSIVE.set(false);
+    }
+
+    /** Picks one of the three styles. */
+    static void pickStyle(boolean solid, boolean expressive) {
+        if (EXPRESSIVE.get() != expressive) EXPRESSIVE.set(expressive);
+        if (SOLID.get() != solid) SOLID.set(solid);
+    }
+
+    /**
      * Solid is the default on fresh installs, the lightest bar on any phone. Installs that had the
      * patch before this choice existed keep the liquid glass they had. Decided on first run and
      * stored, so later updates and resetting don't flip it.
@@ -242,18 +287,20 @@ public final class LiquidGlassNavBarPatch {
 
     public static final PatchSettings SETTINGS = new PatchSettings("liquid_glass",
             "Navigation bar",
-            "A floating tab bar: a solid pill, or iOS 26 style Liquid Glass.",
+            "A new tab bar: a solid pill, iOS 26 style Liquid Glass, or Material 3 Expressive.",
             LiquidGlassNavBarPatch::isIncluded,
-            new SettingsGroup("Behavior", EXTEND_CONTENT, SOLID_REELS.shownWhen(EXTEND_CONTENT).appliesWhen(SOLID::get), SHRINK_ON_SCROLL,
+            new SettingsGroup("Behavior", EXTEND_CONTENT.appliesWhen(LiquidGlassNavBarPatch::floats),
+                    SOLID_REELS.shownWhen(EXTEND_CONTENT).appliesWhen(() -> SOLID.get() && floats()),
+                    EXPRESSIVE_REELS.shownWhen(EXPRESSIVE), SHRINK_ON_SCROLL,
                     SCROLL_ACTION.shownWhen(SHRINK_ON_SCROLL),
                     HIDE_STATUS_BAR.shownWhen(SHRINK_ON_SCROLL)
                             .appliesWhen(() -> SCROLL_ACTION.get() == SCROLL_HIDE),
                     NavbarStyle.SHRUNK_SIZE.shownWhen(SHRINK_ON_SCROLL)
-                            .appliesWhen(() -> SCROLL_ACTION.get() == SCROLL_SHRINK),
+                            .appliesWhen(() -> SCROLL_ACTION.get() == SCROLL_SHRINK && !expressiveChosen()),
                     SWITCH_AFTER_GLIDE, HAPTICS, BLUR_VIDEOS))
             .header(NavbarPreview::styleCards)
-            .heroes(LiveGlassHero::bar, "A floating tab bar, solid or glass")
-            .unlisted(SOLID)
+            .heroes(LiveGlassHero::bar, "Solid, glass or Material 3 Expressive")
+            .unlisted(SOLID, EXPRESSIVE)
             .customize("Customize solid bar", "Color, shape and selection, with a live preview.",
                     NavbarPreview::solidCustomizer,
                     new SettingsGroup("Bar", NavbarStyle.TINT, NavbarStyle.RIM, NavbarStyle.SHADOW),
@@ -261,9 +308,9 @@ public final class LiquidGlassNavBarPatch {
                             NavbarStyle.BOTTOM_GAP, NavbarStyle.ROUNDNESS, NavbarStyle.TAB_INSET),
                     new SettingsGroup("Selection", NavbarStyle.SELECTION_SHADE, NavbarStyle.SELECTION_WIDTH,
                             NavbarStyle.SELECTION_INSET))
-            // The liquid glass is tuned in the garage, opened from its card in the header.
-            .studio("Glass garage",
-                    (activity, focus, onClose, from) -> GlassGarage.open(activity, null, onClose, focus),
+            // The glass and the Expressive bars each have a garage, opened from the card in the header.
+            .studio("Garage",
+                    (activity, focus, onClose, from) -> Garage.open(activity, null, onClose, focus),
                     new SettingsGroup("Style", "The southstar21 style moves differently: the bar shrinks back "
                             + "and leans under your finger and the selection becomes a drop of glass.",
                             SOUTHSTAR21_STYLE),
@@ -277,19 +324,24 @@ public final class LiquidGlassNavBarPatch {
                     new SettingsGroup("Selection", "Edge colors need Android 13+.",
                             NavbarStyle.SELECTION_SHADE, NavbarStyle.SELECTION_WIDTH,
                             NavbarStyle.SELECTION_INSET, GLASSY_PILL, GLASS_WHILE_DRAGGING, EDGE_COLORS,
-                            NavbarStyle.DROP_SIZE.shownWhen(SOUTHSTAR21_STYLE)))
-            // The solid bar's page when it's chosen; the glass has the garage.
-            .chooseCustomize(() -> SOLID.get() ? 0 : -1)
+                            NavbarStyle.DROP_SIZE.shownWhen(SOUTHSTAR21_STYLE)),
+                    new SettingsGroup("Expressive bar", EXPRESSIVE_BAR, EXPRESSIVE_NAMES, EXPRESSIVE_COLORS,
+                            ExpressiveLook.FILL, ExpressiveLook.SHAPE, ExpressiveLook.SPIN, ExpressiveLook.CORNERS,
+                            ExpressiveLook.SIZE, ExpressiveLook.SPREAD, ExpressiveLook.ICONS, ExpressiveLook.GAP,
+                            ExpressiveLook.SHADOW, ExpressiveLook.BOUNCE, ExpressiveLook.SPEED, ExpressiveLook.GLOW,
+                            ExpressiveLook.EDGES))
+            // The solid bar's page when it's chosen; the glass and the Expressive bars have their garages.
+            .chooseCustomize(() -> SOLID.get() && !EXPRESSIVE.get() ? 0 : -1)
             .demos(NavbarPreview::demo)
             .icon(Icons.Glyph.GLASS, SystemColors.INDIGO)
-            .about("Turns the bottom tab bar into a pill floating over the page, in one of two styles. Solid "
+            .about("Turns the bottom tab bar into a pill floating over the page, in one of three styles. Solid "
                     + "is a plain bar in the material color, by far the lightest on the phone and the one to pick "
                     + "on an older phone. Liquid Glass is the "
                     + "iOS 26 look: what scrolls behind it is blurred and bent at the edges and the selected "
                     + "tab sits in a glass droplet you can drag along the bar (blur needs Android 12, "
-                    + "refraction Android 13). Either way the bar can shrink or hide while you scroll down.",
-                    "It's a look. It brings the design of Instagram on iPhone to Android, and doesn't change "
-                    + "how anything works.");
+                    + "refraction Android 13). Material 3 Expressive is Google's newest look, with five bars "
+                    + "to pick from. All of them can get out of the way while you scroll down.",
+                    "It's a look, and doesn't change how anything works.");
 
     /**
      * The glass beyond the tab bar: the header, Reels and the sheets. Its own entry in the menu, but
@@ -311,7 +363,9 @@ public final class LiquidGlassNavBarPatch {
             new SettingsGroup("Sheets", GLASS_SHARE_MENU, GLASS_COMMENTS),
             new SettingsGroup("Chats", GLASS_CHATS, CHATS_BLUR.shownWhen(GLASS_CHATS)))
             // Its page is the Glass studio: the feel every part shares, then each part's own page.
-            .studio("Liquid Glass", GlassStudio::open,
+            // Liquid Glass is also the name of a style; this is the glass's own page, whatever the style.
+            .pageTitled("Glass settings")
+            .studio("Glass settings", GlassStudio::open,
                     new SettingsGroup("Feel", GlassLook.FROST, GlassLook.MILK, GlassLook.RIM),
                     new SettingsGroup("Header", GlassLook.HEADER_REACH, GlassLook.EDGE_ONLY,
                             GlassLook.THIN_TOP_EDGE),
@@ -321,6 +375,7 @@ public final class LiquidGlassNavBarPatch {
             .opensStudio()
             // Each part's own glass: only the studio shows it, but a reset clears it too.
             .unlisted(GlassLook.partSettings())
+            .unlisted(InstagramStyle.picks())
             .demos(NavbarPreview::demo)
             .icon(Icons.Glyph.DROP, 0xFF32ADE6)
             .about("Brings iOS 26's glass to more of Instagram. On Home and Explore the feed runs on under the "
@@ -497,7 +552,7 @@ public final class LiquidGlassNavBarPatch {
         // Glass a look turned on stops being the look's once you change it by hand.
         GlassPresets.watchOwned();
         try {
-            if (EFFECTS.isActive()) ShareSheetGlass.watch(activity);
+            if (EFFECTS.isActive() || SETTINGS.isActive()) ShareSheetGlass.watch(activity);
         } catch (Throwable t) {
             Log.e(TAG, "Failed to watch for the share sheet", t);
         }
@@ -520,6 +575,12 @@ public final class LiquidGlassNavBarPatch {
             Log.e(TAG, "Couldn't start watching chats' reels", t);
         }
         if (!SETTINGS.isActive()) return;
+        try {
+            // Whatever the style: it can change while Instagram runs.
+            ExpressiveScreen.watch(activity);
+        } catch (Throwable t) {
+            Log.e(TAG, "Expressive buttons couldn't start", t);
+        }
         installTabBar(activity);
     }
 

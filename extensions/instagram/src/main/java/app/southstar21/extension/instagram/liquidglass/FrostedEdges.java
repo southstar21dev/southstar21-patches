@@ -175,7 +175,9 @@ final class FrostedEdges implements ViewTreeObserver.OnPreDrawListener {
         View bar = barRef.get();
         boolean want = pageShown && bar != null && bar.isShown() && bar.getHeight() > 0
                 && bar.getParent() instanceof FrameLayout && LiquidGlassNavBarPatch.SETTINGS.isActive()
-                && LiquidGlassNavBarPatch.SOLID.get() && LiquidGlassNavBarPatch.EXTEND_CONTENT.get();
+                && LiquidGlassNavBarPatch.SOLID.get() && LiquidGlassNavBarPatch.EXTEND_CONTENT.get()
+                // Pages end above the docked bar.
+                && !NavbarStyle.get().docked();
         if (!want) {
             if (bottom != null && bottom.getVisibility() != View.GONE) bottom.setVisibility(View.GONE);
             return false;

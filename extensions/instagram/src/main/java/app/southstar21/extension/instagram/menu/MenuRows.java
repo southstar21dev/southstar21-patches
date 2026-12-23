@@ -502,6 +502,7 @@ final class MenuRows {
                 settingsMenu.refreshDots(setting);
                 chosen.setText(Tr.t(choiceLabel(setting, index)));
                 markChoice(setting, chips, index);
+                settingsMenu.refreshColors();
             });
             chips.add(chip);
             options.addView(chip);

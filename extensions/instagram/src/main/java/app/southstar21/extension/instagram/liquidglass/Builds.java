@@ -135,7 +135,7 @@ public final class Builds {
     private static final ArrayDeque<Runnable> queue = new ArrayDeque<>();
     private static boolean draining;
 
-    private static void enqueue(Runnable build) {
+    static void enqueue(Runnable build) {
         queue.add(build);
         if (draining) return;
         draining = true;
@@ -203,7 +203,7 @@ public final class Builds {
 
         Runnable build = () -> {
             if (made[0] != null) return;
-            NavbarStyle style = GlassGarage.look(values);
+            NavbarStyle style = GarageKind.GLASS.style(values);
             NavbarPreview preview = NavbarPreview.standalone(activity, () -> style);
             preview.garageTheme(stage.dark);
             if (stage.palette >= 0) preview.garagePoster(stage.palette);
@@ -389,7 +389,7 @@ public final class Builds {
     /** The saved builds, newest first, as {name, code} pairs. */
     public static List<String[]> saved() {
         List<String[]> out = new ArrayList<>();
-        for (SavedBuilds.Build b : SavedBuilds.all()) {
+        for (SavedBuilds.Build b : SavedBuilds.all(BuildCode.GLASS)) {
             if (canonical(b.code) != null) out.add(new String[]{b.name, b.code});
         }
         return out;
@@ -416,6 +416,6 @@ public final class Builds {
 
     /** Opens the garage with the build in it as the draft: nothing changes until Apply. */
     public static void tryInGarage(Activity activity, String name, String code, Runnable onClose) {
-        GlassGarage.openWithBuild(activity, name, code, onClose);
+        Garage.openWithBuild(activity, name, code, onClose);
     }
 }

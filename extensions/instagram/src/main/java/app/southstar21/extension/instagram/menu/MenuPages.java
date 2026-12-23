@@ -195,6 +195,7 @@ final class MenuPages {
                     "Solid navigation bar", "A plain floating bar instead of Liquid Glass: nothing behind it is "
                             + "blurred or bent, so it's by far the lightest. The same as Solid on the Navigation bar "
                             + "page.", on -> {
+                        app.southstar21.extension.instagram.liquidglass.LiquidGlassNavBarPatch.leaveExpressive();
                         // The menu's own switches and buttons are glass or solid with the bar: the page
                         // is made again (fading over), so the ones on it change too, as on Navigation bar.
                         settingsMenu.replaceTopFading();
@@ -868,16 +869,39 @@ final class MenuPages {
         View status = StatusNote.lines(settingsMenu.activity, settingsMenu.pal(), patch.title, 16);
         if (status != null) list.addView(status, matchWrap());
 
+        boolean bar = patch == app.southstar21.extension.instagram.liquidglass.LiquidGlassNavBarPatch.SETTINGS;
+        if (bar) {
+            // The style isn't only the bar's: it's picked on its own page.
+            LinearLayout style = settingsMenu.homeCard();
+            style.addView(settingsMenu.stylePages.row());
+            LinearLayout.LayoutParams styleLp = matchWrap();
+            styleLp.topMargin = dp(12);
+            list.addView(style, styleLp);
+        }
         if (patch.header != null) {
             View block = null;
             try {
-                block = patch.header.create(settingsMenu.activity, settingsMenu::replaceTopFading);
+                block = patch.header.create(settingsMenu.activity, () -> {
+                    // The garage may have changed the color the menu takes from the bar.
+                    settingsMenu.forgetColors();
+                    settingsMenu.replaceTopFading();
+                });
             } catch (Throwable t) {
                 android.util.Log.e(app.southstar21.extension.instagram.InstagramHooks.TAG, "Header failed", t);
             }
             if (block != null) {
+                // The cards' picture, for when the menu opened right on this page.
+                if (bar) settingsMenu.stylePages.redrawWithPicture(block);
                 LinearLayout.LayoutParams blockLp = matchWrap();
-                blockLp.topMargin = dp(16);
+                boolean choice = bar && app.southstar21.extension.instagram.liquidglass.InstagramStyle.current()
+                        == app.southstar21.extension.instagram.liquidglass.InstagramStyle.EXPRESSIVE;
+                if (choice) {
+                    View heading = settingsMenu.sectionHeader("Bar");
+                    list.addView(heading);
+                    dependent.add(heading);
+                } else {
+                    blockLp.topMargin = dp(bar ? 12 : 16);
+                }
                 list.addView(block, blockLp);
                 dependent.add(block);
             }

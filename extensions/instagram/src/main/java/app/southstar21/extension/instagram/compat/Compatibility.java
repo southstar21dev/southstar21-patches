@@ -217,7 +217,7 @@ public final class Compatibility {
                                 && !"NEVER".equals(HushGram.string("hushgram_glass_tab_bar_reels_hide", "NEVER")),
                         bar),
                 new Clash(h, "blur_reel_bars", "hushgram_blur_reel_bars",
-                        "Blur the bars around a reel", "Liquid glass", "Liquid Glass > Reels glass",
+                        "Blur the bars around a reel", "Liquid glass", "Glass settings > Reels glass",
                         "On Reels the bar turns white and its icons disappear.",
                         "With Reels glass on, ours blurs that part of the reel and keeps the bar right, "
                                 + "so it only clashes with Reels glass off. Keeping HushGram's turns Blur "
@@ -226,7 +226,7 @@ public final class Compatibility {
                         () -> HushGram.inBuild("reelBlurBars") && HushGram.bool("hushgram_blur_reel_bars", false),
                         () -> LiquidGlassNavBarPatch.barActive() && !LiquidGlassNavBarPatch.reelsBlurActive()),
                 new Clash(h, "fit_reel", "hushgram_fit_reel_screen",
-                        "Show the whole reel", "Reels", "Liquid Glass > Reels glass",
+                        "Show the whole reel", "Reels", "Glass settings > Reels glass",
                         "Does nothing: Reels glass zooms every reel to fill the screen.",
                         "The two want opposite things, so turn off one of them.",
                         false,
@@ -257,7 +257,7 @@ public final class Compatibility {
                 new Note(h, "Hide suggested posts", "Disable Reels",
                         "HushGram refused to patch next to Disable Reels.",
                         "Fixed: Disable Reels filters Explore at another step. Both patch in either order."),
-                new Note(h, "Keep a seek bar on Reels", "Liquid Glass > Reels glass",
+                new Note(h, "Keep a seek bar on Reels", "Glass settings > Reels glass",
                         "HushGram refused to patch next to Reels glass's seek bar on every reel.",
                         "Fixed: both read the same setting and now patch together. With both on, every "
                                 + "reel keeps its seek bar."),
@@ -266,7 +266,7 @@ public final class Compatibility {
                                 + "can't see through. Blur videos needs them drawn with the rest of the app.",
                         "While Blur videos is on, the video player follows it, so HushGram's setting does "
                                 + "nothing there. Turn Blur videos off to use HushGram's."),
-                new Note(h, "Space above the tab bar", "Liquid Glass > Reels glass",
+                new Note(h, "Space above the tab bar", "Glass settings > Reels glass",
                         "HushGram moves a reel and its caption up from the tab bar.",
                         "With Reels glass on, reels run on behind our bar and their caption sits just "
                                 + "above it, so HushGram's space does nothing. Turn Reels glass off to use it."),

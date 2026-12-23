@@ -788,8 +788,8 @@ final class LookStudio extends StudioBase {
         }
         list.addView(parts, cardLp(0));
         if (GlassPresets.available()) {
-            TextView glassNote = Fluid.text(activity, "Liquid Glass has its own page in the menu. Looks marked "
-                    + "+ glass turn it on too, and Apply says so.", 13, p.sub, Typeface.DEFAULT);
+            TextView glassNote = Fluid.text(activity, "Glass has a page of its own, under Style in the menu. Looks "
+                    + "marked + glass turn it on too, and Apply says so.", 13, p.sub, Typeface.DEFAULT);
             glassNote.setLineSpacing(0, 1.2f);
             glassNote.setPadding(dp(32), dp(14), dp(32), 0);
             list.addView(glassNote);

@@ -398,6 +398,10 @@ final class LiquidGlassDrawable extends Drawable {
     RectF getPill() {
         RectF full = getFullPill();
         pill.set(full);
+        if (capsule != null && !capsule.expressive().bounds().isEmpty()) {
+            pill.set(capsule.expressive().bounds());
+            return pill;
+        }
         if (minimize > 0f) {
             float s = currentScale();
             float w = full.width() * s;
@@ -460,6 +464,12 @@ final class LiquidGlassDrawable extends Drawable {
         backdropStale = false;
         recordAgain = stale;
         style = styleSource.get();
+        if (style.expressive != ExpressiveLayout.NONE && capsule != null) {
+            // Its shapes, and nothing of the page behind them.
+            discardRecordings();
+            capsule.expressive().draw(canvas);
+            return;
+        }
         getPill();
         if (pill.width() <= 0 || pill.height() <= 0) return;
         float radius = cornerRadius();
