@@ -552,7 +552,7 @@ public final class LiquidGlassNavBarPatch {
         // Glass a look turned on stops being the look's once you change it by hand.
         GlassPresets.watchOwned();
         try {
-            if (EFFECTS.isActive()) ShareSheetGlass.watch(activity);
+            if (EFFECTS.isActive() || SETTINGS.isActive()) ShareSheetGlass.watch(activity);
         } catch (Throwable t) {
             Log.e(TAG, "Failed to watch for the share sheet", t);
         }
@@ -575,6 +575,12 @@ public final class LiquidGlassNavBarPatch {
             Log.e(TAG, "Couldn't start watching chats' reels", t);
         }
         if (!SETTINGS.isActive()) return;
+        try {
+            // Whatever the style: it can change while Instagram runs.
+            ExpressiveScreen.watch(activity);
+        } catch (Throwable t) {
+            Log.e(TAG, "Expressive buttons couldn't start", t);
+        }
         installTabBar(activity);
     }
 
