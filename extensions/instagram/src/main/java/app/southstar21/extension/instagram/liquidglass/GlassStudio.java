@@ -437,7 +437,7 @@ final class GlassStudio extends StudioBase {
     private void buildContent(LinearLayout list) {
         list.addView(GlassIconHero.create(activity),
                 new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(GlassIconHero.HEIGHT_DP)));
-        subtitle = addPageHead(list, "Liquid Glass", "");
+        subtitle = addPageHead(list, LiquidGlassNavBarPatch.EFFECTS.pageTitle, "");
 
         // Centered under the header, as every page's title is.
         if (subtitle.getParent() instanceof LinearLayout) {
@@ -633,7 +633,7 @@ final class GlassStudio extends StudioBase {
 
     private String ownSub(int part) {
         return b(GlassLook.PART_OWN[part]) ? "Its own Frost, Milk and Rim light, below"
-                : "Off, it uses the feel on the Liquid Glass page";
+                : "Off, it uses the feel on the Glass settings page";
     }
 
     /** A place's row: what's on, in a few words. */
@@ -668,12 +668,12 @@ final class GlassStudio extends StudioBase {
     private void openGarage() {
         if (!LiquidGlassNavBarPatch.SETTINGS.isActive() || LiquidGlassNavBarPatch.solidNow()) {
             android.widget.Toast.makeText(activity, Tr.t("The tab bar isn't glass now. Pick Liquid Glass on the "
-                    + "Navigation bar page to tune it here."), android.widget.Toast.LENGTH_LONG).show();
+                    + "Style page to tune it here."), android.widget.Toast.LENGTH_LONG).show();
             return;
         }
-        GlassGarage.open(activity, null, () -> {
+        Garage.open(activity, null, () -> {
             if (!closing) updatePlaces();
-        });
+        }, null);
     }
 
     // endregion

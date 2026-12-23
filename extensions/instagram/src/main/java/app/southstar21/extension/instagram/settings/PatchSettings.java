@@ -79,6 +79,15 @@ public final class PatchSettings {
     /** The patch's page header, or null for the plain title. */
     public HeroFactory hero;
 
+    /** What its page is called in the menu, where that isn't the patch's name. */
+    public String pageTitle;
+
+    /** Calls the patch's page {@code title} in the menu; the patch itself keeps its name. */
+    public PatchSettings pageTitled(String title) {
+        pageTitle = title;
+        return this;
+    }
+
     /** A short line on what the patch is for, under its name in the header. */
     public String tagline;
 
@@ -136,6 +145,7 @@ public final class PatchSettings {
     public PatchSettings(String key, String title, String description, Callable<Boolean> included,
                          boolean enabledByDefault, SettingsGroup... groups) {
         this.title = title;
+        this.pageTitle = title;
         this.description = description;
         this.included = included;
         this.enabled = new BooleanSetting(key + "_enabled", "Enabled", null, true, enabledByDefault);

@@ -58,6 +58,8 @@ import app.southstar21.extension.shared.settings.Tr;
 public final class WhatsNew {
     private static final String TAG = app.southstar21.extension.instagram.InstagramHooks.TAG;
     private static final String KEY_SEEN = "whats_new_seen_version";
+    /** The style picked at the first start took a restart: the welcome comes after it. */
+    private static final String KEY_WELCOME_AFTER_RESTART = "welcome_after_restart";
     private static final int ACCENT = 0xFF4F5BD5;
 
     public static final BooleanSetting SHOW = new BooleanSetting("show_whats_new",
@@ -75,14 +77,28 @@ public final class WhatsNew {
         try {
             SharedPreferences prefs = Settings.stateOrNull();
             if (prefs == null) return;
+            View decor = activity.getWindow().getDecorView();
+            if (prefs.getBoolean(KEY_WELCOME_AFTER_RESTART, false)) {
+                prefs.edit().remove(KEY_WELCOME_AFTER_RESTART).apply();
+                decor.postDelayed(() -> {
+                    if (!activity.isFinishing()) showWelcome(activity);
+                }, 1200);
+                return;
+            }
             String now = Changelog.installed();
             String seen = prefs.getString(KEY_SEEN, null);
             if (seen != null && Changelog.compare(seen, now) >= 0) return;
             prefs.edit().putString(KEY_SEEN, now).apply();
-            View decor = activity.getWindow().getDecorView();
             if (seen == null && freshInstall(activity)) {
                 decor.postDelayed(() -> {
-                    if (!activity.isFinishing()) showWelcome(activity);
+                    if (activity.isFinishing()) return;
+                    // First how Instagram should look, then where the settings are.
+                    if (StylePages.available()) {
+                        StylePicker.show(activity, () -> showWelcome(activity),
+                                () -> prefs.edit().putBoolean(KEY_WELCOME_AFTER_RESTART, true).commit());
+                    } else {
+                        showWelcome(activity);
+                    }
                 }, 1200);
                 return;
             }
