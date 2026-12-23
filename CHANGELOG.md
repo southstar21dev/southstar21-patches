@@ -1,3 +1,19 @@
+## [1.9.0-dev.4](https://github.com/southstar21dev/southstar21-patches/compare/v1.9.0-dev.3...v1.9.0-dev.4) (2026-12-23)
+
+### 🐛 Bug Fixes
+
+* **Instagram - Mascot:** The mascot no longer stays on top of the share menu, comments and other sheets ([c6825f4](https://github.com/southstar21dev/southstar21-patches/commit/c6825f46b377f204f7ab1796e87471dfa1860fb6))
+* **Instagram - Settings:** Page headers stop moving while a full screen editor covers them ([5b75bd1](https://github.com/southstar21dev/southstar21-patches/commit/5b75bd1417946acd2e719c4a1fac1f51c3c41125))
+* **Instagram - Settings:** The bar in the settings pages' header keeps its whole shadow at the sides ([c3b31f3](https://github.com/southstar21dev/southstar21-patches/commit/c3b31f36f7a000ff83dd539dd014041074e5ab63))
+* **Instagram - Settings:** The solid sliders' thumb keeps its whole shadow at either end ([16862e6](https://github.com/southstar21dev/southstar21-patches/commit/16862e646d9b678a98f73da961f4a57c8e66833c))
+
+### ✨ New Features
+
+* **Instagram - Look:** Story rings turn wavy with the Material 3 Expressive style ([3d6352b](https://github.com/southstar21dev/southstar21-patches/commit/3d6352bbc41a1f1ba764696666f5e8c405cc9d00))
+* **Instagram - Navigation bar:** Material 3 Expressive share menu, comments, header and Reels buttons ([6bbdc07](https://github.com/southstar21dev/southstar21-patches/commit/6bbdc07b1c65e58a503e18b95e0b64083f248c0a))
+* **Instagram - Navigation bar:** Material 3 Expressive with five bars, a Style page for all of Instagram, and new Glass and Expressive garages ([034770f](https://github.com/southstar21dev/southstar21-patches/commit/034770f8b60227faaf14164ac0ed792ca36324c0))
+* **Instagram - Settings:** The menu's switches, sliders, cards and buttons turn Material 3 Expressive with the style ([35a66eb](https://github.com/southstar21dev/southstar21-patches/commit/35a66eb655b660a5e9d6455f44d3d09ced58fa6b))
+
 ## [1.9.0-dev.3](https://github.com/southstar21dev/southstar21-patches/compare/v1.9.0-dev.2...v1.9.0-dev.3) (2026-12-22)
 
 ### 🐛 Bug Fixes
