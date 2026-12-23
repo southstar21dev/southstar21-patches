@@ -380,7 +380,7 @@ final class NavbarPreview extends FrameLayout {
             p.covers++;
             under.add(p);
         }
-        return under;
+        return new Object[]{under, app.southstar21.extension.instagram.preview.Hero.cover(top)};
     }
 
     /**
@@ -409,6 +409,12 @@ final class NavbarPreview extends FrameLayout {
     /** The cover {@link #cover} returned has gone (or is about to): the stages under it go on. */
     @SuppressWarnings("unchecked")
     static void uncover(Object covered) {
+        if (covered instanceof Object[]) {
+            Object[] both = (Object[]) covered;
+            app.southstar21.extension.instagram.preview.Hero.uncover(
+                    (java.util.List<app.southstar21.extension.instagram.preview.Hero>) both[1]);
+            covered = both[0];
+        }
         if (!(covered instanceof java.util.List)) return;
         for (NavbarPreview p : (java.util.List<NavbarPreview>) covered) {
             if (p.covers > 0) p.covers--;

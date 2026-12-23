@@ -167,6 +167,28 @@ public abstract class Hero extends View implements Changes {
         }
     }
 
+    /** How many full screen editors are over this one: it holds still under them. */
+    private int covers;
+
+    /** A full screen window with root {@code top} covers what's under it. @return the headers it stopped, for {@link #uncover} */
+    public static List<Hero> cover(View top) {
+        List<Hero> under = new ArrayList<>();
+        for (Hero h : ALIVE) {
+            if (!h.isAttachedToWindow() || h.getRootView() == top) continue;
+            h.covers++;
+            under.add(h);
+        }
+        return under;
+    }
+
+    public static void uncover(List<Hero> covered) {
+        for (Hero h : covered) {
+            if (h.covers > 0 && --h.covers > 0) continue;
+            h.lastFrame = 0;
+            h.invalidate();
+        }
+    }
+
     /** Milliseconds since the view was made, for slow idle movement. */
     protected long age() {
         return SystemClock.uptimeMillis() - born;
@@ -242,7 +264,7 @@ public abstract class Hero extends View implements Changes {
         paintHero(canvas);
         drawCapsule(canvas);
         canvas.restore();
-        if (!isShown() || !animating()) {
+        if (covers > 0 || !isShown() || !animating()) {
             lastFrame = 0;
             return;
         }
