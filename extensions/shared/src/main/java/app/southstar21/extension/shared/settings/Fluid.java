@@ -52,7 +52,8 @@ import java.util.Map;
  * corners on a light grey page (black in the dark), rows with plain names and their value in the
  * accent under them, an On bar for a part's own switch, thin sliders with a round thumb,
  * segmented controls, a floating back button and a floating glass bar. Presses only dip a little
- * and ease back.
+ * and ease back. With Material colors set ({@link #setMaterialControls}) it all turns flat and
+ * tonal: a tile for each row, shapes behind the icons, and no blur at all.
  * <p>
  * It's built to cost no more than the app's own glass bar: cards and controls
  * are flat fills, and the only blur is in {@link Glass}, which re-records what's behind it when
@@ -77,7 +78,8 @@ public final class Fluid {
 
     /**
      * Whether switches and sliders are glass: a white capsule thumb that turns to a clear lens of
-     * glass while it's held, as on iOS 26. Otherwise they're solid: a round thumb on a plain track.
+     * glass while it's held, as on iOS 26. Otherwise they're solid, a round thumb on a plain track,
+     * or Material 3 Expressive ({@link #setMaterialControls}).
      * Each app says which, once: Instagram follows its bar's style, YouTube Music's bar is always
      * glass. Read whenever a control draws, so a change shows on the next frame.
      */
@@ -91,6 +93,37 @@ public final class Fluid {
     }
 
     private static volatile java.util.function.BooleanSupplier controlStyle;
+
+    /** Which way switches and sliders are drawn. */
+    static final int SOLID = 0, GLASS = 1, MATERIAL = 2;
+
+    private static volatile MaterialControls.Source materialControls;
+
+    /** Sets what decides whether switches and sliders are Material 3 Expressive, and their colors. */
+    public static void setMaterialControls(MaterialControls.Source source) {
+        materialControls = source;
+    }
+
+    /** The Material colors to draw switches and sliders in, or null while they're glass or solid. */
+    static MaterialControls.Colors materialColors(boolean dark) {
+        MaterialControls.Source s = materialControls;
+        try {
+            return s != null ? s.colors(dark) : null;
+        } catch (Throwable t) {
+            return null;
+        }
+    }
+
+    /** The Material colors of the palette made last (the menu's own, light or dark), or null. */
+    static MaterialControls.Colors materialNow() {
+        return latest;
+    }
+
+    private static MaterialControls.Colors latest;
+
+    static int controls(boolean dark) {
+        return materialColors(dark) != null ? MATERIAL : glassControls() ? GLASS : SOLID;
+    }
 
     /**
      * The user's own color for the menu's accent (switches, sliders, values, the On bar), or 0 for
@@ -137,10 +170,42 @@ public final class Fluid {
         public final int segPill, segPillText;
         /** A line icon's soft round backing in a row. */
         public final int iconWell;
+        /** A category's name over its card. */
+        public final int heading;
+        /** Behind a button that isn't the main one of its page. */
+        public final int second;
+        /** The Material roles while the menu is Material 3 Expressive, else null. */
+        final MaterialControls.Colors material;
 
         public Palette(boolean dark) {
             this.dark = dark;
             int user = userAccent();
+            MaterialControls.Colors m = materialColors(dark);
+            if (m != null) {
+                // Flat tones instead of white cards with a bright edge.
+                accent = fillShade((user != 0 ? user : m.primary) | 0xFF000000, dark);
+                material = m = latest = m.with(accent);
+                warn = 0xFFE8590C;
+                danger = dark ? 0xFFFF6B6E : 0xFFC8373D;
+                bg = m.page;
+                card = m.card;
+                text = icon = m.onSurface;
+                sub = m.onSurfaceVariant;
+                track = seg = m.surfaceHighest;
+                off = m.outline;
+                idle = m.onSurface & 0x00FFFFFF | 0x1F000000;
+                segSel = segPill = m.primary;
+                segPillText = m.onPrimary;
+                div = m.onSurface & 0x00FFFFFF | 0x1A000000;
+                tick = m.onSurface & 0x00FFFFFF | 0x59000000;
+                rim = glassRim = 0;
+                glassFill = second = iconWell = m.secondaryContainer;
+                scrim = dark ? 0x99000000 : 0x52000000;
+                accentInk = heading = inkShade(m.primary | 0xFF000000, card, dark);
+                accentTint = m.primaryContainer;
+                return;
+            }
+            material = latest = null;
             warn = 0xFFE8590C;
             danger = dark ? 0xFFFF6B6E : 0xFFE5484D;
             if (dark) {
@@ -185,6 +250,8 @@ public final class Fluid {
                 segPillText = Color.WHITE;
                 iconWell = 0xFFF0F0F3;
             }
+            heading = sub;
+            second = card;
             if (user != 0) {
                 // The user's own color, kept readable: strong enough behind a white thumb and white
                 // words, and as words a shade that reads on the card.
@@ -229,6 +296,11 @@ public final class Fluid {
         private static double contrast(int a, int b) {
             double la = luminance(a), lb = luminance(b);
             return (Math.max(la, lb) + 0.05) / (Math.min(la, lb) + 0.05);
+        }
+
+        /** Words and icons on the accent. */
+        public int onAccent() {
+            return material != null ? material.onPrimary : Color.WHITE;
         }
 
         /** Follows the system's dark theme, like the rest of the menu. */
@@ -316,15 +388,16 @@ public final class Fluid {
 
     /** The page's big title, aligned to the start: large and semibold, with room above it. */
     public static TextView title(Context context, CharSequence s, Palette p) {
-        TextView t = text(context, s, 34, p.text, SEMIBOLD);
-        t.setLetterSpacing(-0.01f);
+        boolean material = p.material != null;
+        TextView t = text(context, s, material ? 40 : 34, p.text, material ? BOLD : SEMIBOLD);
+        t.setLetterSpacing(material ? -0.025f : -0.01f);
         t.setLineSpacing(0, 1.05f);
         return t;
     }
 
-    /** A small grey category name over a card. */
+    /** A small category name over a card. */
     public static TextView heading(Context context, CharSequence s, Palette p) {
-        TextView t = text(context, s, 14, p.sub, SEMIBOLD);
+        TextView t = text(context, s, 14, p.heading, SEMIBOLD);
         t.setPadding(dp(context, 30), dp(context, 24), dp(context, 30), dp(context, 8));
         return t;
     }
@@ -336,15 +409,110 @@ public final class Fluid {
      * smaller ones (chips, tiles) keep theirs.
      */
     public static GradientDrawable card(Context context, Palette p, float radiusDp) {
-        GradientDrawable d = new GradientDrawable();
+        GradientDrawable d = p.material != null ? new Flat() : new GradientDrawable();
         d.setColor(p.card);
         d.setCornerRadius(dp(context, radiusDp >= 20 ? CARD_RADIUS : radiusDp));
         if (p.rim != 0) d.setStroke(Math.max(1, dp(context, 1)), p.rim);
         return d;
     }
 
+    /** A card's fill in the Material look, by which a {@link RowCard} knows to split into tiles. */
+    private static final class Flat extends GradientDrawable {
+        /** Its color as it's drawn now. */
+        private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
+
+        @Override
+        public void setColor(int color) {
+            super.setColor(color);
+            // Called by nothing before the fields are there.
+            if (paint != null) paint.setColor(color);
+        }
+    }
+
     /**
-     * A card of rows. It clips to its rounded corners, and its room above the first row and below
+     * A button's fill in the Material look: round at rest, and held its corners tighten on a spring.
+     */
+    private static final class Morph extends GradientDrawable {
+        private final float rest, held;
+        private float at;
+        private boolean down;
+        private ValueAnimator anim;
+
+        Morph(int color, float restPx, float heldPx) {
+            rest = restPx;
+            held = heldPx;
+            at = restPx;
+            setColor(color);
+            setCornerRadius(restPx);
+        }
+
+        @Override
+        public boolean isStateful() {
+            return true;
+        }
+
+        @Override
+        protected boolean onStateChange(int[] states) {
+            super.onStateChange(states);
+            boolean now = false;
+            for (int s : states) now |= s == android.R.attr.state_pressed;
+            if (now == down) return false;
+            down = now;
+            if (anim != null) anim.cancel();
+            anim = ValueAnimator.ofFloat(at, now ? held : rest);
+            anim.setDuration(MaterialControls.SPRING_MS);
+            anim.setInterpolator(MaterialControls.SPRING);
+            anim.addUpdateListener(a -> {
+                at = Math.max(0f, (float) a.getAnimatedValue());
+                setCornerRadius(at);
+            });
+            anim.start();
+            return true;
+        }
+    }
+
+    /** One of Material's shapes in one color, as big as what it's behind. */
+    private static final class ShapeFill extends Drawable {
+        private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final Path path = new Path();
+        private final int shape;
+
+        ShapeFill(int color, int shape) {
+            paint.setColor(color);
+            this.shape = shape;
+        }
+
+        @Override
+        protected void onBoundsChange(Rect b) {
+            ExpressiveShapes.path(path, shape, shape, 0f, b.exactCenterX(), b.exactCenterY(),
+                    Math.min(b.width(), b.height()) / 2f, 0f);
+        }
+
+        @Override
+        public void draw(Canvas canvas) {
+            canvas.drawPath(path, paint);
+        }
+
+        @Override
+        public void setAlpha(int alpha) {
+            paint.setAlpha(alpha);
+        }
+
+        @Override
+        public void setColorFilter(android.graphics.ColorFilter filter) {
+            paint.setColorFilter(filter);
+        }
+
+        @Override
+        public int getOpacity() {
+            return android.graphics.PixelFormat.TRANSLUCENT;
+        }
+    }
+
+    /**
+     * A card of rows. In the Material look each row (or each group of rows without a line between
+     * them) is a tile of its own, close to the next, and only the card's own corners are large.
+     * Otherwise it clips to its rounded corners, and its room above the first row and below
      * the last goes inside those rows instead of around them, so a pressed row's highlight reaches
      * the card's edge and follows its corners rather than stopping short in a square box.
      */
@@ -360,8 +528,89 @@ public final class Fluid {
             setClipToOutline(true);
         }
 
+        private static final int GAP_DP = 3, INNER_DP = 6, OUTER_DP = 24;
+        /** The fill of the tiles, or null for one plain card. */
+        private Flat tiles;
+        private Path shape;
+        private RectF tile;
+        private float[] corners;
+
+        @Override
+        public void setBackground(Drawable background) {
+            tiles = background instanceof Flat ? (Flat) background : null;
+            // The tiles are drawn, and rows clipped to them, below.
+            super.setBackground(tiles != null ? null : background);
+            setClipToOutline(tiles == null);
+        }
+
+        /** The line between two rows, which becomes the room between two tiles. */
+        private boolean isLine(View v) {
+            ViewGroup.LayoutParams lp = v.getLayoutParams();
+            return v.getClass() == View.class && lp != null && lp.height > 0 && lp.height <= dp(getContext(), GAP_DP);
+        }
+
+        /** The line that starts {@code v}, a group that shows and hides together with it; or null. */
+        private View lineIn(View v) {
+            if (!(v instanceof LinearLayout) || ((LinearLayout) v).getOrientation() != VERTICAL) return null;
+            View first = ((LinearLayout) v).getChildAt(0);
+            return first != null && isLine(first) && first.getVisibility() != GONE ? first : null;
+        }
+
+        private void makeRoom() {
+            int gap = dp(getContext(), GAP_DP);
+            for (int i = 0; i < getChildCount(); i++) {
+                View v = getChildAt(i);
+                if (!isLine(v)) v = lineIn(v);
+                if (v == null) continue;
+                if (v.getBackground() != null) v.setBackground(null);
+                v.getLayoutParams().height = gap;
+            }
+        }
+
+        @Override
+        protected void dispatchDraw(Canvas canvas) {
+            if (tiles == null) {
+                super.dispatchDraw(canvas);
+                return;
+            }
+            if (shape == null) {
+                shape = new Path();
+                tile = new RectF();
+                corners = new float[8];
+            }
+            shape.rewind();
+            float from = 0f;
+            boolean first = true;
+            for (int i = 0; i < getChildCount(); i++) {
+                View v = getChildAt(i);
+                if (v.getVisibility() == GONE) continue;
+                View line = isLine(v) ? v : lineIn(v);
+                if (line == null) continue;
+                int top = line == v ? v.getTop() : v.getTop() + line.getTop();
+                if (top > from) {
+                    add(from, top, first, false);
+                    first = false;
+                }
+                from = Math.min(getHeight(), top + line.getHeight());
+            }
+            if (getHeight() > from) add(from, getHeight(), first, true);
+            int save = canvas.save();
+            canvas.drawPath(shape, tiles.paint);
+            canvas.clipPath(shape);
+            super.dispatchDraw(canvas);
+            canvas.restoreToCount(save);
+        }
+
+        private void add(float top, float bottom, boolean first, boolean last) {
+            float outer = dp(getContext(), OUTER_DP), inner = dp(getContext(), INNER_DP);
+            for (int i = 0; i < 8; i++) corners[i] = (i < 4 ? first : last) ? outer : inner;
+            tile.set(0, top, getWidth(), bottom);
+            shape.addRoundRect(tile, corners, Path.Direction.CW);
+        }
+
         @Override
         protected void onMeasure(int widthSpec, int heightSpec) {
+            if (tiles != null) makeRoom();
             View first = null, last = null;
             for (int i = 0; i < getChildCount(); i++) {
                 View child = getChildAt(i);
@@ -415,10 +664,14 @@ public final class Fluid {
      */
     public static FrameLayout iconWell(Context context, Palette p, Drawable icon, float sizeDp, float iconDp) {
         FrameLayout well = new FrameLayout(context);
-        GradientDrawable disc = new GradientDrawable();
-        disc.setShape(GradientDrawable.OVAL);
-        disc.setColor(p.iconWell);
-        well.setBackground(disc);
+        if (p.material != null) {
+            well.setBackground(new ShapeFill(p.iconWell, ExpressiveShapes.COOKIE_9));
+        } else {
+            GradientDrawable disc = new GradientDrawable();
+            disc.setShape(GradientDrawable.OVAL);
+            disc.setColor(p.iconWell);
+            well.setBackground(disc);
+        }
         android.widget.ImageView i = new android.widget.ImageView(context);
         i.setImageDrawable(icon);
         i.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
@@ -799,6 +1052,10 @@ public final class Fluid {
      * with a bright edge, sitting on the page's {@link Glass} band, which does the blurring for it.
      */
     public static void floatingDisc(Context context, Palette p, View b) {
+        if (p.material != null) {
+            b.setBackground(new Morph(p.glassFill, dp(context, 22), dp(context, 12)));
+            return;
+        }
         GradientDrawable bg = new GradientDrawable();
         bg.setShape(GradientDrawable.OVAL);
         bg.setColor(p.glassFill);
@@ -823,17 +1080,30 @@ public final class Fluid {
      * colored pill.
      */
     public static TextView button(Context context, Palette p, CharSequence label, boolean primary, Runnable action) {
-        TextView b = text(context, label, 16, primary ? Color.WHITE : p.text, BOLD);
+        boolean material = p.material != null;
+        TextView b = text(context, label, 16, primary ? (material ? p.material.onPrimary : Color.WHITE) : p.text, BOLD);
         b.setGravity(Gravity.CENTER);
         // Clear of the pill's round ends; a label that still doesn't fit ends in an ellipsis.
         b.setPadding(dp(context, 18), 0, dp(context, 18), 0);
         b.setSingleLine(true);
         b.setEllipsize(android.text.TextUtils.TruncateAt.END);
-        b.setBackground(pill(primary ? p.accent : p.card));
+        if (material) {
+            // About half of any of the buttons' heights, so it's round at rest.
+            b.setBackground(new Morph(primary ? p.material.primary : p.second, dp(context, 26), dp(context, 14)));
+        } else {
+            b.setBackground(pill(primary ? p.accent : p.second));
+        }
         b.setClickable(true);
         b.setFocusable(true);
         b.setOnClickListener(v -> action.run());
         press(b);
+        return b;
+    }
+
+    /** A button on a card or a sheet, where the usual quiet one, as white as the card, would have no shape. */
+    public static TextView cardButton(Context context, Palette p, CharSequence label, boolean primary, Runnable action) {
+        TextView b = button(context, p, label, primary, action);
+        if (!primary && p.material == null) b.setBackground(pill(p.track));
         return b;
     }
 
@@ -878,10 +1148,11 @@ public final class Fluid {
         /** The glass style's thumb, and what's under it. */
         private final GlassKnob glassKnob;
         private final GlassKnob.Track under = new GlassKnob.Track();
+        private final MaterialControls material;
         private final int slop;
         private float downX, downY;
         private boolean dragging, decided;
-        /** Glass style: 0 a white thumb, 1 a clear lens (held; a little past 1 as it springs). */
+        /** 0 at rest, 1 held (a little past 1 as it springs): glass clears to a lens, Material's handle thins. */
         private float lens;
         private ValueAnimator lensAnim;
 
@@ -903,6 +1174,7 @@ public final class Fluid {
             thumbPaint.setShadowLayer(SOLID_BLUR * density, 0, density, p.dark ? 0x66000000 : 0x40000000);
             if (Build.VERSION.SDK_INT < 28) setLayerType(LAYER_TYPE_SOFTWARE, null);
             notchPaint.setColor(p.tick);
+            material = new MaterialControls(density);
             glassKnob = new GlassKnob(density);
             // Like iOS's, it draws the fill's end forward a little as it passes over it.
             glassKnob.setMagnify(1.18f);
@@ -911,17 +1183,19 @@ public final class Fluid {
             setClickable(true);
         }
 
-        /** Glass style: the thumb clears to a lens while held, and back to white after. */
+        /** Glass and Material: the thumb changes while held, and back after. The solid one doesn't. */
         private void setLens(boolean held) {
             float target = held ? 1f : 0f;
             if (lensAnim != null) lensAnim.cancel();
-            if (!glassControls() || lens == target) {
+            int style = controls(p.dark);
+            if (style == SOLID || lens == target) {
                 lens = target;
                 return;
             }
             lensAnim = ValueAnimator.ofFloat(lens, target);
-            lensAnim.setDuration(held ? GlassKnob.SWELL_IN_MS : GlassKnob.SWELL_OUT_MS);
-            lensAnim.setInterpolator(GlassKnob.SWELL);
+            lensAnim.setDuration(style == MATERIAL ? MaterialControls.SPRING_MS
+                    : held ? GlassKnob.SWELL_IN_MS : GlassKnob.SWELL_OUT_MS);
+            lensAnim.setInterpolator(style == MATERIAL ? MaterialControls.SPRING : GlassKnob.SWELL);
             lensAnim.addUpdateListener(a -> {
                 lens = (float) a.getAnimatedValue();
                 invalidate();
@@ -978,8 +1252,10 @@ public final class Fluid {
          * room under the track for the swelled lens and its shadow, and above it for the lens, which
          * may come a little over the bottom of the line of words.
          */
-        public static int heightDp() {
-            if (!glassControls()) return HEIGHT_DP;
+        private int heightDp() {
+            int style = controls(p.dark);
+            if (style == MATERIAL) return (int) (WORDS_DP + 4 + MaterialControls.HANDLE_H);
+            if (style == SOLID) return HEIGHT_DP;
             return (int) Math.ceil(WORDS_DP - 8 + GlassKnob.reachUp(LENS_H) + GlassKnob.reachDown(LENS_H));
         }
         /** How tall the line of words at the top is: a tap there on the value types one. */
@@ -990,13 +1266,18 @@ public final class Fluid {
          * glass thumb leaves room for its lens, which is wider than the thumb.
          */
         private float knob() {
+            int style = controls(p.dark);
+            // Material: only the handle's own half, its track runs edge to edge.
+            if (style == MATERIAL) return MaterialControls.HANDLE_W / 2f * density;
             // Glass: the swelled lens and its shadow stay inside the slider at either end.
             // Solid: its thumb's shadow does too.
-            return (glassControls() ? GlassKnob.reachX(LENS_W) : SOLID_R + SOLID_BLUR) * density;
+            return (style == GLASS ? GlassKnob.reachX(LENS_W) : SOLID_R + SOLID_BLUR) * density;
         }
 
         private float trackY() {
-            return getHeight() - (glassControls() ? GlassKnob.reachDown(LENS_H) : 18) * density;
+            int style = controls(p.dark);
+            return getHeight() - (style == MATERIAL ? MaterialControls.HANDLE_H / 2f
+                    : style == GLASS ? GlassKnob.reachDown(LENS_H) : 18) * density;
         }
 
         /** The solid style's thumb: its radius and how far its shadow blurs. */
@@ -1025,7 +1306,7 @@ public final class Fluid {
 
         @Override
         protected void onMeasure(int widthSpec, int heightSpec) {
-            measuredGlass = glassControls();
+            measured = controls(p.dark);
             setMeasuredDimension(MeasureSpec.getSize(widthSpec), Dims.dp(density, heightDp()));
         }
 
@@ -1040,18 +1321,31 @@ public final class Fluid {
         }
 
         /** The style it was last measured for: drawn in another, it would not fit its room. */
-        private boolean measuredGlass;
+        private int measured;
 
         @Override
         protected void onDraw(Canvas canvas) {
-            if (glassControls() != measuredGlass) {
+            MaterialControls.Colors colors = materialColors(p.dark);
+            boolean glass = colors == null && glassControls();
+            if ((colors != null ? MATERIAL : glass ? GLASS : SOLID) != measured) {
                 // The style changed since it was laid out: lay it out again at its new height.
                 requestLayout();
                 return;
             }
             float w = getWidth(), r = knob(), y = trackY();
             boolean rtl = Dims.isRtl(this);
-            boolean glass = glassControls();
+            if (colors != null) {
+                // As words, the menu's own accent has a shade of its own; Material's primary reads as it is.
+                boolean ink = colors.followsAccent;
+                colors = material.resolve(colors, p.accent);
+                boolean marked = stock != Integer.MIN_VALUE && stock > min && stock < max;
+                material.drawSlider(canvas, colors, w, knobAt(fraction(value)), y,
+                        marked ? knobAt(fraction(stock)) : -1f, lens, rtl);
+                valuePaint.setColor(ink ? p.accentInk : colors.primary);
+                drawWords(canvas, w);
+                return;
+            }
+            valuePaint.setColor(p.accentInk);
             // Glass: a thin track like iOS's.
             float half = (glass ? 2.25f : 3f) * density;
             // Glass: iOS's quiet grey track. Both fill with the accent, the user's color.
@@ -1174,7 +1468,8 @@ public final class Fluid {
 
         /** Whether {@code x} is within the knob's width and a small margin of where the fill ends. */
         private boolean nearKnob(float x) {
-            float reach = knob() + 14 * density;
+            // At least a finger's width around it: Material's handle is thin.
+            float reach = Math.max(24 * density, knob() + 14 * density);
             return Math.abs(fromStart(x) - knobAt(fraction(value))) <= reach;
         }
 
@@ -1336,6 +1631,10 @@ public final class Fluid {
         @Override
         protected void onDraw(Canvas canvas) {
             float w = getWidth(), h = getHeight(), pad = pad();
+            if (p.material != null) {
+                drawConnected(canvas, w, h);
+                return;
+            }
             paint.clearShadowLayer();
             // On a card the track takes the switch track color, so it reads against the card.
             paint.setColor(accent ? p.track : p.seg);
@@ -1373,6 +1672,41 @@ public final class Fluid {
         private float fromStart(float x) {
             return Dims.isRtl(this) ? getWidth() - x : x;
         }
+
+        /**
+         * The Material look: a button for each choice, close together, the chosen one round and in
+         * the accent. As the choice moves, one button's corners open and the other's close.
+         */
+        private void drawConnected(Canvas canvas, float w, float h) {
+            float gap = 2 * density, cell = (w - gap * (labels.length - 1)) / labels.length, round = h / 2f,
+                    inner = Math.min(round, 8 * density);
+            boolean rtl = Dims.isRtl(this);
+            float size = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, textSp, getResources().getDisplayMetrics());
+            for (int i = 0; i < labels.length; i++) {
+                float on = chosen < 0 && !dragging ? 0f : Math.max(0f, 1f - Math.abs(at - i));
+                float left = i * (cell + gap);
+                if (rtl) left = w - left - cell;
+                rect.set(left, 0, left + cell, h);
+                float side = ColorMath.lerp(inner, round, on);
+                boolean first = i == 0, last = i == labels.length - 1;
+                float l = (rtl ? last : first) ? round : side, r = (rtl ? first : last) ? round : side;
+                for (int k = 0; k < 8; k++) corners[k] = k < 2 || k > 5 ? l : r;
+                shape.rewind();
+                shape.addRoundRect(rect, corners, Path.Direction.CW);
+                paint.setColor(ColorMath.mix(p.seg, p.segPill, on));
+                canvas.drawPath(shape, paint);
+                textPaint.setTypeface(on > 0.5f ? SEMIBOLD : REGULAR);
+                textPaint.setColor(on > 0.5f ? p.segPillText : p.text);
+                textPaint.setTextSize(size);
+                float room = cell - 12 * density, wide = textPaint.measureText(labels[i]);
+                if (wide > room && room > 0) textPaint.setTextSize(size * room / wide);
+                canvas.drawText(labels[i], rect.centerX(), h / 2f - (textPaint.descent() + textPaint.ascent()) / 2f,
+                        textPaint);
+            }
+        }
+
+        private final Path shape = new Path();
+        private final float[] corners = new float[8];
 
         private int indexAt(float x) {
             int i = (int) ((fromStart(x) - pad()) / cell());
@@ -1529,7 +1863,7 @@ public final class Fluid {
         }
 
         private boolean blurs(Canvas canvas) {
-            return Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && canvas.isHardwareAccelerated()
+            return p.material == null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && canvas.isHardwareAccelerated()
                     && source != null && source.isAttachedToWindow();
         }
 
@@ -1551,6 +1885,10 @@ public final class Fluid {
                 updateFade(h);
                 canvas.drawRect(0, 0, w, h, fadePaint);
                 canvas.restoreToCount(layer);
+                return;
+            }
+            if (p.material != null) {
+                canvas.drawColor(p.material.surfaceHighest);
                 return;
             }
             if (blur) drawBlur(canvas, w, h);
