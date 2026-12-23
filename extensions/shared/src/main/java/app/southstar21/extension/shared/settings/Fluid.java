@@ -900,7 +900,7 @@ public final class Fluid {
             valuePaint.setColor(p.accentInk);
             thumbPaint.setColor(Color.WHITE);
             // A soft shadow under the thumb; drawn on the GPU from Android 9, before it needs a software layer.
-            thumbPaint.setShadowLayer(3 * density, 0, density, p.dark ? 0x66000000 : 0x40000000);
+            thumbPaint.setShadowLayer(SOLID_BLUR * density, 0, density, p.dark ? 0x66000000 : 0x40000000);
             if (Build.VERSION.SDK_INT < 28) setLayerType(LAYER_TYPE_SOFTWARE, null);
             notchPaint.setColor(p.tick);
             glassKnob = new GlassKnob(density);
@@ -991,13 +991,16 @@ public final class Fluid {
          */
         private float knob() {
             // Glass: the swelled lens and its shadow stay inside the slider at either end.
-            return (glassControls() ? GlassKnob.reachX(LENS_W) : 12) * density;
+            // Solid: its thumb's shadow does too.
+            return (glassControls() ? GlassKnob.reachX(LENS_W) : SOLID_R + SOLID_BLUR) * density;
         }
 
         private float trackY() {
             return getHeight() - (glassControls() ? GlassKnob.reachDown(LENS_H) : 18) * density;
         }
 
+        /** The solid style's thumb: its radius and how far its shadow blurs. */
+        private static final float SOLID_R = 12, SOLID_BLUR = 3;
         private static final float THUMB_W = GlassKnob.THUMB_W, THUMB_H = GlassKnob.THUMB_H;
         private static final float LENS_W = GlassKnob.SLIDER_LENS_W, LENS_H = GlassKnob.SLIDER_LENS_H;
 
@@ -1072,7 +1075,7 @@ public final class Fluid {
                 canvas.drawRect(sx - tw, y - th, sx + tw, y + th, notchPaint);
             }
             if (glass) drawGlassThumb(canvas, x, y, r, half, w, rtl);
-            else canvas.drawCircle(x, y, r, thumbPaint);
+            else canvas.drawCircle(x, y, SOLID_R * density, thumbPaint);
             drawWords(canvas, w);
         }
 
