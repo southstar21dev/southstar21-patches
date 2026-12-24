@@ -193,6 +193,15 @@ public final class LiquidGlassNavBarPatch {
     static final BooleanSetting EXPRESSIVE_REELS = new BooleanSetting("expressive_reels_buttons",
             "Reels buttons", "Like, comment and the others beside a reel sit on round, colored shapes.", false, true);
 
+    static final BooleanSetting SOLID_FULL_SCREEN = new BooleanSetting("solid_reels_full_screen",
+            "Full screen Reels", "Reels fill the whole screen, behind the bar and the status bar.", true, false)
+            .help("Each reel is zoomed to fill the screen from top to bottom, so the video also shows behind the "
+                    + "status bar and runs on behind a floating bar. The docked bar stays under it. Videos then "
+                    + "play the way the Liquid Glass bar needs too, which is a little heavier on older phones. "
+                    + "Needs Android 12 or newer. Takes effect after Instagram restarts.")
+            .caution("You're using the Solid style, which is meant for performance. Turning this on might reduce it.",
+                    () -> !expressiveChosen());
+
     /** Whether the bar is one of the Expressive ones. */
     static boolean expressiveChosen() {
         return SOLID.get() && EXPRESSIVE.get();
@@ -291,7 +300,9 @@ public final class LiquidGlassNavBarPatch {
             LiquidGlassNavBarPatch::isIncluded,
             new SettingsGroup("Behavior", EXTEND_CONTENT.appliesWhen(LiquidGlassNavBarPatch::floats),
                     SOLID_REELS.shownWhen(EXTEND_CONTENT).appliesWhen(() -> SOLID.get() && floats()),
-                    EXPRESSIVE_REELS.shownWhen(EXPRESSIVE), SHRINK_ON_SCROLL,
+                    EXPRESSIVE_REELS.shownWhen(EXPRESSIVE),
+                    SOLID_FULL_SCREEN.shownWhen(SOLID)
+                            .appliesWhen(() -> EXTEND_CONTENT.get() || !floats()), SHRINK_ON_SCROLL,
                     SCROLL_ACTION.shownWhen(SHRINK_ON_SCROLL),
                     HIDE_STATUS_BAR.shownWhen(SHRINK_ON_SCROLL)
                             .appliesWhen(() -> SCROLL_ACTION.get() == SCROLL_HIDE),
@@ -429,6 +440,41 @@ public final class LiquidGlassNavBarPatch {
         return SETTINGS.isActive() && BLUR_VIDEOS.get() && !solidNow();
     }
 
+    /**
+     * Whether Full screen Reels is set for the bar in use, Solid or Expressive. A floating bar
+     * needs the pages to run on behind it; the docked one sits under the reel.
+     */
+    static boolean solidFullScreenSet() {
+        return SOLID.get() && SOLID_FULL_SCREEN.get() && (EXTEND_CONTENT.get() || !floats());
+    }
+
+    private static boolean fullScreenVideosWanted() {
+        return SETTINGS.isActive() && solidFullScreenSet()
+                && android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.S;
+    }
+
+    /** Whether videos have played in the TextureView player since Instagram started, or null before that's known. */
+    private static Boolean startedWithTextures;
+
+    /**
+     * Whether Reels fill the screen with a Solid or Expressive bar now. The video behind the status bar is
+     * a copy, and only the TextureView player can be copied: players made before the setting was
+     * turned on are the other kind, so it waits for Instagram to restart.
+     */
+    public static boolean solidFullScreen() {
+        boolean wanted = fullScreenVideosWanted();
+        if (startedWithTextures == null) {
+            if (app.southstar21.extension.instagram.settings.Settings.preferencesOrNull() == null) return false;
+            startedWithTextures = wanted || blurVideosActive();
+        }
+        return wanted && startedWithTextures;
+    }
+
+    /** Full screen Reels with a Solid or Expressive bar, which keeping HushGram's side turns off. */
+    public static BooleanSetting solidFullScreenSwitch() {
+        return SOLID_FULL_SCREEN;
+    }
+
     /** Reels glass, which keeping HushGram's Show the whole reel turns off (see compat.Overlaps). */
     public static BooleanSetting reelsBlurSwitch() {
         return REELS_BLUR;
@@ -482,7 +528,8 @@ public final class LiquidGlassNavBarPatch {
     public static boolean useSurfaceView(boolean original) {
         try {
             // A solid bar can't see videos anyway: keep Instagram's lighter SurfaceView player.
-            if (original && blurVideosActive()) return false;
+            // Full screen Reels do copy them, behind the status bar.
+            if (original && (blurVideosActive() || solidFullScreen())) return false;
         } catch (Throwable t) {
             Log.e(TAG, "SurfaceView check failed", t);
         }

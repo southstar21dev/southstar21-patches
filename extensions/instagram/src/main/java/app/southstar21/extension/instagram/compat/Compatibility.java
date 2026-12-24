@@ -226,22 +226,32 @@ public final class Compatibility {
                         () -> HushGram.inBuild("reelBlurBars") && HushGram.bool("hushgram_blur_reel_bars", false),
                         () -> LiquidGlassNavBarPatch.barActive() && !LiquidGlassNavBarPatch.reelsBlurActive()),
                 new Clash(h, "fit_reel", "hushgram_fit_reel_screen",
-                        "Show the whole reel", "Reels", "Glass settings > Reels glass",
-                        "Does nothing: Reels glass zooms every reel to fill the screen.",
+                        "Show the whole reel", "Reels", LiquidGlassNavBarPatch.solidFullScreen()
+                        ? "Navigation bar > Full screen Reels" : "Glass settings > Reels glass",
+                        LiquidGlassNavBarPatch.solidFullScreen()
+                                ? "Does nothing: Full screen Reels zooms every reel to fill the screen."
+                                : "Does nothing: Reels glass zooms every reel to fill the screen.",
                         "The two want opposite things, so turn off one of them.",
                         false,
                         () -> HushGram.inBuild("fullScreenBars") && HushGram.bool("hushgram_fit_reel_screen", false),
-                        LiquidGlassNavBarPatch::reelsBlurActive),
+                        () -> LiquidGlassNavBarPatch.reelsBlurActive() || LiquidGlassNavBarPatch.solidFullScreen()),
                 new Clash(h, "match_frame_rate", "hushgram_match_video_frame_rate",
-                        "Match the video's frame rate", "Layout", "Navigation bar > Blur videos behind the bar",
-                        "Reels and videos stutter. HushGram sees the videos Blur videos plays and locks the "
+                        "Match the video's frame rate", "Layout", LiquidGlassNavBarPatch.solidFullScreen()
+                        ? "Navigation bar > Full screen Reels" : "Navigation bar > Blur videos behind the bar",
+                        LiquidGlassNavBarPatch.solidFullScreen()
+                                ? "Reels and videos stutter. HushGram sees the videos Full screen Reels plays and "
+                                + "locks the whole screen to their frame rate, scrolling included."
+                                : "Reels and videos stutter. HushGram sees the videos Blur videos plays and locks the "
                                 + "whole screen to their frame rate, glass and scrolling included.",
-                        "Without Blur videos, Instagram plays videos where HushGram doesn't look. Can't be "
+                        LiquidGlassNavBarPatch.solidFullScreen()
+                                ? "Without Full screen Reels, Instagram plays videos where HushGram doesn't look. Can't "
+                                + "be shared, so turn off one of the two."
+                                : "Without Blur videos, Instagram plays videos where HushGram doesn't look. Can't be "
                                 + "shared, so turn off one of the two.",
                         false,
                         () -> HushGram.inBuild("refreshRate")
                                 && HushGram.bool("hushgram_match_video_frame_rate", false),
-                        LiquidGlassNavBarPatch::blurVideosActive)
+                        () -> LiquidGlassNavBarPatch.blurVideosActive() || LiquidGlassNavBarPatch.solidFullScreen())
         );
     }
 

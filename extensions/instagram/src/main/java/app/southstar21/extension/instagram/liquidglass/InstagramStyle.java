@@ -252,6 +252,10 @@ public final class InstagramStyle {
             boolean clear = LiquidGlassNavBarPatch.REELS_CLEAR_GLASS.get();
             return strip && clear ? "Frosted strip, clear bar" : strip ? "Frosted strip" : "Runs behind the bar";
         }
+        if (LiquidGlassNavBarPatch.solidFullScreenSet()) {
+            return current() == EXPRESSIVE && LiquidGlassNavBarPatch.EXPRESSIVE_REELS.get()
+                    ? "Full screen, round buttons" : "Full screen";
+        }
         if (expressiveReels()) return "Round buttons";
         return reelsRunBehindSolid() ? "Runs behind the bar" : "Instagram's own";
     }

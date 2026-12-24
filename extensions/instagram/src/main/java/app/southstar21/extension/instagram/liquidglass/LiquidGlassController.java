@@ -216,7 +216,7 @@ final class LiquidGlassController implements ViewTreeObserver.OnPreDrawListener 
         // The solid bar's plain strip doesn't copy the video, so it needs neither of those, only
         // its own switch (off by default: solid bars kept stock Reels before it existed).
         solidReels = extendContent && LiquidGlassNavBarPatch.SOLID_REELS.get();
-        if (!preview && (glassReels || solidReels)) {
+        if (!preview && (glassReels || solidReels || LiquidGlassNavBarPatch.solidFullScreen())) {
             ReelsBlur reels = new ReelsBlur(bar.getRootView(), density);
             if (reels.usable()) reelsBlur = reels;
         }
@@ -531,7 +531,9 @@ final class LiquidGlassController implements ViewTreeObserver.OnPreDrawListener 
                     int barTop = location[1] + bar.getTop();
                     int stripTop = solid ? barTop - (styleSource.get().floating() ? dp(REELS_ABOVE_EXPRESSIVE_DP) : 0)
                             : barTop + Math.round(glass.getPill().top) - dp(REELS_STRIP_ABOVE_PILL_DP);
-                    if (reelsBlur.onPreDraw(on, opened, solid, slidOff ? -1 : stripTop)) relaidOut = true;
+                    // The docked bar lies under the reel, not over it.
+                    boolean over = !slidOff && !styleSource.get().docked();
+                    if (reelsBlur.onPreDraw(on, opened, solid, over ? stripTop : -1)) relaidOut = true;
                     // The reel may have just gone under (or come out from) the comment bar: the
                     // gap above the navigation bar goes in the same frame, not one later, so the
                     // reel settles in one step.
@@ -1180,10 +1182,12 @@ final class LiquidGlassController implements ViewTreeObserver.OnPreDrawListener 
 
     /**
      * Whether Reels may run behind the bar in this style: each style has its own switch for it,
-     * Reels glass for the glass bar and Reels behind solid bar for the solid one.
+     * Reels glass for the glass bar, and Reels behind solid bar or Full screen Reels for the
+     * solid ones (with the docked one, only up behind the status bar).
      */
     private boolean reelsBehindBar(boolean solid) {
-        return solid ? solidReels && !styleSource.get().docked() : glassReels;
+        if (!solid) return glassReels;
+        return solidReels && !styleSource.get().docked() || LiquidGlassNavBarPatch.solidFullScreen();
     }
 
     /** False while Instagram hides the bar (gone, collapsed or slid off screen). */

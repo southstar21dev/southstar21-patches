@@ -193,4 +193,31 @@ public class InstagramStyleTest {
         LiquidGlassNavBarPatch.EFFECTS.reset();
         for (int part = 0; part < InstagramStyle.PARTS; part++) assertEquals(FOLLOW, InstagramStyle.pick(part));
     }
+
+    @Test
+    public void fullScreenReelsAreForTheSolidBarsWithACautionOnPlainSolid() {
+        InstagramStyle.pickStyle(InstagramStyle.EXPRESSIVE);
+        assertFalse(LiquidGlassNavBarPatch.solidFullScreenSet());
+        LiquidGlassNavBarPatch.SOLID_FULL_SCREEN.set(true);
+        LiquidGlassNavBarPatch.EXTEND_CONTENT.set(true);
+        assertTrue(LiquidGlassNavBarPatch.solidFullScreenSet());
+        assertEquals("Full screen, round buttons", InstagramStyle.reelsValue());
+        assertFalse(LiquidGlassNavBarPatch.SOLID_FULL_SCREEN.cautionWhen.getAsBoolean());
+        InstagramStyle.pickStyle(InstagramStyle.SOLID);
+        assertTrue(LiquidGlassNavBarPatch.solidFullScreenSet());
+        assertEquals("Full screen", InstagramStyle.reelsValue());
+        assertTrue(LiquidGlassNavBarPatch.SOLID_FULL_SCREEN.cautionWhen.getAsBoolean());
+        InstagramStyle.pickStyle(InstagramStyle.GLASS);
+        assertFalse(LiquidGlassNavBarPatch.solidFullScreenSet());
+    }
+
+    @Test
+    public void aFloatingBarNeedsPagesBehindItForFullScreen() {
+        InstagramStyle.pickStyle(InstagramStyle.EXPRESSIVE);
+        LiquidGlassNavBarPatch.SOLID_FULL_SCREEN.set(true);
+        LiquidGlassNavBarPatch.EXTEND_CONTENT.set(false);
+        assertFalse(LiquidGlassNavBarPatch.solidFullScreenSet());
+        LiquidGlassNavBarPatch.EXPRESSIVE_BAR.set(ExpressiveLayout.DOCKED - 1);
+        assertTrue(LiquidGlassNavBarPatch.solidFullScreenSet());
+    }
 }

@@ -672,6 +672,11 @@ final class GlassStudio extends StudioBase {
 
     /** Why the glass on Reels does nothing with the bar as it is, or null when it works. */
     private static String reelsNote() {
+        if (LiquidGlassNavBarPatch.SOLID.get() && LiquidGlassNavBarPatch.SETTINGS.isActive()) {
+            return "Your bar isn't Liquid Glass now, so only Light bar on Reels and Seek bar on every reel do "
+                    + "anything here. Full screen has its own switch for your bar: Full screen Reels, on the "
+                    + "Navigation bar page.";
+        }
         if (!glassBar()) {
             return "Your bar isn't Liquid Glass now, so only Light bar on Reels and Seek bar on every reel do "
                     + "anything here. Pick Liquid Glass on the Style page for the rest.";

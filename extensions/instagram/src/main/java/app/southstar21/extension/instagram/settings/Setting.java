@@ -61,6 +61,18 @@ public abstract class Setting {
         return (T) this;
     }
 
+    /** A caution shown on the setting's row while {@link #cautionWhen} holds, or null for none. */
+    public String caution;
+    public java.util.function.BooleanSupplier cautionWhen;
+
+    /** Puts {@code text} on the setting's row with a warning sign, while {@code when} holds. */
+    @SuppressWarnings("unchecked")
+    public <T extends Setting> T caution(String text, java.util.function.BooleanSupplier when) {
+        this.caution = text;
+        this.cautionWhen = when;
+        return (T) this;
+    }
+
     /** Whether a value is stored that differs from the default, for the menu's "changed" dot. */
     public boolean isChanged() {
         android.content.SharedPreferences prefs = Settings.preferencesOrNull();
