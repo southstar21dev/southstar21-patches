@@ -6,6 +6,7 @@ import android.graphics.ColorFilter;
 import android.graphics.PorterDuff;
 import android.graphics.PorterDuffColorFilter;
 import android.graphics.RectF;
+import android.graphics.drawable.Drawable;
 import android.text.TextUtils;
 import android.view.View;
 import android.view.ViewGroup;
@@ -79,9 +80,9 @@ final class ExpressiveBar {
     /** A spring moved since the last {@link #update}. */
     private boolean moved;
 
-    /** The filters put on Instagram's icons here, to tell them from anyone else's. */
-    private final WeakHashMap<ImageView, PorterDuffColorFilter> filters = new WeakHashMap<>();
-    private final WeakHashMap<ImageView, Integer> filterColors = new WeakHashMap<>();
+    /** The filters put on the pictures of Instagram's icons here, to tell them from anyone else's. */
+    private final WeakHashMap<Drawable, PorterDuffColorFilter> filters = new WeakHashMap<>();
+    private final WeakHashMap<Drawable, Integer> filterColors = new WeakHashMap<>();
 
     /** @param belowScreen how far the screen goes on below the bar's parent, in px */
     ExpressiveBar(ViewGroup bar, float density, IntSupplier belowScreen) {
@@ -407,14 +408,21 @@ final class ExpressiveBar {
         ImageView icon = (ImageView) view;
         // Only an icon Instagram tints: one in its own colors (the profile picture) is left alone.
         if (icon.getImageTintList() == null) return;
-        Integer now = filterColors.get(icon);
-        ColorFilter on = icon.getColorFilter();
-        if (now != null && now == color && on != null && on == filters.get(icon)) return;
+        // On the picture that shows, not on the icon: an icon is a selected and an unselected one in
+        // a DrawableContainer, and once that has had a filter it never again hands its tint to the
+        // one it changes to. Back in another style, icons then kept old colors (white, or black).
+        Drawable own = icon.getDrawable();
+        Drawable picture = own != null ? own.getCurrent() : null;
+        if (picture == null) return;
+        Integer now = filterColors.get(picture);
+        ColorFilter on = picture.getColorFilter();
+        // Some pictures don't tell their filter.
+        if (now != null && now == color && (on == null || on == filters.get(picture))) return;
         // Over Instagram's tint, not in its place: taken off again, the icon is as it was.
         PorterDuffColorFilter filter = new PorterDuffColorFilter(color, PorterDuff.Mode.SRC_IN);
-        filters.put(icon, filter);
-        filterColors.put(icon, color);
-        icon.setColorFilter(filter);
+        filters.put(picture, filter);
+        filterColors.put(picture, color);
+        picture.setColorFilter(filter);
     }
 
     /** Another style was picked: Instagram's tabs go back to how it has them. */
@@ -433,9 +441,11 @@ final class ExpressiveBar {
             View icon = iconOf(tab);
             if (icon instanceof Icon) ((Icon) icon).ink(0);
         }
-        for (java.util.Map.Entry<ImageView, PorterDuffColorFilter> e : filters.entrySet()) {
-            ImageView icon = e.getKey();
-            if (icon != null && icon.getColorFilter() == e.getValue()) icon.clearColorFilter();
+        for (java.util.Map.Entry<Drawable, PorterDuffColorFilter> e : filters.entrySet()) {
+            Drawable picture = e.getKey();
+            if (picture == null) continue;
+            ColorFilter on = picture.getColorFilter();
+            if (on == null || on == e.getValue()) picture.setColorFilter(null);
         }
         filters.clear();
         filterColors.clear();
