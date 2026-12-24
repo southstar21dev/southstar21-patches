@@ -1,3 +1,19 @@
+## [1.9.0-dev.5](https://github.com/southstar21dev/southstar21-patches/compare/v1.9.0-dev.4...v1.9.0-dev.5) (2026-12-24)
+
+### 🐛 Bug Fixes
+
+* **Instagram - Liquid Glass:** Explore no longer jumps down into its refresh spinner while scrolling ([ac5089d](https://github.com/southstar21dev/southstar21-patches/commit/ac5089d28d4f4139239c821feddee5fdd46d716e)), refs [#163](https://github.com/southstar21dev/southstar21-patches/issues/163)
+* **Instagram - Liquid Glass:** The glass leaves videos' own surfaces out when it copies the page ([bef9779](https://github.com/southstar21dev/southstar21-patches/commit/bef97799ff0ec051ce6ed4f715a9c9d2b294acee)), refs [#161](https://github.com/southstar21dev/southstar21-patches/issues/161)
+* **Instagram - Look:** The light around a reel no longer stays behind on the wrong page or on photo posts ([ce3999d](https://github.com/southstar21dev/southstar21-patches/commit/ce3999dc417fb64b6799d9d1abd509f1118ef8ec)), refs [#169](https://github.com/southstar21dev/southstar21-patches/issues/169)
+* **Instagram - Navigation bar:** Glass settings say when Reels glass can't do anything with the bar in use ([4adf681](https://github.com/southstar21dev/southstar21-patches/commit/4adf681158bd8211a018f923e3ab7da875968d23)), refs [#170](https://github.com/southstar21dev/southstar21-patches/issues/170)
+* **Instagram - Navigation bar:** Tab icons keep the right color after switching from Material 3 Expressive to another style ([3c6e15c](https://github.com/southstar21dev/southstar21-patches/commit/3c6e15c476691e9d0f9ee76ddc94af15fa978e94))
+* **Instagram - Navigation bar:** The strip around the floating bar no longer flickers where a page ends above it ([88db511](https://github.com/southstar21dev/southstar21-patches/commit/88db511e6c4eb5675d936d8de18f19bacd3ce740)), refs [#168](https://github.com/southstar21dev/southstar21-patches/issues/168)
+* **Instagram - Settings:** "On" is readable in dark mode with the Material 3 Expressive style ([6a809d6](https://github.com/southstar21dev/southstar21-patches/commit/6a809d668fb932aac9107d8d8b0a31f56c7480bf))
+
+### ✨ New Features
+
+* **Instagram - Navigation bar:** Full screen Reels for the Solid and Material 3 Expressive bars ([12c82aa](https://github.com/southstar21dev/southstar21-patches/commit/12c82aa196b79abcc939847474d05fe3f64b05b5))
+
 ## [1.9.0-dev.4](https://github.com/southstar21dev/southstar21-patches/compare/v1.9.0-dev.3...v1.9.0-dev.4) (2026-12-23)
 
 ### 🐛 Bug Fixes
