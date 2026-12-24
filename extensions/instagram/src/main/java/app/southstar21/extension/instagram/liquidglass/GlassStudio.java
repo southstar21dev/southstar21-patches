@@ -647,6 +647,8 @@ final class GlassStudio extends StudioBase {
                 if (b(LiquidGlassNavBarPatch.WHITE_HEADER_TITLE)) on.add(Tr.t("white title"));
                 break;
             case GlassLook.REELS:
+                if (!glassBar()) return "Needs the Liquid Glass bar";
+                if (!LiquidGlassNavBarPatch.BLUR_VIDEOS.get()) return "Needs Blur videos behind the bar";
                 on.add(Tr.t(b(LiquidGlassNavBarPatch.REELS_FULL_SCREEN) ? "Full screen" : "Under the clock"));
                 if (b(LiquidGlassNavBarPatch.REELS_FROSTED_STRIP)) on.add(Tr.t("frosted strip"));
                 if (b(LiquidGlassNavBarPatch.REELS_GLASS_SEEK)) on.add(Tr.t("glass seek bar"));
@@ -664,9 +666,41 @@ final class GlassStudio extends StudioBase {
         return Tr.list(on);
     }
 
+    private static boolean glassBar() {
+        return LiquidGlassNavBarPatch.SETTINGS.isActive() && !LiquidGlassNavBarPatch.solidNow();
+    }
+
+    /** Why the glass on Reels does nothing with the bar as it is, or null when it works. */
+    private static String reelsNote() {
+        if (!glassBar()) {
+            return "Your bar isn't Liquid Glass now, so only Light bar on Reels and Seek bar on every reel do "
+                    + "anything here. Pick Liquid Glass on the Style page for the rest.";
+        }
+        if (!LiquidGlassNavBarPatch.BLUR_VIDEOS.get()) {
+            return "The glass here needs Blur videos behind the bar, on the Navigation bar page. Until then only "
+                    + "Light bar on Reels and Seek bar on every reel do anything.";
+        }
+        return null;
+    }
+
+    /** Greys out a row that does nothing with the bar as it is. */
+    private static View greyed(View row, boolean grey) {
+        if (!grey) return row;
+        row.setAlpha(0.45f);
+        disable(row);
+        return row;
+    }
+
+    private static void disable(View view) {
+        view.setEnabled(false);
+        if (!(view instanceof ViewGroup)) return;
+        ViewGroup group = (ViewGroup) view;
+        for (int i = 0; i < group.getChildCount(); i++) disable(group.getChildAt(i));
+    }
+
     /** The tab bar's editor, the Glass garage, while the bar is Liquid Glass. */
     private void openGarage() {
-        if (!LiquidGlassNavBarPatch.SETTINGS.isActive() || LiquidGlassNavBarPatch.solidNow()) {
+        if (!glassBar()) {
             android.widget.Toast.makeText(activity, Tr.t("The tab bar isn't glass now. Pick Liquid Glass on the "
                     + "Style page to tune it here."), android.widget.Toast.LENGTH_LONG).show();
             return;
@@ -700,10 +734,17 @@ final class GlassStudio extends StudioBase {
             compareLp.topMargin = 0;
             page.addView(compareButton(), compareLp);
         }
+        String needs = which == GlassLook.REELS ? reelsNote() : null;
+        boolean inert = needs != null;
+        if (inert) {
+            TextView why = Fluid.text(activity, needs, 13, p.sub, Typeface.DEFAULT);
+            why.setPadding(dp(32), dp(14), dp(32), dp(4));
+            page.addView(why);
+        }
         LinearLayout onCard = card();
         onCard.addView(toggle(which == CHATS ? LiquidGlassNavBarPatch.GLASS_CHATS : ON[which],
                 which == CHATS ? "Glass chats" : ON_NAMES[which], null));
-        page.addView(onCard, cardLp(18));
+        page.addView(greyed(onCard, inert), cardLp(18));
 
         LinearLayout settingsCard = card();
         if (which == GlassLook.HEADER) {
@@ -717,20 +758,20 @@ final class GlassStudio extends StudioBase {
             settingsCard.addView(shownWhen(toggle(LiquidGlassNavBarPatch.WHITE_HEADER_TITLE, "White title",
                     "Once posts scroll under it"), LiquidGlassNavBarPatch.HEADER_BLUR));
         } else if (which == GlassLook.REELS) {
-            settingsCard.addView(shownWhen(toggle(LiquidGlassNavBarPatch.REELS_FROSTED_STRIP, "Frosted strip",
-                    "Off, the reel stays sharp behind the bar"), LiquidGlassNavBarPatch.REELS_BLUR));
-            settingsCard.addView(shownWhen(slider(GlassLook.REELS_STRIP, "Strip height"),
-                    LiquidGlassNavBarPatch.REELS_FROSTED_STRIP), sliderLp());
-            settingsCard.addView(shownWhen(toggle(LiquidGlassNavBarPatch.REELS_CLEAR_GLASS, "Clear glass",
-                    "The bar turns clearer over a reel"), LiquidGlassNavBarPatch.REELS_BLUR));
+            settingsCard.addView(greyed(shownWhen(toggle(LiquidGlassNavBarPatch.REELS_FROSTED_STRIP, "Frosted strip",
+                    "Off, the reel stays sharp behind the bar"), LiquidGlassNavBarPatch.REELS_BLUR), inert));
+            settingsCard.addView(greyed(shownWhen(slider(GlassLook.REELS_STRIP, "Strip height"),
+                    LiquidGlassNavBarPatch.REELS_FROSTED_STRIP), inert), sliderLp());
+            settingsCard.addView(greyed(shownWhen(toggle(LiquidGlassNavBarPatch.REELS_CLEAR_GLASS, "Clear glass",
+                    "The bar turns clearer over a reel"), LiquidGlassNavBarPatch.REELS_BLUR), inert));
             settingsCard.addView(toggle(LiquidGlassNavBarPatch.REELS_LIGHT_BAR, "Light bar on Reels",
                     "In light mode, with dark icons"));
-            settingsCard.addView(shownWhen(toggle(LiquidGlassNavBarPatch.REELS_FULL_SCREEN, "Full screen",
-                    "Up behind the status bar"), LiquidGlassNavBarPatch.REELS_BLUR));
-            settingsCard.addView(shownWhen(toggle(LiquidGlassNavBarPatch.REELS_GLASS_SEEK, "Glass seek bar",
-                    "With a lens as you drag it"), LiquidGlassNavBarPatch.REELS_BLUR));
-            settingsCard.addView(shownWhen(toggle(LiquidGlassNavBarPatch.REELS_SEEK_HAPTICS, "Seek bar haptics",
-                    "Ticks as you drag it"), LiquidGlassNavBarPatch.REELS_GLASS_SEEK));
+            settingsCard.addView(greyed(shownWhen(toggle(LiquidGlassNavBarPatch.REELS_FULL_SCREEN, "Full screen",
+                    "Up behind the status bar"), LiquidGlassNavBarPatch.REELS_BLUR), inert));
+            settingsCard.addView(greyed(shownWhen(toggle(LiquidGlassNavBarPatch.REELS_GLASS_SEEK, "Glass seek bar",
+                    "With a lens as you drag it"), LiquidGlassNavBarPatch.REELS_BLUR), inert));
+            settingsCard.addView(greyed(shownWhen(toggle(LiquidGlassNavBarPatch.REELS_SEEK_HAPTICS, "Seek bar haptics",
+                    "Ticks as you drag it"), LiquidGlassNavBarPatch.REELS_GLASS_SEEK), inert));
             settingsCard.addView(toggle(LiquidGlassNavBarPatch.REELS_SEEK_ALWAYS, "Seek bar on every reel",
                     "Short reels too"));
         } else if (which == GlassLook.SHARE) {
@@ -756,7 +797,7 @@ final class GlassStudio extends StudioBase {
             feel.addView(shownWhen(slider(GlassLook.PART_MILK[which], "Milk"), GlassLook.PART_OWN[which]), sliderLp());
             feel.addView(shownWhen(slider(GlassLook.PART_RIM[which], "Rim light"), GlassLook.PART_OWN[which]),
                     sliderLp());
-            page.addView(feel, cardLp(0));
+            page.addView(greyed(feel, inert), cardLp(0));
         } else {
             TextView note = Fluid.text(activity, "Chats use the header's feel.", 13, p.sub, Typeface.DEFAULT);
             note.setPadding(dp(32), dp(14), dp(32), dp(8));
