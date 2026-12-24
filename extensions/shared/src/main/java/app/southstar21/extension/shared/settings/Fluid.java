@@ -202,7 +202,9 @@ public final class Fluid {
                 glassFill = second = iconWell = m.secondaryContainer;
                 scrim = dark ? 0x99000000 : 0x52000000;
                 accentInk = heading = inkShade(m.primary | 0xFF000000, card, dark);
-                accentTint = m.primaryContainer;
+                // Around the menu's accent the container is light in the dark too, where the words are light.
+                accentTint = contrast(text, m.primaryContainer) >= 4.5 ? m.primaryContainer
+                        : ColorMath.mix(card, accent, dark ? 0.24f : 0.13f);
                 return;
             }
             material = latest = null;

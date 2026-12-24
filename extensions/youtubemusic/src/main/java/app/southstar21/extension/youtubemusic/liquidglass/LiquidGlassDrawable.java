@@ -27,6 +27,7 @@ import android.view.View;
 import android.view.ViewGroup;
 
 import app.southstar21.extension.shared.liquidglass.GlassShaders;
+import app.southstar21.extension.shared.liquidglass.Siblings;
 import app.southstar21.extension.shared.liquidglass.SurfaceSnapshots;
 
 /**

@@ -54,6 +54,7 @@ public final class LineIcons {
                 {"liquid_glass_edge_colors", "palette"}, {"liquid_glass_southstar21_style", "sparkle"},
                 {"liquid_glass_glass_while_dragging", "hand"}, {"liquid_glass_glassy_pill", "pill"},
                 {"liquid_glass_extend_content", "layers"}, {"liquid_glass_solid_reels", "reels"},
+                {"solid_reels_full_screen", "expand"},
                 {"liquid_glass_shrink_on_scroll", "shrink"}, {"liquid_glass_scroll_action", "scroll"},
                 {"liquid_glass_hide_status_bar", "eye"},
                 {"liquid_glass_blur_videos", "video"},

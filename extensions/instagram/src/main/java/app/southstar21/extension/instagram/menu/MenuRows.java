@@ -315,6 +315,29 @@ final class MenuRows {
         if (message != null) Toast.makeText(settingsMenu.activity, Tr.t(message), Toast.LENGTH_SHORT).show();
     }
 
+    /** A setting's caution: a warning sign and why, on a light orange tint. */
+    private View caution(String text) {
+        Fluid.Palette p = settingsMenu.pal();
+        LinearLayout box = new LinearLayout(settingsMenu.activity);
+        box.setPaddingRelative(dp(10), dp(8), dp(12), dp(8));
+        android.graphics.drawable.GradientDrawable tint = new android.graphics.drawable.GradientDrawable();
+        tint.setCornerRadius(dp(14));
+        tint.setColor((p.warn & 0x00FFFFFF) | 0x1F000000);
+        box.setBackground(tint);
+        ImageView sign = new ImageView(settingsMenu.activity);
+        sign.setImageDrawable(PatchIcons.line("warning", p.warn, settingsMenu.density, 18));
+        box.addView(sign, new LinearLayout.LayoutParams(dp(18), dp(18)));
+        TextView why = Fluid.text(settingsMenu.activity, text, 13, p.text, Typeface.DEFAULT);
+        why.setLineSpacing(0, 1.1f);
+        LinearLayout.LayoutParams whyLp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
+        whyLp.setMarginStart(dp(8));
+        box.addView(why, whyLp);
+        LinearLayout.LayoutParams lp = matchWrap();
+        lp.topMargin = dp(8);
+        box.setLayoutParams(lp);
+        return box;
+    }
+
     View switchRow(BooleanSetting setting, String title, String summary, BooleanListener listener) {
         return switchRow(setting, title, summary, listener, null, 22, 0, true);
     }
@@ -329,8 +352,9 @@ final class MenuRows {
     View switchRow(BooleanSetting setting, String title, String summary, BooleanListener listener,
                            View lead, int leadDp, int indent, boolean menu) {
         LinearLayout row = settingsMenu.settingRow(lead, leadDp, indent);
-        row.addView(settingsMenu.labels(title, summary, false, menu ? setting : null),
-                new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        LinearLayout labels = settingsMenu.labels(title, summary, false, menu ? setting : null);
+        if (setting.caution != null && setting.cautionWhen.getAsBoolean()) labels.addView(caution(setting.caution));
+        row.addView(labels, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
 
         SpringSwitch toggle = new SpringSwitch(settingsMenu.activity, settingsMenu.dark, settingsMenu.pal().accent);
         toggle.setChecked(setting.get(), false);

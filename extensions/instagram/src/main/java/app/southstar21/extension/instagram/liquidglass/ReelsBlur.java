@@ -47,7 +47,9 @@ import java.util.WeakHashMap;
  * that copies the video can work. The reel still runs down behind the bar with its caption,
  * buttons and seek bar lifted above it and the zoom filling the page, and the strip is a plain
  * shade, but there is no frost, no video behind the status bar (Full screen) and no backdrop or
- * card above sheets: those are left as Instagram has them.
+ * card above sheets: those are left as Instagram has them. The solid bars have a Full
+ * screen of their own, which brings the TextureView player with it: then only the frost and the
+ * glass seek bar are left out.
  */
 @SuppressLint("NewApi")
 final class ReelsBlur {
@@ -325,7 +327,10 @@ final class ReelsBlur {
             return relaid;
         }
         active = true;
-        boolean fullScreen = !plain && LiquidGlassNavBarPatch.REELS_FULL_SCREEN.get();
+        boolean fullScreen = plain ? LiquidGlassNavBarPatch.solidFullScreen()
+                : LiquidGlassNavBarPatch.REELS_FULL_SCREEN.get();
+        // Whether the video can be copied: the solid bars only have the player for it with Full screen.
+        boolean copies = !plain || fullScreen;
         // Frosted strip off: the reel stays sharp behind the bar, with nothing recorded or blurred.
         boolean frost = plain || LiquidGlassNavBarPatch.REELS_FROSTED_STRIP.get();
         // An opened reel has no bar, but Instagram's own comment bar under it: the reel goes under
@@ -376,7 +381,7 @@ final class ReelsBlur {
         // Instagram's own shrink above the comments is still handed over to; only the card
         // (for sheets it leaves the reel full size under) is left out, a SurfaceView can't be cut
         // to its rounded shape.
-        int cardTop = plain ? -1 : cardSheetTop(sheetTop);
+        int cardTop = copies ? cardSheetTop(sheetTop) : -1;
         View shrunk = null;
         View shrunkPage = null;
         boolean shrunkPhotos = false;
@@ -430,10 +435,10 @@ final class ReelsBlur {
         // got, and as the video layout's background, which lies over the photos' pager: the
         // photo Instagram shrinks above the comments was hidden behind a black screen, and the
         // post looked as if it never shrank.
-        View owner = shrunk != null && !plain && !shrunkPhotos ? backdropOwner(shrunk, shrunkPage) : null;
+        View owner = shrunk != null && copies && !shrunkPhotos ? backdropOwner(shrunk, shrunkPage) : null;
         updateSheetBackdrop(pager, owner != null ? shrunk : null, owner, shrunkBy);
         // With no backdrop, the sheet's dimmer and the status bar's stay as Instagram has them.
-        fadeForSheet(shrunkBy, !plain && sheetTop >= 0);
+        fadeForSheet(shrunkBy, copies && sheetTop >= 0);
         smallBy = shrunkBy;
         // While Instagram shows the reel small above a sheet, the screen above the sheet is the
         // backdrop's, behind the clock too.

@@ -330,11 +330,14 @@ public final class Overlaps {
     private static BooleanSetting oursSwitch(Overlap o) {
         if (o.clash == null) return null;
         if (blurInstead(o)) return LiquidGlassNavBarPatch.reelsBlurSwitch();
+        boolean solid = LiquidGlassNavBarPatch.solidFullScreen();
         switch (o.clash.id) {
             case "fit_reel":
-                return LiquidGlassNavBarPatch.reelsBlurSwitch();
+                return solid ? LiquidGlassNavBarPatch.solidFullScreenSwitch()
+                        : LiquidGlassNavBarPatch.reelsBlurSwitch();
             case "match_frame_rate":
-                return LiquidGlassNavBarPatch.blurVideosSwitch();
+                return solid ? LiquidGlassNavBarPatch.solidFullScreenSwitch()
+                        : LiquidGlassNavBarPatch.blurVideosSwitch();
             default:
                 return LiquidGlassNavBarPatch.SETTINGS.enabled;
         }

@@ -64,7 +64,8 @@ final class ModalReels implements ViewTreeObserver.OnPreDrawListener, ViewTreeOb
     private static boolean on() {
         if (!LiquidGlassNavBarPatch.barActive()) return false;
         if (LiquidGlassNavBarPatch.solidNow()) {
-            return LiquidGlassNavBarPatch.EXTEND_CONTENT.get() && LiquidGlassNavBarPatch.SOLID_REELS.get();
+            return LiquidGlassNavBarPatch.solidFullScreen()
+                    || LiquidGlassNavBarPatch.EXTEND_CONTENT.get() && LiquidGlassNavBarPatch.SOLID_REELS.get();
         }
         return LiquidGlassNavBarPatch.effect(LiquidGlassNavBarPatch.REELS_BLUR)
                 && LiquidGlassNavBarPatch.BLUR_VIDEOS.get() && ReelsBlur.frostSupported();
