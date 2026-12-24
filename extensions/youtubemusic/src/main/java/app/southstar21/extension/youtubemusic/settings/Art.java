@@ -20,6 +20,7 @@ import java.util.List;
 import java.util.Map;
 
 import app.southstar21.extension.shared.settings.Fluid;
+import app.southstar21.extension.shared.settings.Tr;
 
 /**
  * A moving picture of a patch, at the top of its page (a header) or in an option's "?" sheet (a
@@ -261,9 +262,9 @@ abstract class Art extends View implements Changes {
         boolean own = setting == patch.master || patch.settings().contains(setting);
         if (!own) return;
         update(setting);
-        String value = setting.valueText();
-        say(setting == patch.master ? patch.title + "  " + (patch.master.get() ? "On" : "Off")
-                : setting.title + (value == null || value.isEmpty() ? "" : "  " + value));
+        String value = setting == patch.master ? (patch.master.get() ? "On" : "Off") : setting.valueText();
+        say(Tr.t(setting == patch.master ? patch.title : setting.title)
+                + (value == null || value.isEmpty() ? "" : "  " + Tr.t(value)));
     }
 
     /** Moves the springs to the values now; {@code setting} is what changed, or null at the start. */
@@ -274,6 +275,7 @@ abstract class Art extends View implements Changes {
     private String capsuleText = "";
     private final Runnable closeCapsule = () -> capsule.to(0f);
 
+    /** {@code s} is translated already, part by part: glued together it's in no table. */
     private void say(String s) {
         capsuleText = s;
         capsule.to(1f);
@@ -498,7 +500,7 @@ abstract class Art extends View implements Changes {
 
     /** A demo's caption: the value it shows, on a dark pill centered on {@code cy}. */
     private void drawCaption(Canvas c, float cy) {
-        String s = demoCaption();
+        String s = Tr.t(demoCaption());
         if (s.isEmpty()) return;
         text.setTextSize(15f);
         text.setTypeface(MEDIUM);

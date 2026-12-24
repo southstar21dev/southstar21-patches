@@ -2,6 +2,18 @@ extension {
     name = "extensions/youtubemusic.mpe"
 }
 
+// The settings menu's translations (i18n/), built into the shared kit's TrData.java: the strings this app's code has.
+val generateTranslations = tasks.register<TranslationsTask>("generateTranslations") {
+    source.set(rootProject.layout.projectDirectory.dir("i18n"))
+    withLanguages.set(true)
+    code.from("src/main/java", "../shared/src/main/java")
+}
+androidComponents {
+    onVariants { variant ->
+        variant.sources.java?.addGeneratedSourceDirectory(generateTranslations, TranslationsTask::output)
+    }
+}
+
 android {
     namespace = "app.southstar21.extension.youtubemusic"
 
@@ -22,6 +34,11 @@ android {
     testOptions {
         unitTests.isReturnDefaultValues = true
     }
+
+    // A report (see lint.yml), never a reason to stop a build.
+    lint {
+        abortOnError = false
+    }
 }
 
 dependencies {
@@ -30,7 +47,8 @@ dependencies {
 
 // The extension is plain Java. Kotlin's default stdlib dependency would add about 2.3 MB of
 // unused dex to the .mpe, so keep it off the classpath.
-configurations.configureEach {
+// Not off Android lint's own classpath: lint is written in Kotlin.
+configurations.matching { !it.name.contains("lint", ignoreCase = true) }.configureEach {
     exclude(group = "org.jetbrains.kotlin", module = "kotlin-stdlib")
     exclude(group = "org.jetbrains", module = "annotations")
 }

@@ -67,11 +67,13 @@ import app.southstar21.extension.instagram.settings.ActionSetting;
 import app.southstar21.extension.instagram.settings.BooleanSetting;
 import app.southstar21.extension.instagram.settings.ChoiceSetting;
 import app.southstar21.extension.instagram.settings.IntSetting;
+import app.southstar21.extension.instagram.settings.MenuLanguage;
 import app.southstar21.extension.instagram.settings.PatchSettings;
 import app.southstar21.extension.instagram.settings.Setting;
 import app.southstar21.extension.instagram.settings.Settings;
 import app.southstar21.extension.instagram.settings.StringSetting;
 import app.southstar21.extension.instagram.settings.TimeSetting;
+import app.southstar21.extension.shared.settings.Tr;
 
 /**
  * Full-screen southstar21 Patches menu.
@@ -254,21 +256,31 @@ public final class SettingsMenu {
     final MenuSheets sheets = new MenuSheets(this);
     final MenuUndo undoStack = new MenuUndo(this);
     final CrashLogs crashLogs = new CrashLogs(this);
+    final StylePages stylePages = new StylePages(this);
 
     private SettingsMenu(Activity activity) {
         this.activity = activity;
-        // The menu's switches and sliders follow the bar: glass with the Liquid Glass bar, solid
-        // with the solid one (or without the bar's patch).
-        Fluid.setControlStyle(() -> app.southstar21.extension.instagram.liquidglass.LiquidGlassNavBarPatch.isIncluded()
-                && !app.southstar21.extension.instagram.liquidglass.LiquidGlassNavBarPatch.solidChosen());
-        // And their color is the user's: Look's accent while Look is on, else the menu's blue.
-        android.content.Context appContext = activity.getApplicationContext();
-        Fluid.setAccentSource(() -> app.southstar21.extension.instagram.look.LookPatch.isIncluded()
-                && app.southstar21.extension.instagram.look.LookPatch.SETTINGS.enabled.get()
-                ? app.southstar21.extension.instagram.look.LookSettings.read(appContext).accent : 0);
+        // The phone's, Instagram's or the picked language, read again each time the menu opens.
+        app.southstar21.extension.instagram.settings.MenuLanguage.apply(activity);
         this.density = activity.getResources().getDisplayMetrics().density;
         int mode = activity.getResources().getConfiguration().uiMode & Configuration.UI_MODE_NIGHT_MASK;
-        this.dark = mode == Configuration.UI_MODE_NIGHT_YES;
+        boolean night = mode == Configuration.UI_MODE_NIGHT_YES;
+        this.dark = night;
+        // The menu's switches and sliders follow the bar: glass with the Liquid Glass bar, Material
+        // with an Expressive one, solid with the solid one (or without the bar's patch).
+        Fluid.setControlStyle(() -> app.southstar21.extension.instagram.liquidglass.LiquidGlassNavBarPatch.isIncluded()
+                && !app.southstar21.extension.instagram.liquidglass.LiquidGlassNavBarPatch.solidChosen());
+        // And their color is the user's: Look's accent while Look is on, else an Expressive bar's,
+        // else the menu's blue.
+        android.content.Context appContext = activity.getApplicationContext();
+        java.util.function.BooleanSupplier look = () -> app.southstar21.extension.instagram.look.LookPatch.isIncluded()
+                && app.southstar21.extension.instagram.look.LookPatch.SETTINGS.enabled.get();
+        Fluid.setAccentSource(() -> look.getAsBoolean()
+                ? app.southstar21.extension.instagram.look.LookSettings.read(appContext).accent
+                : app.southstar21.extension.instagram.liquidglass.ExpressiveColors.menuAccent(appContext, night));
+        app.southstar21.extension.instagram.liquidglass.ExpressiveColors.forgetControls();
+        Fluid.setMaterialControls(theme -> app.southstar21.extension.instagram.liquidglass.ExpressiveColors
+                .controls(appContext, theme, look.getAsBoolean()));
     }
 
     /**
@@ -335,7 +347,7 @@ public final class SettingsMenu {
         shell.addView(buildRoot(), new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.MATCH_PARENT));
         Fluid.mirrorText(shell);
-        dialog.setContentView(shell);
+        dialog.setContentView(app.southstar21.extension.shared.settings.Dims.inMenuDirection(shell));
         Window window = dialog.getWindow();
         if (window != null) {
             window.setLayout(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT);
@@ -772,7 +784,7 @@ public final class SettingsMenu {
 
     /** Which way a page slides in from: 1 from the right, -1 from the left when laid out right to left. */
     private float slide() {
-        return Dims.isRtl(activity) ? -1f : 1f;
+        return Dims.menuRtl(activity) ? -1f : 1f;
     }
 
     private boolean backQueued;
@@ -1179,12 +1191,25 @@ public final class SettingsMenu {
                 .withEndAction(() -> stash(below, lateUnder())).start();
     }
 
-    /** The kit's colors for this theme, made once. */
+    /** The kit's colors for this theme, made again only when a page is refreshed in place. */
     private Fluid.Palette palette;
 
     Fluid.Palette pal() {
         if (palette == null) palette = new Fluid.Palette(dark);
         return palette;
+    }
+
+    /** The style changed, and with it perhaps the menu's own color: read again the next time it's needed. */
+    void forgetColors() {
+        palette = null;
+        if (restartBar != null) addRestartButton(pal());
+    }
+
+    /** Refreshes the page if the menu's own color changed, e.g. with the color picked for the bar. */
+    void refreshColors() {
+        int was = pal().accent;
+        palette = null;
+        if (pal().accent != was) pages.postDelayed(this::refreshTop, 200);
     }
 
     /** The status bar's height: pages run on under it, behind their glass band. -1 until known. */
@@ -1253,7 +1278,7 @@ public final class SettingsMenu {
         ImageView icon = new ImageView(activity);
         icon.setImageDrawable(PatchIcons.line(kind, p.icon, density, 22, 2f));
         b.addView(icon, new FrameLayout.LayoutParams(dp(22), dp(22), Gravity.CENTER));
-        b.setContentDescription(description);
+        b.setContentDescription(Tr.t(description));
         b.setClickable(true);
         b.setFocusable(true);
         b.setOnClickListener(v -> {
@@ -1331,7 +1356,7 @@ public final class SettingsMenu {
 
         View back = close
                 ? topButton("close", "Close", this::close)
-                : topButton("back", backLabel != null ? "Back to " + backLabel : "Back", () -> {
+                : topButton("back", backLabel != null ? Tr.f("Back to %s", Tr.t(backLabel)) : "Back", () -> {
                     if (!pop()) close();
                 });
         bar.addView(back, new FrameLayout.LayoutParams(dp(44), dp(44), Gravity.START | Gravity.CENTER_VERTICAL));
@@ -1411,13 +1436,25 @@ public final class SettingsMenu {
 
         int searchable = searchIndex().size();
         if (searchable > 0) {
-            View search = searchPill("Search " + searchable + (searchable == 1 ? " setting" : " settings"));
+            View search = searchPill(Tr.n(searchable, "Search 1 setting", "Search %s settings"));
             LinearLayout.LayoutParams searchLp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(52));
             searchLp.topMargin = dp(14);
             list.addView(search, searchLp);
         }
 
-        // Community first, above the patches.
+        // How all of Instagram looks: what most open the menu for.
+        if (StylePages.available()) {
+            list.addView(homeHeading(null));
+            list.addView(stylePages.homeCard());
+        }
+
+        // The menu's language next, so it's found without reading the rest.
+        list.addView(homeHeading(null));
+        LinearLayout language = homeCard();
+        language.addView(languageRow());
+        list.addView(language);
+
+        // Community next, above the patches.
         list.addView(homeHeading("Community"));
         LinearLayout community = homeCard();
         community.addView(homeRow(PatchIcons.tile(Icons.Glyph.COMMUNITY, PURPLE, density, 34), true, "Community",
@@ -1434,8 +1471,10 @@ public final class SettingsMenu {
         community.addView(crashLogsRow());
         list.addView(community);
 
-        List<PatchSettings> patches = PatchRegistry.includedPatches();
-        if (patches.isEmpty()) {
+        // The ones that make up the look have their rows on the Style page.
+        List<PatchSettings> included = PatchRegistry.includedPatches(), patches = new ArrayList<>(included);
+        patches.removeAll(StylePages.patches());
+        if (included.isEmpty()) {
             list.addView(homeHeading(null));
             LinearLayout empty = homeCard();
             TextView message = Fluid.text(activity, "No patches with settings are included in this build.", 15, p.sub,
@@ -1443,10 +1482,10 @@ public final class SettingsMenu {
             message.setPadding(dp(20), dp(16), dp(20), dp(16));
             empty.addView(message);
             list.addView(empty);
-        } else {
+        } else if (!patches.isEmpty()) {
             int on = 0;
             for (PatchSettings patch : patches) if (patch.enabled.get()) on++;
-            list.addView(homeHeading("Installed patches"));
+            list.addView(homeHeading(patches.size() < included.size() ? "Other patches" : "Installed patches"));
             LinearLayout patchCard = homeCard();
             for (int i = 0; i < patches.size(); i++) {
                 PatchSettings patch = patches.get(i);
@@ -1463,8 +1502,9 @@ public final class SettingsMenu {
                 patchCard.addView(row);
             }
             list.addView(patchCard);
-            list.addView(homeFootnote(on + " of " + patches.size() + (patches.size() == 1 ? " patch" : " patches")
-                    + " on. Patches not selected in Morphe Manager aren't listed."));
+            list.addView(homeFootnote(Tr.f(patches.size() == 1
+                    ? "%1$s of %2$s patch on. Patches not selected in Morphe Manager aren't listed."
+                    : "%1$s of %2$s patches on. Patches not selected in Morphe Manager aren't listed.", on, patches.size())));
         }
 
         list.addView(homeHeading("Compatibility"));
@@ -1493,7 +1533,7 @@ public final class SettingsMenu {
         app.addView(performance);
         app.addView(homeDivider(false));
         app.addView(restartRow());
-        if (!patches.isEmpty()) {
+        if (!included.isEmpty()) {
             app.addView(homeDivider(false));
             app.addView(resetAllRow());
         }
@@ -1548,6 +1588,14 @@ public final class SettingsMenu {
                 () -> RestartSplash.restart(activity, Restart.SPLASH, restartForced || !restartChanged.isEmpty()));
     }
 
+    /** The Language row at the top of Home: the menu's language, picked in a sheet. Instagram keeps its own. */
+    View languageRow() {
+        Fluid.Palette p = pal();
+        return homeRow(PatchIcons.line("globe", p.icon, density, 22), false, "Language", null,
+                sheets.languageLabelWithFlag(MenuLanguage.choice()), p.text, true,
+                () -> sheets.showLanguages(this::replaceTopFading));
+    }
+
     /** The App card's reset row, on Home and in search. */
     View resetAllRow() {
         Fluid.Palette p = pal();
@@ -1584,7 +1632,7 @@ public final class SettingsMenu {
             int overlaps = Overlaps.now(source).size();
             int left = Overlaps.toPick(source);
             if (left > 0) {
-                summary = left == 1 ? "1 overlap to pick" : left + " overlaps to pick";
+                summary = Tr.n(left, "1 overlap to pick", "%s overlaps to pick");
                 count = String.valueOf(left);
             } else {
                 summary = overlaps == 0 ? "Nothing overlaps" : "All picked";
@@ -1611,7 +1659,7 @@ public final class SettingsMenu {
             space.setLayoutParams(new LinearLayout.LayoutParams(1, dp(20)));
             return space;
         }
-        TextView t = Fluid.text(activity, title, 14, pal().sub, Fluid.SEMIBOLD);
+        TextView t = Fluid.text(activity, title, 14, pal().heading, Fluid.SEMIBOLD);
         // The list is inset 16dp already: 30dp from the screen's edge.
         t.setPadding(dp(14), dp(24), dp(14), dp(8));
         return t;
@@ -1650,7 +1698,7 @@ public final class SettingsMenu {
      * name in plain words, and under it its value in the accent or else a grey line. Its tile flies
      * into the page it opens.
      */
-    private View homeRow(android.graphics.drawable.Drawable iconDrawable, boolean tile, String title, String sub,
+    View homeRow(android.graphics.drawable.Drawable iconDrawable, boolean tile, String title, String sub,
                          String value, int titleColor, boolean chevron, Runnable onClick) {
         return homeRow(iconDrawable, tile, title, false, false, sub, value, titleColor, chevron, onClick);
     }
@@ -1659,7 +1707,7 @@ public final class SettingsMenu {
      * A home row, with a "Beta" badge after its name when {@code beta}, and an orange dot when
      * something of it {@code stopped} working.
      */
-    private View homeRow(android.graphics.drawable.Drawable iconDrawable, boolean tile, String title, boolean beta,
+    View homeRow(android.graphics.drawable.Drawable iconDrawable, boolean tile, String title, boolean beta,
                          boolean stopped, String sub, String value, int titleColor, boolean chevron, Runnable onClick) {
         Fluid.Palette p = pal();
         LinearLayout row = new LinearLayout(activity);
@@ -1732,7 +1780,7 @@ public final class SettingsMenu {
         LinearLayout.LayoutParams wordsLp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
         wordsLp.setMarginStart(dp(10));
         pill.addView(words, wordsLp);
-        pill.setContentDescription(hint);
+        pill.setContentDescription(Tr.t(hint));
         pill.setClickable(true);
         pill.setOnClickListener(v -> {
             if (!animating) push(searchPage::buildSearchPage, true);
@@ -1746,6 +1794,7 @@ public final class SettingsMenu {
     /** Builds the page on top again in place, scrolled where it was. */
     void refreshTop() {
         if (animating || stack.isEmpty() || pages.getChildCount() == 0) return;
+        palette = null;
         View old = pages.getChildAt(pages.getChildCount() - 1);
         View fresh = stack.peek().build();
         int index = pages.indexOfChild(old);
@@ -1925,10 +1974,22 @@ public final class SettingsMenu {
         labels.addView(restartSummary);
         bar.addView(labels, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
 
+        restartBar = bar;
+        addRestartButton(kit);
+        return glass;
+    }
+
+    /** The restart banner's row, and its button. */
+    private LinearLayout restartBar;
+    private View restartButton;
+
+    /** The banner's button in the menu's color, in place of the one before. */
+    private void addRestartButton(Fluid.Palette kit) {
+        if (restartButton != null) restartBar.removeView(restartButton);
         TextView[] restart = new TextView[1];
         restart[0] = Fluid.button(activity, kit, "Restart", true, () -> {
             // Answers the tap at once: the button says what's happening before the app closes.
-            restart[0].setText("Restarting");
+            restart[0].setText(Tr.t("Restarting"));
             restart[0].setEnabled(false);
             restart[0].postDelayed(() -> RestartSplash.restart(activity, Restart.SPLASH), 120);
         });
@@ -1936,8 +1997,8 @@ public final class SettingsMenu {
         restart[0].setPadding(dp(22), 0, dp(22), 0);
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dp(46));
         lp.setMarginStart(dp(10));
-        bar.addView(restart[0], lp);
-        return glass;
+        restartBar.addView(restart[0], lp);
+        restartButton = restart[0];
     }
 
     /** For changes that can't be undone by switching back, like a reset: the banner stays. */
@@ -1962,17 +2023,32 @@ public final class SettingsMenu {
         updateRestartBanner();
     }
 
+    /** Runs {@code change} and notes what it did to {@code settings}, for the restart banner. */
+    void tracked(List<Setting> settings, Runnable change) {
+        Map<Setting, Object> before = MenuUndo.restartValues(settings);
+        change.run();
+        for (Map.Entry<Setting, Object> e : before.entrySet()) {
+            trackChange(e.getKey(), e.getValue(), currentValue(e.getKey()));
+        }
+    }
+
+    boolean closed() {
+        return closed;
+    }
+
     boolean bannerShown;
 
     private void updateRestartBanner() {
         int count = restartChanged.size();
         boolean show = restartForced || count > 0;
         if (count > 0) {
-            restartTitle.setText(count == 1 ? "1 change waits for a restart" : count + " changes wait for a restart");
-            restartSummary.setText(TextUtils.join(", ", restartChanged.values()));
+            restartTitle.setText(Tr.n(count, "1 change waits for a restart", "%s changes wait for a restart"));
+            List<String> changedNames = new ArrayList<>();
+            for (String name : restartChanged.values()) changedNames.add(Tr.t(name));
+            restartSummary.setText(TextUtils.join(", ", changedNames));
         } else {
-            restartTitle.setText("Restart required");
-            restartSummary.setText("Some changes apply after Instagram restarts.");
+            restartTitle.setText(Tr.t("Restart required"));
+            restartSummary.setText(Tr.t("Some changes apply after Instagram restarts."));
         }
         // Only a change of state restarts the animation: asking again while it fades out
         // (a reset tracks several settings in a row) must not cut it short.
@@ -2018,14 +2094,14 @@ public final class SettingsMenu {
         return cardView;
     }
 
-    /** A small grey heading over a card; a gap when there's no title. */
+    /** A small heading over a card; a gap when there's no title. */
     View sectionHeader(String title) {
         if (TextUtils.isEmpty(title)) {
             View space = new View(activity);
             space.setLayoutParams(new LinearLayout.LayoutParams(1, dp(20)));
             return space;
         }
-        TextView header = Fluid.text(activity, title, 14, pal().sub, Fluid.SEMIBOLD);
+        TextView header = Fluid.text(activity, title, 14, pal().heading, Fluid.SEMIBOLD);
         header.setPadding(dp(14), dp(24), dp(14), dp(8));
         return header;
     }
@@ -2088,7 +2164,7 @@ public final class SettingsMenu {
     }
 
     /** {@code head} (a name, or a name with its badge) with the "Stopped working" dot after it. */
-    private View withStoppedDot(View head) {
+    View withStoppedDot(View head) {
         LinearLayout line;
         if (head instanceof LinearLayout) {
             line = (LinearLayout) head;
@@ -2241,7 +2317,7 @@ public final class SettingsMenu {
         if (masterRow == null || masterPatch == null) return;
         View sub = masterRow.findViewWithTag(Fluid.ON_BAR_STATE);
         if (sub == null) sub = masterRow.findViewWithTag("row_sub");
-        if (sub instanceof TextView) ((TextView) sub).setText(masterPatch.stateWord());
+        if (sub instanceof TextView) ((TextView) sub).setText(Tr.t(masterPatch.stateWord()));
     }
 
     /** Rows whose setting only does something in some state, for {@link #refreshApplies}. */
@@ -2297,7 +2373,7 @@ public final class SettingsMenu {
         ImageView help = new ImageView(activity);
         help.setImageDrawable(LineIcons.drawable(activity, "help", pal().sub, 18));
         help.setScaleType(ImageView.ScaleType.CENTER);
-        help.setContentDescription("What " + title + " does");
+        help.setContentDescription(Tr.f("What %s does", Tr.t(title)));
         help.setTag(HELP_TAG);
         PatchSettings patch = helpPatch;
         help.setOnClickListener(v -> sheets.showHelp(patch, setting));
@@ -2432,7 +2508,12 @@ public final class SettingsMenu {
         if (":00".equals(setting.unit)) return TimeSetting.format(value * 60);
         // Units like "%" or "×" go straight after the number.
         boolean attached = "%".equals(setting.unit) || setting.unit.startsWith(":") || "×".equals(setting.unit);
-        return attached ? value + setting.unit : value + " " + setting.unit;
+        return attached ? value + setting.unit : value + " " + unitWord(setting.unit);
+    }
+
+    /** A unit in the menu's language: minutes and seconds are words, dp stays dp. */
+    public static String unitWord(String unit) {
+        return "min".equals(unit) ? Tr.t("min") : "s".equals(unit) ? Tr.t("s") : unit;
     }
 
     int dp(int value) {

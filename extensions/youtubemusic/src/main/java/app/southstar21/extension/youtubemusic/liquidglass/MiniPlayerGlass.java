@@ -29,6 +29,7 @@ import java.util.ArrayList;
 
 import app.southstar21.extension.youtubemusic.Res;
 import app.southstar21.extension.youtubemusic.player.PlayerTweaksPatch;
+import app.southstar21.extension.shared.settings.Tr;
 
 /**
  * Docks YouTube Music's mini player right of the tab bar (see {@link Dock}): its round album
@@ -228,18 +229,34 @@ final class MiniPlayerGlass implements ViewTreeObserver.OnPreDrawListener {
         }
         page.getViewTreeObserver().addOnPreDrawListener(this);
         page.getViewTreeObserver().addOnGlobalLayoutListener(layoutListener);
-        page.addOnAttachStateChangeListener(new View.OnAttachStateChangeListener() {
-            @Override
-            public void onViewAttachedToWindow(View v) {
-                v.getViewTreeObserver().addOnPreDrawListener(MiniPlayerGlass.this);
-                v.getViewTreeObserver().addOnGlobalLayoutListener(layoutListener);
-            }
+        page.addOnAttachStateChangeListener(attachListener);
+    }
 
-            @Override
-            public void onViewDetachedFromWindow(View v) {
-                v.getViewTreeObserver().removeOnPreDrawListener(MiniPlayerGlass.this);
-            }
-        });
+    private final View.OnAttachStateChangeListener attachListener = new View.OnAttachStateChangeListener() {
+        @Override
+        public void onViewAttachedToWindow(View v) {
+            v.getViewTreeObserver().addOnPreDrawListener(MiniPlayerGlass.this);
+            v.getViewTreeObserver().addOnGlobalLayoutListener(layoutListener);
+        }
+
+        @Override
+        public void onViewDetachedFromWindow(View v) {
+            v.getViewTreeObserver().removeOnPreDrawListener(MiniPlayerGlass.this);
+            v.getViewTreeObserver().removeOnGlobalLayoutListener(layoutListener);
+        }
+    };
+
+    boolean isOn(View page) {
+        return this.page == page;
+    }
+
+    /** Takes its glass off the page: a new tab bar on the same page brings a new one. */
+    void remove() {
+        page.removeOnAttachStateChangeListener(attachListener);
+        page.getViewTreeObserver().removeOnPreDrawListener(this);
+        page.getViewTreeObserver().removeOnGlobalLayoutListener(layoutListener);
+        if (chip.getParent() instanceof ViewGroup) ((ViewGroup) chip.getParent()).removeView(chip);
+        if (page.getBackground() == background) page.setBackground(background.takeOriginal());
     }
 
     /**
@@ -302,7 +319,7 @@ final class MiniPlayerGlass implements ViewTreeObserver.OnPreDrawListener {
             }
             return false;
         });
-        button.setContentDescription(description);
+        button.setContentDescription(Tr.t(description));
         button.setOnClickListener(click);
         button.setLayoutParams(new android.widget.LinearLayout.LayoutParams(dp(BUTTON_SIZE_DP), dp(BUTTON_SIZE_DP)));
         return button;
@@ -381,6 +398,8 @@ final class MiniPlayerGlass implements ViewTreeObserver.OnPreDrawListener {
     private void adoptBackground() {
         Drawable current = page.getBackground();
         if (current == background) return;
+        // Another one's glass on the same page: wrapped, the two would draw each other for good.
+        if (current instanceof MiniPlayerBackground) current = ((MiniPlayerBackground) current).takeOriginal();
         background.setOriginal(current);
         page.setBackground(background);
     }
@@ -892,7 +911,7 @@ final class MiniPlayerGlass implements ViewTreeObserver.OnPreDrawListener {
         }
         boolean playing = isPlaying();
         playGlyph.setKind(playing ? MiniPlayerGlyph.PAUSE : MiniPlayerGlyph.PLAY);
-        playButton.setContentDescription(playing ? pauseLabel : playLabel);
+        playButton.setContentDescription(Tr.t(playing ? pauseLabel : playLabel));
         // The chip is laid out at its parent's top left; the translation places it over the
         // capsule, following the page as it slides.
         float px = page.getLeft() + page.getTranslationX(), py = page.getTop() + page.getTranslationY();
@@ -1178,6 +1197,7 @@ final class MiniPlayerGlass implements ViewTreeObserver.OnPreDrawListener {
             text.setSpan(new ForegroundColorSpan(0xA6FFFFFF), start, text.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
             text.setSpan(new RelativeSizeSpan(13f / 14f), start, text.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
         }
+        // The song's own words, never the menu's translations of them.
         chipText.setText(text);
         chipText.setContentDescription(TextUtils.isEmpty(subtitle) ? title : title + ", " + subtitle);
         onTitleChanged();

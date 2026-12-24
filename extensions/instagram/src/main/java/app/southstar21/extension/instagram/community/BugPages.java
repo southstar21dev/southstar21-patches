@@ -52,6 +52,7 @@ import app.southstar21.extension.shared.settings.SpringSwitch;
 import app.southstar21.extension.instagram.ui.StoppedNote;
 import app.southstar21.extension.instagram.Health;
 import app.southstar21.extension.instagram.Crashes;
+import app.southstar21.extension.shared.settings.Tr;
 
 /**
  * Bug reports in the settings menu (row K of the boards): Report a bug with your reports, the
@@ -236,7 +237,7 @@ final class BugPages {
         LinearLayout privacy = ui.card();
         String since = Sheets.since();
         LinearLayout policy = ui.iconRow(Ui.SHIELD, ui.text1, "Privacy policy", ui.text1,
-                (since.isEmpty() ? "Agreed." : "Agreed" + since + ".") + " What a report sends and keeps.",
+                (since.isEmpty() ? Tr.t("Agreed. What a report sends and keeps.") : Tr.f("Agreed on %s. What a report sends and keeps.", since)),
                 pillAndChevron(ui.pill("Agreed", Ui.GREEN)));
         policy.setOnClickListener(v -> sheets.policy(null));
         privacy.addView(policy);
@@ -300,7 +301,7 @@ final class BugPages {
             if (i != null && (preview || openFilter == null || i.labels.contains(openFilter))) items.add(i);
         }
         if (items.isEmpty()) {
-            TextView none = ui.text(openFilter != null && !preview ? "No open issues for " + openFilter + "."
+            TextView none = ui.text(openFilter != null && !preview ? Tr.f("No open issues for %s.", openFilter)
                     : "No open bugs right now.", 14, ui.text2, false);
             none.setGravity(Gravity.CENTER);
             none.setPadding(ui.dp(24), ui.dp(22), ui.dp(24), ui.dp(22));
@@ -316,8 +317,8 @@ final class BugPages {
         if (!preview && items.size() > shown) {
             int next = Math.min(OPEN_PAGE, items.size() - shown);
             card.addView(ui.hairline(Ui.indent(false)));
-            LinearLayout more = ui.iconRow(null, 0, "Show " + next + " more", ui.ink,
-                    (items.size() - shown) + " more of these", null);
+            LinearLayout more = ui.iconRow(null, 0, Tr.f("Show %s more", next), ui.ink,
+                    Tr.f("%s more of these", items.size() - shown), null);
             more.setOnClickListener(v -> {
                 openShown += OPEN_PAGE;
                 fillOpen(card, false);
@@ -327,7 +328,7 @@ final class BugPages {
         if (preview && items.size() > shown) {
             card.addView(ui.hairline(Ui.indent(false)));
             int all = Math.max(openList.total, items.size());
-            LinearLayout more = ui.iconRow(null, 0, "See all " + all + " open issues", ui.ink, null,
+            LinearLayout more = ui.iconRow(null, 0, Tr.f("See all %s open issues", all), ui.ink, null,
                     ui.chevron());
             more.setOnClickListener(v -> openIssues());
             card.addView(more);
@@ -339,7 +340,7 @@ final class BugPages {
         Bugs.Report mine = myReportFor(issue.number);
         View end = mine != null ? pillAndChevron(ui.pill("Yours", Ui.ACCENT)) : endIcon("external");
         LinearLayout row = ui.iconRow(null, 0, nonEmpty(issue.title, "Untitled"), ui.text1, issueMeta(issue), end);
-        row.setContentDescription("Issue " + issue.number + ": " + issue.title + (mine != null ? ", yours" : ""));
+        row.setContentDescription(Tr.f(mine != null ? "Issue %1$s: %2$s, yours" : "Issue %1$s: %2$s", issue.number, issue.title));
         row.setOnClickListener(v -> {
             if (mine != null) openReport(mine);
             else if (!TextUtils.isEmpty(issue.url)) sheets.openUrl(issue.url);
@@ -417,7 +418,7 @@ final class BugPages {
         LinearLayout github = ui.card();
         LinearLayout search = ui.iconRow(Ui.SEARCH, ui.text1, "Search them on GitHub", ui.text1,
                 openList != null && openList.total > openList.items.size()
-                        ? "Here are the newest " + openList.items.size() + " of " + openList.total + "."
+                        ? Tr.f("Here are the newest %1$s of %2$s.", openList.items.size(), openList.total)
                         : "With GitHub's own search and filters.", endIcon("external"));
         search.setOnClickListener(v -> sheets.openUrl(openList != null && !TextUtils.isEmpty(openList.url)
                 ? openList.url : Bugs.knownUrl(null)));
@@ -433,7 +434,7 @@ final class BugPages {
         t.setPadding(ui.dp(14), 0, ui.dp(14), 0);
         t.setBackground(Fluid.pill(on ? Ui.ACCENT : ui.field));
         t.setClickable(true);
-        t.setContentDescription(label + (on ? ", shown" : ""));
+        t.setContentDescription(Tr.t(label) + (on ? Tr.t(", shown") : ""));
         t.setOnClickListener(v -> {
             if (!on) onClick.run();
         });
@@ -556,7 +557,7 @@ final class BugPages {
             case OPEN:
                 return ui.pill("Open", Ui.ACCENT);
             case FIXED:
-                return ui.pill(TextUtils.isEmpty(r.fixedIn) ? "Fixed" : "Fixed in " + bare(r.fixedIn), Ui.GREEN);
+                return ui.pill(TextUtils.isEmpty(r.fixedIn) ? "Fixed" : Tr.f("Fixed in %s", bare(r.fixedIn)), Ui.GREEN);
             case CLOSED:
                 return ui.pill("Closed", GREY);
             case REJECTED:
@@ -640,7 +641,7 @@ final class BugPages {
                 Bugs.Report now2 = current(id);
                 if (body == null || now2 == null || !body.isAttachedToWindow()) return;
                 TextView big = bigTitles.get(id);
-                if (big != null) big.setText(nonEmpty(now2.title, "Untitled"));
+                if (big != null) big.setText(Tr.t(nonEmpty(now2.title, "Untitled")));
                 fillReport(body, now2);
             }));
         } catch (Throwable t) {
@@ -708,14 +709,14 @@ final class BugPages {
                     "It wasn't put on GitHub, so it stays private. Only you see it, here.", true));
         } else {
             String when = r.published > 0 ? dayTime(r.published) : "";
-            if (r.published > 0 && r.published - r.created > 120_000) when += ", after a quick check";
-            steps.addView(step(true, Ui.GREEN, r.issue > 0 ? "On GitHub as #" + r.issue : "On GitHub", when, false));
+            if (r.published > 0 && r.published - r.created > 120_000) when = Tr.f("%s, after a quick check", when);
+            steps.addView(step(true, Ui.GREEN, r.issue > 0 ? Tr.f("On GitHub as #%s", r.issue) : "On GitHub", when, false));
         }
         if (state == Bugs.State.FIXED) {
-            steps.addView(step(true, Ui.GREEN, TextUtils.isEmpty(r.fixedIn) ? "Fixed" : "Fixed in " + vName(r.fixedIn),
-                    r.closed > 0 ? day(r.closed) + ", issue closed" : "Issue closed", true));
+            steps.addView(step(true, Ui.GREEN, TextUtils.isEmpty(r.fixedIn) ? "Fixed" : Tr.f("Fixed in %s", vName(r.fixedIn)),
+                    r.closed > 0 ? Tr.f("%s, issue closed", day(r.closed)) : "Issue closed", true));
         } else if (state == Bugs.State.CLOSED) {
-            steps.addView(step(true, GREY, "Closed", r.closed > 0 ? day(r.closed) + ", without a fix in a release"
+            steps.addView(step(true, GREY, "Closed", r.closed > 0 ? Tr.f("%s, without a fix in a release", day(r.closed))
                     : "Without a fix in a release", true));
         } else if (state != Bugs.State.REJECTED) {
             steps.addView(step(false, Ui.GREEN, "Fixed", "You'll see it here when it's in a release", true));
@@ -774,7 +775,7 @@ final class BugPages {
         LinearLayout words = new LinearLayout(ui.activity);
         words.setOrientation(LinearLayout.VERTICAL);
         words.setPaddingRelative(ui.dp(12), 0, 0, 0);
-        words.addView(ui.text(TextUtils.isEmpty(r.fixedIn) ? "Fixed" : "Fixed in " + vName(r.fixedIn), 15, ink, true));
+        words.addView(ui.text(TextUtils.isEmpty(r.fixedIn) ? "Fixed" : Tr.f("Fixed in %s", vName(r.fixedIn)), 15, ink, true));
         TextView how = ui.text("Update the patches in Morphe Manager, then patch Instagram again.", 13, ink, false);
         how.setPadding(0, ui.dp(3), 0, 0);
         words.addView(how);
@@ -821,10 +822,10 @@ final class BugPages {
         LinearLayout box = new LinearLayout(ui.activity);
         box.setOrientation(LinearLayout.VERTICAL);
         box.setPadding(0, ui.dp(6), 0, ui.dp(6));
-        SpannableStringBuilder who = new SpannableStringBuilder(nonEmpty(reply.author, "Someone on GitHub"));
+        SpannableStringBuilder who = new SpannableStringBuilder(nonEmpty(reply.author, Tr.t("Someone on GitHub")));
         if (reply.owner) {
             int at = who.length();
-            who.append(" developer");
+            who.append(" ").append(Tr.t("developer"));
             who.setSpan(new android.text.style.ForegroundColorSpan(ui.text3), at, who.length(), 0);
         }
         TextView name = ui.text("", 12, ui.text2, true);
@@ -958,9 +959,11 @@ final class BugPages {
             boolean clock24 = android.text.format.DateFormat.is24HourFormat(ui.activity);
             String when = StoppedNote.when(crashes.get(0).time, System.currentTimeMillis(), clock24);
             crash.addView(ui.infoRow("warning", ui.text1, crashes.size() == 1 ? "Crash attached"
-                    : crashes.size() + " crashes attached", ui.text1, "Instagram closed " + when
-                    + (crashes.size() > 1 ? " (the latest)" : "") + ". Where it crashed goes with this report, under "
-                    + "What stopped working. Switch that off below to leave it out.", null));
+                    : Tr.f("%s crashes attached", crashes.size()), ui.text1, Tr.f(crashes.size() > 1
+                    ? "Instagram closed %s (the latest). Where it crashed goes with this report, under What stopped "
+                    + "working. Switch that off below to leave it out."
+                    : "Instagram closed %s. Where it crashed goes with this report, under What stopped working. "
+                    + "Switch that off below to leave it out.", when), null));
             list.addView(crash, topMargin(12));
         }
 
@@ -1073,8 +1076,8 @@ final class BugPages {
         action.setPaddingRelative(ui.dp(10), 0, ui.dp(2), 0);
         box.addView(action);
         box.addView(ui.iconView(Ui.CHEVRON, ui.ink, 14));
-        box.setContentDescription(chosen ? "The patch it's about: " + patchLabel(f.patch) + ". Change it."
-                : "Choose the patch it's about. Required.");
+        box.setContentDescription(chosen ? Tr.f("The patch it's about: %s. Change it.", patchLabel(f.patch))
+                : Tr.t("Choose the patch it's about. Required."));
         box.setOnClickListener(v -> pickPatch(f));
         Fluid.press(box, 0.98f, 0.98f);
         block.addView(box, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
@@ -1129,7 +1132,7 @@ final class BugPages {
         block.addView(name);
 
         EditText e = new EditText(ui.activity);
-        e.setHint(hint);
+        e.setHint(Tr.t(hint));
         e.setTextColor(ui.text1);
         e.setHintTextColor(ui.text3);
         e.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15);
@@ -1158,7 +1161,7 @@ final class BugPages {
             e.setTextCursorDrawable(cursor);
         }
         e.setText(value);
-        e.setContentDescription(label);
+        e.setContentDescription(Tr.t(label));
         block.addView(e, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.WRAP_CONTENT));
 
@@ -1218,7 +1221,7 @@ final class BugPages {
         found.setLineSpacing(0, 1.2f);
         box.addView(found);
         if (f.others.isEmpty()) {
-            found.setText("No other patch sets found.");
+            found.setText(Tr.t("No other patch sets found."));
             TextView sub = ui.text("Like Piko or HushGram. Nothing about other patches is sent.", 13, ui.text2,
                     false);
             sub.setPadding(0, ui.dp(4), 0, 0);
@@ -1226,7 +1229,7 @@ final class BugPages {
             block.addView(box);
             return;
         }
-        found.setText(foundLine(f.others));
+        found.setText(Tr.t(foundLine(f.others)));
 
         if (f.sendOthers == null) {
             TextView ask = ui.text(f.others.size() == 1 ? "Send the settings you changed in it?"
@@ -1289,7 +1292,7 @@ final class BugPages {
                 note.addView(i);
                 TextView t = ui.text("", 13, ink, false);
                 t.setLineSpacing(0, 1.2f);
-                t.setText(clash);
+                t.setText(Tr.t(clash));
                 t.setPaddingRelative(ui.dp(10), 0, 0, 0);
                 note.addView(t, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
                 block.addView(note, topMargin(10));
@@ -1315,16 +1318,12 @@ final class BugPages {
 
     /** "2 found in this Instagram: Piko and HushGram. They can cause bugs that look like mine." */
     private CharSequence foundLine(List<Diagnostics.OtherSet> sets) {
-        SpannableStringBuilder s = new SpannableStringBuilder(sets.size() == 1 ? "Found in this Instagram: "
-                : sets.size() + " found in this Instagram: ");
-        for (int i = 0; i < sets.size(); i++) {
-            if (i > 0) s.append(i == sets.size() - 1 ? " and " : ", ");
-            int at = s.length();
-            s.append(nonEmpty(sets.get(i).name, "another patch set"));
-            s.setSpan(new StyleSpan(Typeface.BOLD), at, s.length(), 0);
-        }
-        s.append(sets.size() == 1 ? ". It can cause bugs that look like mine." : ". They can cause bugs that look like mine.");
-        return s;
+        List<String> names = new ArrayList<>();
+        for (Diagnostics.OtherSet set : sets) names.add(nonEmpty(set.name, Tr.t("another patch set")));
+        return Tr.bold(sets.size() == 1
+                ? Tr.f("Found in this Instagram: %s. It can cause bugs that look like mine.", Tr.list(names))
+                : Tr.f("%1$s found in this Instagram: %2$s. They can cause bugs that look like mine.", sets.size(),
+                Tr.list(names)), names);
     }
 
     /** The settings known to clash, in bold, and what to try: null when none does. */
@@ -1333,19 +1332,18 @@ final class BugPages {
         for (Diagnostics.OtherSet set : sets) {
             if (set.settings == null) continue;
             for (String[] s : set.settings) {
-                if (s != null && s.length > 2 && "clash".equals(s[2])) names.add(set.name + "'s " + s[0]);
+                if (s != null && s.length > 2 && "clash".equals(s[2])) names.add(Tr.f("%1$s's %2$s", set.name, Tr.t(s[0])));
             }
         }
         if (names.isEmpty()) return null;
-        String what = names.size() == 1 ? names.get(0)
-                : names.size() == 2 ? names.get(0) + " and " + names.get(1)
-                : names.get(0) + ", " + names.get(1) + " and " + (names.size() - 2) + " more";
+        String what = names.size() <= 2 ? Tr.list(names)
+                : Tr.list(java.util.Arrays.asList(names.get(0), names.get(1), Tr.f("%s more", names.size() - 2)));
         boolean one = names.size() == 1;
-        SpannableStringBuilder s = new SpannableStringBuilder(what + (one ? " is" : " are")
-                + " known to clash with these patches.");
+        String bold = Tr.f(one ? "%s is known to clash with these patches." : "%s are known to clash with these patches.", what);
+        SpannableStringBuilder s = new SpannableStringBuilder(bold);
         s.setSpan(new StyleSpan(Typeface.BOLD), 0, s.length(), 0);
-        s.append(one ? " Turn it off and check again before sending; it may be the whole bug."
-                : " Turn them off and check again before sending; they may be the whole bug.");
+        s.append(" ").append(Tr.t(one ? "Turn it off and check again before sending; it may be the whole bug."
+                : "Turn them off and check again before sending; they may be the whole bug."));
         return s;
     }
 
@@ -1360,8 +1358,8 @@ final class BugPages {
         int changed = set.settings != null ? set.settings.size() : 0;
         int clashes = safeInt(set::clashes);
         String sub = clashes > 0
-                ? changed + " changed, " + clashes + " known to clash"
-                : changed == 1 ? "1 changed setting" : changed + " changed settings";
+                ? Tr.f("%1$s changed, %2$s known to clash", changed, clashes)
+                : Tr.n(changed, "1 changed setting", "%s changed settings");
         TextView s = ui.line(sub, 13, ui.text2, false);
         s.setPadding(0, ui.dp(2), 0, 0);
         words.addView(s);
@@ -1371,7 +1369,7 @@ final class BugPages {
         row.addView(chip("See", () -> seeSet(set)), seeLp);
         SpringSwitch toggle = new SpringSwitch(ui.activity, ui.dark, ui.p.accent);
         toggle.setChecked(set.sent, false);
-        toggle.setContentDescription("Send " + set.name + "'s settings");
+        toggle.setContentDescription(Tr.f("Send %s's settings", set.name));
         toggle.setListener(on -> set.sent = on);
         LinearLayout.LayoutParams toggleLp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT,
                 ViewGroup.LayoutParams.WRAP_CONTENT);
@@ -1382,9 +1380,9 @@ final class BugPages {
 
     /** What's sent of a patch set: its changed settings, the ones known to clash marked. */
     private void seeSet(Diagnostics.OtherSet set) {
-        LinearLayout card = sheets.sheetCard(set.name + ": what's sent");
-        card.addView(sheets.centeredNote("Read from " + set.name + "'s settings in this Instagram. Settings left as "
-                + "they came aren't listed.", 14, 6));
+        LinearLayout card = sheets.sheetCard(Tr.f("%s: what's sent", set.name));
+        card.addView(sheets.centeredNote(Tr.f("Read from %s's settings in this Instagram. Settings left as "
+                + "they came aren't listed.", set.name), 14, 6));
         LinearLayout panel = ui.panel();
         panel.setPadding(0, ui.dp(4), 0, ui.dp(4));
         List<String[]> rows = set.settings != null ? set.settings : new ArrayList<>();
@@ -1460,8 +1458,8 @@ final class BugPages {
         buttons.addView(files, new LinearLayout.LayoutParams(0, ui.dp(44), 1f));
         card.addView(buttons, topMargin(14));
 
-        TextView limits = ui.text("Up to " + Bugs.MAX_SHOTS + ", " + (Bugs.MAX_SHOT_BYTES / (1024 * 1024))
-                + " MB each. They're posted on the issue, so they're public: crop out names and faces.", 12, ui.text2,
+        TextView limits = ui.text(Tr.f("Up to %1$s, %2$s MB each. They're posted on the issue, so they're public: crop out names and faces.",
+                Bugs.MAX_SHOTS, Bugs.MAX_SHOT_BYTES / (1024 * 1024)), 12, ui.text2,
                 false);
         limits.setLineSpacing(0, 1.2f);
         limits.setPadding(0, ui.dp(12), 0, 0);
@@ -1498,7 +1496,7 @@ final class BugPages {
         remove.setBackground(ui.round(0x8C14141E, ui.dp(11)));
         remove.addView(ui.iconView(Ui.CLOSE, Color.WHITE, 12), new FrameLayout.LayoutParams(ui.dp(12), ui.dp(12),
                 Gravity.CENTER));
-        remove.setContentDescription("Remove " + nonEmpty(shot.name, "screenshot"));
+        remove.setContentDescription(Tr.f("Remove %s", nonEmpty(shot.name, Tr.t("screenshot"))));
         remove.setOnClickListener(v -> {
             f.shots.remove(shot);
             List<Attachments.Shot> gone = new ArrayList<>();
@@ -1528,7 +1526,7 @@ final class BugPages {
         frame.setBackground(dashed);
         frame.addView(ui.iconView(Ui.PLUS_SMALL, ui.text3, 24), new FrameLayout.LayoutParams(ui.dp(24), ui.dp(24),
                 Gravity.CENTER));
-        frame.setContentDescription("Add a screenshot");
+        frame.setContentDescription(Tr.t("Add a screenshot"));
         frame.setOnClickListener(v -> pick(card, f, true));
         Fluid.press(frame, 0.97f, 0.97f);
         column.addView(frame, new LinearLayout.LayoutParams(ui.dp(66), ui.dp(116)));
@@ -1707,7 +1705,7 @@ final class BugPages {
 
     private static void showError(TextView view, String error) {
         if (view == null) return;
-        view.setText(error != null ? error : "");
+        view.setText(Tr.t(error != null ? error : ""));
         view.setVisibility(error != null ? View.VISIBLE : View.GONE);
     }
 
@@ -1748,7 +1746,7 @@ final class BugPages {
         issueTitle.setSpan(new android.text.style.ForegroundColorSpan(ui.text3), 0, issueTitle.length(), 0);
         issueTitle.append(draft.title);
         TextView titleView = ui.text("", 17, ui.text1, true);
-        titleView.setText(issueTitle);
+        titleView.setText(Tr.t(issueTitle));
         issue.addView(titleView);
         Flow labels = new Flow(ui.activity, ui.dp(6));
         labels.addView(ui.pill("bug", Ui.RED));
@@ -1797,9 +1795,9 @@ final class BugPages {
         TextView by = ui.text("Reported in the app", 13, ui.text2, false);
         if (draft.mention) {
             // GitHub's name for you is looked up by the server, so it stands in here.
-            SpannableStringBuilder byline = new SpannableStringBuilder("Reported in the app by @");
+            SpannableStringBuilder byline = new SpannableStringBuilder(Tr.t("Reported in the app by @"));
             int at = byline.length();
-            byline.append("your GitHub name");
+            byline.append(Tr.t("your GitHub name"));
             byline.setSpan(new StyleSpan(Typeface.ITALIC), at, byline.length(), 0);
             byline.setSpan(new android.text.style.ForegroundColorSpan(ui.text3), at, byline.length(), 0);
             by.setText(byline);
@@ -1849,7 +1847,7 @@ final class BugPages {
         label.setPaddingRelative(ui.dp(8), 0, 0, 0);
         b.addView(label);
         b.setClickable(true);
-        b.setContentDescription("Send report");
+        b.setContentDescription(Tr.t("Send report"));
         Fluid.press(b, 0.96f, 0.96f);
         return b;
     }
@@ -1857,7 +1855,7 @@ final class BugPages {
     private void sending(LinearLayout button, boolean on) {
         button.getChildAt(0).setVisibility(on ? View.GONE : View.VISIBLE);
         button.getChildAt(1).setVisibility(on ? View.VISIBLE : View.GONE);
-        ((TextView) button.getChildAt(2)).setText(on ? "Sending" : "Send report");
+        ((TextView) button.getChildAt(2)).setText(Tr.t(on ? "Sending" : "Send report"));
         button.setEnabled(!on);
         button.setAlpha(on ? 0.85f : 1f);
     }
@@ -1866,7 +1864,7 @@ final class BugPages {
                       boolean[] gone) {
         if (f.sending) {
             // The one from a Review closed too late to stop it: the server has it, the answer is on its way.
-            error.setText("Still sending the last one. Wait a moment.");
+            error.setText(Tr.t("Still sending the last one. Wait a moment."));
             error.setVisibility(View.VISIBLE);
             return;
         }
@@ -1886,7 +1884,7 @@ final class BugPages {
                         return;
                     }
                     sending(button, false);
-                    error.setText(problem != null ? problem : "It didn't go through. Try again.");
+                    error.setText(Tr.t(problem != null ? problem : "It didn't go through. Try again."));
                     error.setVisibility(View.VISIBLE);
                     return;
                 }
@@ -1905,7 +1903,7 @@ final class BugPages {
             f.sending = false;
             f.going = null;
             sending(button, false);
-            error.setText("It didn't go through. Try again.");
+            error.setText(Tr.t("It didn't go through. Try again."));
             error.setVisibility(View.VISIBLE);
         }
     }
@@ -2087,7 +2085,7 @@ final class BugPages {
         LinearLayout row = ui.infoRow(icon, ui.text1, title, ui.text1, sub, null);
         SpringSwitch toggle = new SpringSwitch(ui.activity, ui.dark, ui.p.accent);
         toggle.setChecked(on, false);
-        toggle.setContentDescription(title);
+        toggle.setContentDescription(Tr.t(title));
         toggle.setListener(changed::set);
         withEnd(row, toggle);
         row.setBackground(ui.highlight());
@@ -2239,8 +2237,8 @@ final class BugPages {
         // Today and yesterday by the calendar, across a new year too.
         Calendar yesterday = (Calendar) now.clone();
         yesterday.add(Calendar.DAY_OF_YEAR, -1);
-        if (sameDay(then, now)) return "today";
-        if (sameDay(then, yesterday)) return "yesterday";
+        if (sameDay(then, now)) return Tr.t("today");
+        if (sameDay(then, yesterday)) return Tr.t("yesterday");
         // Month names in English, like the rest of the page.
         if (then.get(Calendar.YEAR) == now.get(Calendar.YEAR)) {
             return new SimpleDateFormat("d MMM", Locale.ENGLISH).format(new Date(at));
@@ -2257,16 +2255,16 @@ final class BugPages {
         if (at <= 0) return "";
         android.content.Context c = app.southstar21.extension.instagram.settings.Settings.applicationOrNull();
         boolean clock24 = c == null || android.text.format.DateFormat.is24HourFormat(c);
-        return new SimpleDateFormat(clock24 ? "d MMM, HH:mm" : "d MMM, h:mm a", Locale.ENGLISH).format(new Date(at));
+        return new SimpleDateFormat(clock24 ? "d MMM, HH:mm" : "d MMM, h:mm a", Tr.locale()).format(new Date(at));
     }
 
     /** "just now", "4 min ago", "2 h ago". */
     private static String ago(Long at) {
-        if (at == null) return "just now";
+        if (at == null) return Tr.t("just now");
         long s = (System.currentTimeMillis() - at) / 1000;
-        if (s < 60) return "just now";
-        if (s < 3600) return (s / 60) + " min ago";
-        return (s / 3600) + " h ago";
+        if (s < 60) return Tr.t("just now");
+        if (s < 3600) return Tr.f("%s min ago", s / 60);
+        return Tr.f("%s h ago", s / 3600);
     }
 
     /** Lays its children out in lines, wrapping when a line is full: the issue's labels. */

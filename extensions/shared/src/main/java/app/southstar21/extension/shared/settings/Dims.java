@@ -32,6 +32,22 @@ public final class Dims {
         return context.getResources().getConfiguration().getLayoutDirection() == android.view.View.LAYOUT_DIRECTION_RTL;
     }
 
+    /**
+     * Whether the menu runs right to left: as its language does when it's translated (Arabic in an
+     * English Instagram), else as the app does.
+     */
+    public static boolean menuRtl(Context context) {
+        return Tr.translated() ? Tr.rtl() : isRtl(context);
+    }
+
+    /** {@code root}, the root of a window the menu opens, laid out in the menu's direction ({@link #menuRtl}). */
+    public static <V extends android.view.View> V inMenuDirection(V root) {
+        if (Tr.translated()) {
+            root.setLayoutDirection(Tr.rtl() ? android.view.View.LAYOUT_DIRECTION_RTL : android.view.View.LAYOUT_DIRECTION_LTR);
+        }
+        return root;
+    }
+
     /** Whether {@code view} is laid out right to left, as in Arabic or Hebrew. */
     public static boolean isRtl(android.view.View view) {
         return view.getLayoutDirection() == android.view.View.LAYOUT_DIRECTION_RTL;

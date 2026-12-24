@@ -2,6 +2,7 @@ package app.southstar21.extension.youtubemusic.settings;
 
 import android.content.Context;
 import android.content.SharedPreferences;
+import app.southstar21.extension.shared.settings.Tr;
 
 /**
  * The settings of the southstar21 Patches menu, stored in YouTube Music's own preferences.
@@ -172,6 +173,34 @@ public final class Settings {
                 lines(prefs.getString(KEY_HIDDEN_SHELVES, ""))));
         seenShelves = java.util.Collections.unmodifiableList(lines(prefs.getString(KEY_SEEN_SHELVES, "")));
         preferences = prefs;
+        applyMenuLanguage(appContext);
+    }
+
+    /** The menu's language: {@link Tr#SYSTEM} (the default), {@link Tr#APP} or a language's code. Not reset by Reset all. */
+    private static final String KEY_MENU_LANGUAGE = "menu_language";
+
+    public static String menuLanguage() {
+        ensureLoaded();
+        SharedPreferences prefs = preferences;
+        String value = prefs != null ? prefs.getString(KEY_MENU_LANGUAGE, Tr.SYSTEM) : Tr.SYSTEM;
+        return value == null || value.isEmpty() ? Tr.SYSTEM : value;
+    }
+
+    public static void setMenuLanguage(String choice) {
+        ensureLoaded();
+        if (preferences != null) preferences.edit().putString(KEY_MENU_LANGUAGE, choice).apply();
+    }
+
+    /**
+     * Uses the chosen language for the menu's text: only the menu and the patches' own notes, never
+     * YouTube Music's. Called as the menu opens, so a change to the phone's language shows the next time.
+     */
+    public static void applyMenuLanguage(Context context) {
+        try {
+            Tr.use(context, menuLanguage());
+        } catch (Throwable ignored) {
+            // English, as before.
+        }
     }
 
     /** The non-empty lines of a stored list. */

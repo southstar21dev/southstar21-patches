@@ -29,6 +29,7 @@ import android.os.Build;
 import android.view.View;
 import android.view.ViewGroup;
 import app.southstar21.extension.shared.liquidglass.GlassShaders;
+import app.southstar21.extension.shared.liquidglass.Siblings;
 import app.southstar21.extension.shared.liquidglass.SurfaceSnapshots;
 import app.southstar21.extension.instagram.Health;
 
@@ -398,6 +399,10 @@ final class LiquidGlassDrawable extends Drawable {
     RectF getPill() {
         RectF full = getFullPill();
         pill.set(full);
+        if (capsule != null && !capsule.expressive().bounds().isEmpty()) {
+            pill.set(capsule.expressive().bounds());
+            return pill;
+        }
         if (minimize > 0f) {
             float s = currentScale();
             float w = full.width() * s;
@@ -460,6 +465,12 @@ final class LiquidGlassDrawable extends Drawable {
         backdropStale = false;
         recordAgain = stale;
         style = styleSource.get();
+        if (style.expressive != ExpressiveLayout.NONE && capsule != null) {
+            // Its shapes, and nothing of the page behind them.
+            discardRecordings();
+            capsule.expressive().draw(canvas);
+            return;
+        }
         getPill();
         if (pill.width() <= 0 || pill.height() <= 0) return;
         float radius = cornerRadius();
@@ -657,11 +668,9 @@ final class LiquidGlassDrawable extends Drawable {
                 // The edge blur sits between content and bar; the glass blurs on its own.
                 if (child instanceof EdgeBlurView) continue;
                 if (!intersects(child, originX - pad, originY - pad, w, h)) continue;
-                int save = rc.save();
-                rc.translate(child.getLeft() + child.getTranslationX(), child.getTop() + child.getTranslationY());
                 RenderLoop.recorded(child);
-                child.draw(rc);
-                rc.restoreToCount(save);
+                // Without its videos' own views, which would move their surfaces (see Siblings).
+                Siblings.draw(rc, child, true);
             }
             // Videos playing under the bar are holes in the recording: fill them with copies
             // where those work, then the base color (for the window's background) everywhere

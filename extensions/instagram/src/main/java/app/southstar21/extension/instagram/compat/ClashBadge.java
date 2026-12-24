@@ -17,12 +17,14 @@ import android.widget.TextView;
 
 import app.southstar21.extension.shared.settings.Dims;
 import app.southstar21.extension.shared.settings.SystemColors;
+import java.lang.ref.WeakReference;
 import java.util.WeakHashMap;
 
 import app.southstar21.extension.instagram.InstagramHooks;
 import app.southstar21.extension.shared.settings.Icons;
 import app.southstar21.extension.instagram.menu.SettingsMenu;
 import app.southstar21.extension.instagram.ui.Restart;
+import app.southstar21.extension.shared.settings.Tr;
 
 /**
  * A badge at the bottom of the screen while HushGram's Glass tab bar clashes with the
@@ -39,7 +41,8 @@ final class ClashBadge {
 
     /** Whether the clash was on when Instagram started, which is when HushGram applies it. */
     private static Boolean onAtLaunch;
-    private static final WeakHashMap<Activity, View> shown = new WeakHashMap<>();
+    /** Weak both ways: a badge holds its activity, and would keep it here. */
+    private static final WeakHashMap<Activity, WeakReference<View>> shown = new WeakHashMap<>();
 
     private ClashBadge() {
     }
@@ -54,7 +57,8 @@ final class ClashBadge {
             // Built for the state, and for light or dark: a change of either builds it again.
             String tag = state + (dark(activity) ? ":dark" : ":light");
 
-            View old = shown.get(activity);
+            WeakReference<View> ref = shown.get(activity);
+            View old = ref != null ? ref.get() : null;
             if (old != null && tag.equals(old.getTag()) && old.getParent() != null) {
                 // The same badge: only where it sits can change, over the keyboard or the gesture bar.
                 ViewGroup.MarginLayoutParams lp = (ViewGroup.MarginLayoutParams) old.getLayoutParams();
@@ -74,7 +78,7 @@ final class ClashBadge {
             View badge = build(activity, state);
             badge.setTag(tag);
             ((ViewGroup) activity.getWindow().getDecorView()).addView(badge);
-            shown.put(activity, badge);
+            shown.put(activity, new WeakReference<>(badge));
         } catch (Throwable t) {
             Log.e(InstagramHooks.TAG, "Clash badge failed", t);
         }
@@ -126,7 +130,7 @@ final class ClashBadge {
         }
         labels.addView(label(activity, title, 14, dark ? SystemColors.TEXT_ON_DARK : Color.BLACK, true));
         labels.addView(label(activity, summary, 13, dark ? SystemColors.GREY_SECONDARY_DARK : SystemColors.GREY_SECONDARY_LIGHT, false));
-        pill.setContentDescription(title + ". " + summary);
+        pill.setContentDescription(Tr.t(title) + ". " + Tr.t(summary));
 
         pill.setOnClickListener(v -> {
             if (fixed) app.southstar21.extension.shared.settings.RestartSplash.restart(activity, Restart.SPLASH);
@@ -151,7 +155,7 @@ final class ClashBadge {
 
     private static TextView label(Activity activity, String value, int sp, int color, boolean bold) {
         TextView text = new TextView(activity);
-        text.setText(value);
+        text.setText(Tr.t(value));
         text.setTextSize(TypedValue.COMPLEX_UNIT_SP, sp);
         text.setTextColor(color);
         if (bold) text.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);

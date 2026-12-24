@@ -23,6 +23,7 @@ import android.view.View;
 import java.util.Date;
 
 import app.southstar21.extension.youtubemusic.settings.Settings;
+import app.southstar21.extension.shared.settings.Tr;
 
 /**
  * The menu's picture of the lock screen with the album art wallpaper: what it shows right now
@@ -84,7 +85,7 @@ public final class LockScreenPreview extends View implements LockScreenArt.Liste
         date.set(clock);
         date.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
         setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_YES);
-        setContentDescription("Preview of your lock screen");
+        setContentDescription(Tr.t("Preview of your lock screen"));
     }
 
     @Override
@@ -111,6 +112,14 @@ public final class LockScreenPreview extends View implements LockScreenArt.Liste
     protected void onVisibilityChanged(View changedView, int visibility) {
         super.onVisibilityChanged(changedView, visibility);
         if (isAttachedToWindow()) updateEffect();
+    }
+
+    /** YouTube Music left with the menu open: the view still counts as visible, its window doesn't. */
+    @Override
+    protected void onWindowVisibilityChanged(int visibility) {
+        super.onWindowVisibilityChanged(visibility);
+        if (visibility != VISIBLE) stopLoop();
+        else if (isAttachedToWindow()) updateEffect();
     }
 
     @Override
@@ -159,7 +168,8 @@ public final class LockScreenPreview extends View implements LockScreenArt.Liste
             float scale = w / (float) Math.max(1, getResources().getDisplayMetrics().widthPixels);
             effect = WallpaperEffect.create(kind, w, h, density * Math.max(0.35f, scale * 1.6f));
         }
-        boolean show = effect != null && isShown() && isAttachedToWindow();
+        boolean show = effect != null && isShown() && isAttachedToWindow()
+                && getWindowVisibility() == VISIBLE;
         if (show && !looping) {
             looping = true;
             lastFrameNanos = System.nanoTime();

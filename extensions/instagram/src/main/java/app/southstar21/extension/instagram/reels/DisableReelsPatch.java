@@ -10,6 +10,7 @@ import android.widget.Toast;
 import app.southstar21.extension.shared.settings.SystemColors;
 import java.lang.reflect.Field;
 import java.lang.reflect.Modifier;
+import java.lang.ref.WeakReference;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.HashMap;
@@ -24,6 +25,7 @@ import app.southstar21.extension.shared.settings.Icons;
 import app.southstar21.extension.instagram.settings.PatchSettings;
 import app.southstar21.extension.instagram.settings.SettingsGroup;
 import app.southstar21.extension.instagram.Health;
+import app.southstar21.extension.shared.settings.Tr;
 
 /**
  * Disable Reels patch: entry points for every hook and their settings.
@@ -244,7 +246,7 @@ public final class DisableReelsPatch {
 
     private static int reelsPagerId = -1;
     /** Players already closed, by fragment: Instagram reuses a player's view for the next one. */
-    private static final WeakHashMap<Object, Boolean> blockedViewers = new WeakHashMap<>();
+    private static final WeakHashMap<Object, WeakReference<View>> blockedViewers = new WeakHashMap<>();
     /** Player views hidden as they were closed, shown again if a player that's let through gets one. */
     private static final WeakHashMap<View, Boolean> hiddenViews = new WeakHashMap<>();
 
@@ -387,15 +389,19 @@ public final class DisableReelsPatch {
                 return;
             }
             Object key = fragment != null ? fragment : view;
-            if (blockedViewers.containsKey(key)) return;
-            blockedViewers.put(key, Boolean.TRUE);
+            WeakReference<View> blocked = blockedViewers.get(key);
+            if (blocked != null && blocked.get() == view) return;
+            // Its page is still there and made its view again: hidden and closed again, unless it
+            // is on its way out by then.
+            boolean again = blocked != null;
+            blockedViewers.put(key, new WeakReference<>(view));
             Activity activity = activityOf(view.getContext());
             if (activity == null) return;
-            Toast.makeText(activity, "Reels are disabled", Toast.LENGTH_SHORT).show();
+            if (!again) Toast.makeText(activity, Tr.t("Reels are disabled"), Toast.LENGTH_SHORT).show();
             view.setVisibility(View.INVISIBLE);
             hiddenViews.put(view, Boolean.TRUE);
             view.post(() -> {
-                if (!activity.isFinishing()) activity.onBackPressed();
+                if (!activity.isFinishing() && (!again || view.isAttachedToWindow())) activity.onBackPressed();
             });
         } catch (Throwable t) {
             Log.e(TAG, "Failed to block reels player", t);

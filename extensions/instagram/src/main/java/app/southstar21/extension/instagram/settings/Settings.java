@@ -41,6 +41,7 @@ public final class Settings {
             }
             appContext = application;
             preferences = settings;
+            MenuLanguage.apply(application);
         }
     }
 

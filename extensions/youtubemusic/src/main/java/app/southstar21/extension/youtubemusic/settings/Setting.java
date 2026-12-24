@@ -150,6 +150,14 @@ public abstract class Setting {
     /** The value now, as stored (a Boolean, an Integer, a list...). */
     public abstract Object value();
 
+    /**
+     * What puts the setting back as it is now, for the Undo after a reset: the value, unless that
+     * alone can't bring it back (a picture whose file the reset deletes).
+     */
+    Object undoValue() {
+        return value();
+    }
+
     public abstract Object defaultValue();
 
     /** Writes {@code value} through {@link Settings}, without putting it into effect. */
@@ -177,6 +185,11 @@ public abstract class Setting {
     /** Back to its default, put into effect. */
     public void reset(Activity activity) {
         put(defaultValue(), activity);
+    }
+
+    /** Whether a reset does anything: not for one only the phone's own settings can change. */
+    public boolean canReset() {
+        return true;
     }
 
     /** Away from its default, for the menu's "changed" dot. */

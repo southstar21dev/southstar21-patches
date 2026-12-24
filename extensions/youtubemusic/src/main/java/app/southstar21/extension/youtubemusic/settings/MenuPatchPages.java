@@ -19,6 +19,7 @@ import java.util.List;
 import java.util.Map;
 
 import app.southstar21.extension.youtubemusic.YouTubeMusicHooks;
+import app.southstar21.extension.shared.settings.Tr;
 
 /** A patch's page in the menu, built from its {@link PatchSettings}, and the rows on it kept up to date. */
 @SuppressWarnings("deprecation")
@@ -66,8 +67,9 @@ final class MenuPatchPages {
         if (patch.master != null) {
             // While it's off: what that means, under its card.
             boolean more = patch.settings().size() > 1;
-            TextView hint = menu.footnote("While it's off, YouTube Music works as if the patch weren't there."
-                    + (more ? " Your settings here are kept." : ""));
+            TextView hint = menu.footnote(more
+                    ? "While it's off, YouTube Music works as if the patch weren't there. Your settings here are kept."
+                    : "While it's off, YouTube Music works as if the patch weren't there.");
             hint.setVisibility(patch.master.get() ? View.GONE : View.VISIBLE);
             offHint = hint;
             // A page with only that switch has the page's own "?" at the top for what the patch does:
@@ -78,7 +80,7 @@ final class MenuPatchPages {
             BooleanSetting masterSetting = patch.master;
             SpringSwitch toggle = new SpringSwitch(activity, menu.dark, pal().accent);
             toggle.setChecked(masterSetting.get(), false);
-            toggle.setContentDescription(patch.title);
+            toggle.setContentDescription(Tr.t(patch.title));
             toggle.setListener(enabled -> {
                 masterSetting.set(enabled, activity);
                 menu.restart.trackChange(masterSetting, !enabled, enabled);
@@ -108,7 +110,7 @@ final class MenuPatchPages {
                 TextView status = (TextView) sub;
                 // How much of it is on, in the accent like every value.
                 status.setTextColor(pal().accentInk);
-                pageRefresh.add(() -> status.setText(patch.statusText()));
+                pageRefresh.add(() -> status.setText(Tr.t(patch.statusText())));
             }
         }
         LinearLayout.LayoutParams mainLp = SettingsMenu.matchWrap();

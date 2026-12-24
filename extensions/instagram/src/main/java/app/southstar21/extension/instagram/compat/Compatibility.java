@@ -20,6 +20,7 @@ import app.southstar21.extension.instagram.BuildConfig;
 import app.southstar21.extension.instagram.InstagramHooks;
 import app.southstar21.extension.instagram.liquidglass.LiquidGlassNavBarPatch;
 import app.southstar21.extension.instagram.settings.Settings;
+import app.southstar21.extension.shared.settings.Tr;
 
 /**
  * Settings of other patch sources that are known to break these patches, found by patching
@@ -45,21 +46,27 @@ public final class Compatibility {
 
     /** The other patch sets people combine with these. */
     public enum Source {
-        HUSHGRAM("HushGram", "Tested with HushGram 0.0.26 on Instagram " + PATCHED_RELEASE + ".",
+        HUSHGRAM("HushGram", "Tested with HushGram 0.0.26 on Instagram %s.", PATCHED_RELEASE,
                 "Its settings open from the top of Instagram's Settings and activity."),
-        PIKO("Piko", "Tested with Piko 3.12.0 on Instagram " + PIKO_TESTED_ON + ".",
+        PIKO("Piko", "Tested with Piko 3.12.0 on Instagram %s.", PIKO_TESTED_ON,
                 "Its settings open from Instagram's Settings and activity.");
 
         public final String title;
-        /** Which versions the list was made with. */
-        public final String tested;
+        /** Which versions the list was made with, %s for the Instagram version. */
+        private final String tested, testedOn;
         /** Where its settings are, for when they can't be opened from here. */
         public final String settingsHint;
 
-        Source(String title, String tested, String settingsHint) {
+        Source(String title, String tested, String testedOn, String settingsHint) {
             this.title = title;
             this.tested = tested;
+            this.testedOn = testedOn;
             this.settingsHint = settingsHint;
+        }
+
+        /** Which versions the list was made with, in the menu's language. */
+        public String tested() {
+            return Tr.f(tested, testedOn);
         }
 
         /** Whether its patches are in this Instagram. */
@@ -121,7 +128,7 @@ public final class Compatibility {
 
         /** Where to turn it off, e.g. "HushGram settings > Liquid glass > Glass tab bar". */
         public String where() {
-            return source.title + " settings > " + section + " > " + setting;
+            return Tr.f("%s settings", source.title) + " > " + section + " > " + setting;
         }
 
         boolean active() {
@@ -210,7 +217,7 @@ public final class Compatibility {
                                 && !"NEVER".equals(HushGram.string("hushgram_glass_tab_bar_reels_hide", "NEVER")),
                         bar),
                 new Clash(h, "blur_reel_bars", "hushgram_blur_reel_bars",
-                        "Blur the bars around a reel", "Liquid glass", "Liquid Glass > Reels glass",
+                        "Blur the bars around a reel", "Liquid glass", "Glass settings > Reels glass",
                         "On Reels the bar turns white and its icons disappear.",
                         "With Reels glass on, ours blurs that part of the reel and keeps the bar right, "
                                 + "so it only clashes with Reels glass off. Keeping HushGram's turns Blur "
@@ -219,22 +226,32 @@ public final class Compatibility {
                         () -> HushGram.inBuild("reelBlurBars") && HushGram.bool("hushgram_blur_reel_bars", false),
                         () -> LiquidGlassNavBarPatch.barActive() && !LiquidGlassNavBarPatch.reelsBlurActive()),
                 new Clash(h, "fit_reel", "hushgram_fit_reel_screen",
-                        "Show the whole reel", "Reels", "Liquid Glass > Reels glass",
-                        "Does nothing: Reels glass zooms every reel to fill the screen.",
+                        "Show the whole reel", "Reels", LiquidGlassNavBarPatch.solidFullScreen()
+                        ? "Navigation bar > Full screen Reels" : "Glass settings > Reels glass",
+                        LiquidGlassNavBarPatch.solidFullScreen()
+                                ? "Does nothing: Full screen Reels zooms every reel to fill the screen."
+                                : "Does nothing: Reels glass zooms every reel to fill the screen.",
                         "The two want opposite things, so turn off one of them.",
                         false,
                         () -> HushGram.inBuild("fullScreenBars") && HushGram.bool("hushgram_fit_reel_screen", false),
-                        LiquidGlassNavBarPatch::reelsBlurActive),
+                        () -> LiquidGlassNavBarPatch.reelsBlurActive() || LiquidGlassNavBarPatch.solidFullScreen()),
                 new Clash(h, "match_frame_rate", "hushgram_match_video_frame_rate",
-                        "Match the video's frame rate", "Layout", "Navigation bar > Blur videos behind the bar",
-                        "Reels and videos stutter. HushGram sees the videos Blur videos plays and locks the "
+                        "Match the video's frame rate", "Layout", LiquidGlassNavBarPatch.solidFullScreen()
+                        ? "Navigation bar > Full screen Reels" : "Navigation bar > Blur videos behind the bar",
+                        LiquidGlassNavBarPatch.solidFullScreen()
+                                ? "Reels and videos stutter. HushGram sees the videos Full screen Reels plays and "
+                                + "locks the whole screen to their frame rate, scrolling included."
+                                : "Reels and videos stutter. HushGram sees the videos Blur videos plays and locks the "
                                 + "whole screen to their frame rate, glass and scrolling included.",
-                        "Without Blur videos, Instagram plays videos where HushGram doesn't look. Can't be "
+                        LiquidGlassNavBarPatch.solidFullScreen()
+                                ? "Without Full screen Reels, Instagram plays videos where HushGram doesn't look. Can't "
+                                + "be shared, so turn off one of the two."
+                                : "Without Blur videos, Instagram plays videos where HushGram doesn't look. Can't be "
                                 + "shared, so turn off one of the two.",
                         false,
                         () -> HushGram.inBuild("refreshRate")
                                 && HushGram.bool("hushgram_match_video_frame_rate", false),
-                        LiquidGlassNavBarPatch::blurVideosActive)
+                        () -> LiquidGlassNavBarPatch.blurVideosActive() || LiquidGlassNavBarPatch.solidFullScreen())
         );
     }
 
@@ -250,7 +267,7 @@ public final class Compatibility {
                 new Note(h, "Hide suggested posts", "Disable Reels",
                         "HushGram refused to patch next to Disable Reels.",
                         "Fixed: Disable Reels filters Explore at another step. Both patch in either order."),
-                new Note(h, "Keep a seek bar on Reels", "Liquid Glass > Reels glass",
+                new Note(h, "Keep a seek bar on Reels", "Glass settings > Reels glass",
                         "HushGram refused to patch next to Reels glass's seek bar on every reel.",
                         "Fixed: both read the same setting and now patch together. With both on, every "
                                 + "reel keeps its seek bar."),
@@ -259,15 +276,14 @@ public final class Compatibility {
                                 + "can't see through. Blur videos needs them drawn with the rest of the app.",
                         "While Blur videos is on, the video player follows it, so HushGram's setting does "
                                 + "nothing there. Turn Blur videos off to use HushGram's."),
-                new Note(h, "Space above the tab bar", "Liquid Glass > Reels glass",
+                new Note(h, "Space above the tab bar", "Glass settings > Reels glass",
                         "HushGram moves a reel and its caption up from the tab bar.",
                         "With Reels glass on, reels run on behind our bar and their caption sits just "
                                 + "above it, so HushGram's space does nothing. Turn Reels glass off to use it."),
                 new Note(p, "Instagram version", "All patches",
-                        "Piko supports Instagram " + PIKO_RELEASE + ", these patches " + PATCHED_RELEASE + ". On "
-                                + PATCHED_RELEASE + " Piko's Add settings fails, "
+                        "Piko supports Instagram %1$s, these patches %2$s. On %2$s Piko's Add settings fails, "
                                 + "even without these patches, and every Piko patch with it.",
-                        "On " + PIKO_RELEASE + " both patch together, in either order, and nothing clashes."),
+                        "On %1$s both patch together, in either order, and nothing clashes."),
                 new Note(p, "Custom emoji font", NAVIGATION_BAR,
                         "Piko's font patch refused to patch next to the Navigation bar's preview.",
                         "Fixed: the preview leaves alone what Piko counts. Both patch in either order.")
@@ -282,6 +298,11 @@ public final class Compatibility {
     }
 
     /** The notes about {@code source}. */
+    /** A note's text in the menu's language, with the Instagram versions filled in. */
+    public static String noteText(String text) {
+        return Tr.f(text, PIKO_RELEASE, PATCHED_RELEASE);
+    }
+
     public static List<Note> notes(Source source) {
         List<Note> list = new ArrayList<>();
         for (Note note : notes()) if (note.source == source) list.add(note);
@@ -439,25 +460,25 @@ public final class Compatibility {
                 // Android cuts a toast off after two lines, so it stays short.
                 String message;
                 if (!yields.isEmpty() && !active.isEmpty()) {
-                    message = (active.size() + yields.size()) + " settings overlap with other patches. Pick whose "
-                            + "to keep in Compatibility.";
+                    message = Tr.f("%s settings overlap with other patches. Pick whose to keep in Compatibility.",
+                            active.size() + yields.size());
                 } else if (yields.size() == 1) {
                     Yields.Yield yield = yields.get(0);
                     message = yield.toastText();
                 } else if (!yields.isEmpty()) {
-                    message = yields.size() + " settings overlap with other patches. Pick whose to keep in "
-                            + "Compatibility.";
+                    message = Tr.f("%s settings overlap with other patches. Pick whose to keep in Compatibility.",
+                            yields.size());
                 } else if (sources.size() > 1) {
-                    message = active.size() + " settings of other patches clash with southstar21 Patches. "
-                            + "See Compatibility.";
+                    message = Tr.f("%s settings of other patches clash with southstar21 Patches. See Compatibility.",
+                            active.size());
                 } else if (active.size() == 1) {
-                    message = "A " + active.get(0).source.title
-                            + " setting clashes with southstar21 Patches. See Compatibility.";
+                    message = Tr.f("A %s setting clashes with southstar21 Patches. See Compatibility.",
+                            active.get(0).source.title);
                 } else {
-                    message = active.size() + " " + active.get(0).source.title
-                            + " settings clash with southstar21 Patches. See Compatibility.";
+                    message = Tr.f("%1$s %2$s settings clash with southstar21 Patches. See Compatibility.",
+                            active.size(), active.get(0).source.title);
                 }
-                Toast.makeText(activity, message, Toast.LENGTH_LONG).show();
+                Toast.makeText(activity, Tr.t(message), Toast.LENGTH_LONG).show();
             } catch (Throwable t) {
                 Log.e(InstagramHooks.TAG, "Compatibility check failed", t);
             }

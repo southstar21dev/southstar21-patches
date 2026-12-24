@@ -324,9 +324,14 @@ public final class Api {
         }
     }
 
+    /** Held while a refreshed sign-in is stored, and while it's removed. */
+    private static final Object ACCOUNT = new Object();
+
     public static void signOut() {
-        SharedPreferences p = accountPrefs();
-        if (p != null) p.edit().remove(KEY_TOKEN).remove(KEY_TOKEN_SERVER).remove(KEY_ACCOUNT).apply();
+        synchronized (ACCOUNT) {
+            SharedPreferences p = accountPrefs();
+            if (p != null) p.edit().remove(KEY_TOKEN).remove(KEY_TOKEN_SERVER).remove(KEY_ACCOUNT).apply();
+        }
     }
 
     /** Themes added from this phone, by id: the server counts an add once, this shows it. */
@@ -846,10 +851,15 @@ public final class Api {
         async(() -> {
             Account me = account();
             if (me == null) return null;
+            String sent = token();
             JSONObject o = (JSONObject) call("POST", "/api/collections/users/auth-refresh", null, true);
             Account a = Account.from(o.getJSONObject("record"));
             a.provider = me.provider;
-            storeAccount(o.optString("token", null), a);
+            synchronized (ACCOUNT) {
+                // Signed out, or Community stopped, while the server answered: it stays that way.
+                if (sent == null || !sent.equals(token()) || !consented()) return account();
+                storeAccount(o.optString("token", null), a);
+            }
             return a;
         }, callback);
     }

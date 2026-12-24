@@ -26,6 +26,7 @@ import app.southstar21.extension.instagram.settings.Setting;
 import app.southstar21.extension.instagram.settings.TimeSetting;
 import app.southstar21.extension.instagram.ui.PatchIcons;
 import app.southstar21.extension.shared.settings.Fluid;
+import app.southstar21.extension.shared.settings.Tr;
 
 /**
  * The top of a patch's page: one object that stands for the patch, centered on a soft glow of its
@@ -166,6 +167,28 @@ public abstract class Hero extends View implements Changes {
         }
     }
 
+    /** How many full screen editors are over this one: it holds still under them. */
+    private int covers;
+
+    /** A full screen window with root {@code top} covers what's under it. @return the headers it stopped, for {@link #uncover} */
+    public static List<Hero> cover(View top) {
+        List<Hero> under = new ArrayList<>();
+        for (Hero h : ALIVE) {
+            if (!h.isAttachedToWindow() || h.getRootView() == top) continue;
+            h.covers++;
+            under.add(h);
+        }
+        return under;
+    }
+
+    public static void uncover(List<Hero> covered) {
+        for (Hero h : covered) {
+            if (h.covers > 0 && --h.covers > 0) continue;
+            h.lastFrame = 0;
+            h.invalidate();
+        }
+    }
+
     /** Milliseconds since the view was made, for slow idle movement. */
     protected long age() {
         return SystemClock.uptimeMillis() - born;
@@ -182,8 +205,8 @@ public abstract class Hero extends View implements Changes {
         boolean own = setting == patch.enabled || patch.settings.contains(setting);
         if (!own) return;
         update(setting);
-        say(setting == patch.enabled ? patch.title + "  " + (patch.enabled.get() ? "On" : "Off")
-                : setting.title + "  " + valueText(setting));
+        say(setting == patch.enabled ? Tr.t(patch.title) + "  " + Tr.t(patch.enabled.get() ? "On" : "Off")
+                : Tr.t(setting.title) + "  " + Tr.t(valueText(setting)));
     }
 
     /** Moves the springs to the stored values; {@code setting} is what changed, or null at the start. */
@@ -197,10 +220,7 @@ public abstract class Hero extends View implements Changes {
     protected String valueText(Setting s) {
         if (s instanceof BooleanSetting) return word((BooleanSetting) s, ((BooleanSetting) s).get());
         if (s instanceof IntSetting) {
-            IntSetting n = (IntSetting) s;
-            String u = n.unit == null ? "" : n.unit;
-            if (":00".equals(u)) return TimeSetting.format(n.get() * 60);
-            return u.isEmpty() || "%".equals(u) || "×".equals(u) ? n.get() + u : n.get() + " " + u;
+            return Scene.unit((IntSetting) s, ((IntSetting) s).get());
         }
         if (s instanceof TimeSetting) return TimeSetting.format(((TimeSetting) s).get());
         if (s instanceof ChoiceSetting) {
@@ -215,6 +235,7 @@ public abstract class Hero extends View implements Changes {
     private String capsuleText = "";
     private final Runnable closeCapsule = () -> capsule.to(0f);
 
+    /** {@code s} is translated already, part by part: glued together it's in no table. */
     private void say(String s) {
         capsuleText = s;
         capsule.to(1f);
@@ -243,7 +264,7 @@ public abstract class Hero extends View implements Changes {
         paintHero(canvas);
         drawCapsule(canvas);
         canvas.restore();
-        if (!isShown() || !animating()) {
+        if (covers > 0 || !isShown() || !animating()) {
             lastFrame = 0;
             return;
         }
@@ -337,7 +358,7 @@ public abstract class Hero extends View implements Changes {
         text.setTextSize(sp);
         text.setColor(color);
         text.setTypeface(bold ? MEDIUM : Typeface.DEFAULT);
-        c.drawText(s, cx, y, text);
+        c.drawText(Tr.t(s), cx, y, text);
     }
 
     protected static final Typeface MEDIUM = Typeface.create("sans-serif-medium", Typeface.NORMAL);

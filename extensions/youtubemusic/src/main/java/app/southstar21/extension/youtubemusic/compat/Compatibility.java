@@ -19,6 +19,7 @@ import app.southstar21.extension.youtubemusic.YouTubeMusicHooks;
 import app.southstar21.extension.youtubemusic.liquidglass.LiquidGlassNavBarPatch;
 import app.southstar21.extension.youtubemusic.player.PlayerTweaksPatch;
 import app.southstar21.extension.youtubemusic.settings.Settings;
+import app.southstar21.extension.shared.settings.Tr;
 
 /**
  * Settings of Morphe Patches' own YouTube Music patches that are known to break these patches,
@@ -102,7 +103,7 @@ public final class Compatibility {
 
         /** Where to find it: "In Morphe Patches' settings > Navigation > Navigation bar". */
         public String path() {
-            return "In Morphe Patches' settings > " + where;
+            return Tr.f("In Morphe Patches' settings > %s", where);
         }
     }
 
@@ -237,10 +238,9 @@ public final class Compatibility {
             if (!warned.equals(now)) Settings.storeSet(WARNED_KEY, now);
             if (fresh.isEmpty()) return;
             // Android cuts a toast off after two lines, so it stays short.
-            String message = fresh.size() == 1
-                    ? "A Morphe Patches setting now clashes with southstar21 Patches. See Compatibility."
-                    : fresh.size() + " Morphe Patches settings clash with southstar21 Patches. See Compatibility.";
-            Toast.makeText(context, message, Toast.LENGTH_LONG).show();
+            String message = Tr.n(fresh.size(), "A Morphe Patches setting now clashes with southstar21 Patches. See Compatibility.",
+                    "%s Morphe Patches settings clash with southstar21 Patches. See Compatibility.");
+            Toast.makeText(context, Tr.t(message), Toast.LENGTH_LONG).show();
         } catch (Throwable t) {
             Log.e(YouTubeMusicHooks.TAG, "Compatibility check failed", t);
         }

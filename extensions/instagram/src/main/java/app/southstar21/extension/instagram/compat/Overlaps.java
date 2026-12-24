@@ -12,6 +12,7 @@ import java.util.Set;
 import app.southstar21.extension.instagram.liquidglass.LiquidGlassNavBarPatch;
 import app.southstar21.extension.instagram.settings.BooleanSetting;
 import app.southstar21.extension.instagram.settings.Settings;
+import app.southstar21.extension.shared.settings.Tr;
 
 /**
  * What the Compatibility page asks about: every setting of HushGram or Piko that's on right now
@@ -188,8 +189,8 @@ public final class Overlaps {
         String cant = null;
         if (yield != null && topic.keys.length == 0) {
             cant = yield.ignoresPause()
-                    ? "It's a " + yield.source.title + " patch, not a switch. Patch Instagram again without it."
-                    : "Turn it off in " + yield.where() + ".";
+                    ? Tr.f("It's a %s patch, not a switch. Patch Instagram again without it.", yield.source.title)
+                    : Tr.f("Turn it off in %s.", yield.where());
         }
         return new Overlap(clash, yield, topic, cant);
     }
@@ -329,11 +330,14 @@ public final class Overlaps {
     private static BooleanSetting oursSwitch(Overlap o) {
         if (o.clash == null) return null;
         if (blurInstead(o)) return LiquidGlassNavBarPatch.reelsBlurSwitch();
+        boolean solid = LiquidGlassNavBarPatch.solidFullScreen();
         switch (o.clash.id) {
             case "fit_reel":
-                return LiquidGlassNavBarPatch.reelsBlurSwitch();
+                return solid ? LiquidGlassNavBarPatch.solidFullScreenSwitch()
+                        : LiquidGlassNavBarPatch.reelsBlurSwitch();
             case "match_frame_rate":
-                return LiquidGlassNavBarPatch.blurVideosSwitch();
+                return solid ? LiquidGlassNavBarPatch.solidFullScreenSwitch()
+                        : LiquidGlassNavBarPatch.blurVideosSwitch();
             default:
                 return LiquidGlassNavBarPatch.SETTINGS.enabled;
         }
@@ -369,7 +373,8 @@ public final class Overlaps {
         for (Compatibility.Note note : Compatibility.notes(source)) {
             String icon = note.theirs.contains("Reels") || note.ours.contains("Reels") ? "reels"
                     : note.theirs.contains("font") ? "type" : "warning";
-            list.add(new Known(note.theirs, note.ours, note.problem + " " + note.handled, icon, SLATE));
+            list.add(new Known(note.theirs, note.ours, Compatibility.noteText(note.problem) + " "
+                    + Compatibility.noteText(note.handled), icon, SLATE));
         }
         return list;
     }
@@ -377,11 +382,11 @@ public final class Overlaps {
     /** What keeping theirs does to ours, e.g. "Your Navigation bar turns off". */
     public static String keepTheirsText(Overlap o) {
         BooleanSetting ours = oursSwitch(o);
-        if (ours == null) return "Your " + o.ours + " pauses";
+        if (ours == null) return Tr.f("Your %s pauses", Tr.path(o.ours));
         if (turnsOn(o)) return "Your Reels glass turns on";
         // Reels glass can't take effect here: the bar goes, as for the other clashes.
         if (o.clash != null && "blur_reel_bars".equals(o.clash.id)) return "Your Navigation bar turns off";
-        return "Your " + o.ours + " turns off";
+        return Tr.f("Your %s turns off", Tr.path(o.ours));
     }
 
     /**
@@ -400,6 +405,6 @@ public final class Overlaps {
 
     /** What keeping ours does to theirs, e.g. "HushGram's Font turns off". */
     public static String keepOursText(Overlap o) {
-        return o.source.title + "'s " + o.theirs + " turns off";
+        return Tr.f("%1$s's %2$s turns off", o.source.title, o.theirs);
     }
 }

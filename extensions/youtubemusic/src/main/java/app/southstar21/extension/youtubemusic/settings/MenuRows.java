@@ -16,6 +16,7 @@ import app.southstar21.extension.shared.settings.SpringSwitch;
 import app.southstar21.extension.shared.settings.ValueSlider;
 import java.util.ArrayList;
 import java.util.List;
+import app.southstar21.extension.shared.settings.Tr;
 
 /** The menu's rows for each kind of setting: switches, choices, sliders and swatches. */
 @SuppressWarnings("deprecation")
@@ -84,7 +85,7 @@ final class MenuRows {
 
         SpringSwitch toggle = new SpringSwitch(activity, dark, pal().accent);
         toggle.setChecked(setting.get(), false);
-        toggle.setContentDescription(title);
+        toggle.setContentDescription(Tr.t(title));
         toggle.setListener(checked -> {
             setting.set(checked, activity);
             menu.restart.trackChange(setting, !checked, checked);
@@ -140,7 +141,7 @@ final class MenuRows {
                 menu.patchPages.refreshBound();
             }
         });
-        slider.setContentDescription(setting.title);
+        slider.setContentDescription(Tr.t(setting.title));
         slider.setOnLongPress(() -> menu.sheets.showSettingMenu(setting));
         if (TextUtils.isEmpty(setting.help)) {
             row.addView(slider, SettingsMenu.matchWrap());
@@ -195,7 +196,7 @@ final class MenuRows {
                 setting.set(index, activity);
                 menu.restart.trackChange(setting, before, setting.value());
                 menu.refreshDots(setting);
-                chosen.setText(setting.valueText());
+                chosen.setText(Tr.t(setting.valueText()));
                 menu.patchPages.refreshBound();
             });
             LinearLayout.LayoutParams segLp = SettingsMenu.matchWrap();
@@ -225,13 +226,13 @@ final class MenuRows {
                     ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
             chipLp.setMarginEnd(dp(8));
             chip.setLayoutParams(chipLp);
-            chip.setContentDescription(setting.labels[i]);
+            chip.setContentDescription(Tr.t(setting.labels[i]));
             chip.setOnClickListener(v -> {
                 Object before = setting.value();
                 setting.set(index, activity);
                 menu.restart.trackChange(setting, before, setting.value());
                 menu.refreshDots(setting);
-                chosen.setText(setting.valueText());
+                chosen.setText(Tr.t(setting.valueText()));
                 markChoice(chips, index);
                 menu.patchPages.refreshBound();
             });
@@ -274,7 +275,7 @@ final class MenuRows {
             name.setMaxLines(2);
             name.setPadding(dp(2), dp(6), dp(2), 0);
             column.addView(name, SettingsMenu.matchWrap());
-            column.setContentDescription(setting.labels[i]);
+            column.setContentDescription(Tr.t(setting.labels[i]));
             column.setClickable(true);
             column.setFocusable(true);
             column.setBackground(menu.ripple());
@@ -284,7 +285,7 @@ final class MenuRows {
                 setting.set(index, activity);
                 menu.restart.trackChange(setting, before, setting.value());
                 menu.refreshDots(setting);
-                chosenName.setText(setting.valueText());
+                chosenName.setText(Tr.t(setting.valueText()));
                 markSwatches(chips, names, index);
                 menu.patchPages.refreshBound();
             });
@@ -307,7 +308,7 @@ final class MenuRows {
         for (int i = 0; i < names.size(); i++) {
             names.get(i).setTextColor(i == chosen ? p.text : p.sub);
             ((View) names.get(i).getParent()).setContentDescription(names.get(i).getText()
-                    + (i == chosen ? ", chosen" : ""));
+                    + (i == chosen ? Tr.t(", chosen") : ""));
         }
     }
 

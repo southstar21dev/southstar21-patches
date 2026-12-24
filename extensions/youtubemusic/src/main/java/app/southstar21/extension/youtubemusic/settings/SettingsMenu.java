@@ -37,6 +37,7 @@ import java.util.List;
 import java.util.Map;
 
 import app.southstar21.extension.youtubemusic.YouTubeMusicHooks;
+import app.southstar21.extension.shared.settings.Tr;
 
 /**
  * Full-screen southstar21 Patches menu, built like the Instagram patches' menu: it grows out of the
@@ -106,7 +107,7 @@ public final class SettingsMenu {
 
     /** Which way a page slides in from: 1 from the right, -1 from the left when laid out right to left. */
     private float slide() {
-        return Dims.isRtl(activity) ? -1f : 1f;
+        return Dims.menuRtl(activity) ? -1f : 1f;
     }
 
     private boolean backQueued;
@@ -168,6 +169,8 @@ public final class SettingsMenu {
 
     private SettingsMenu(Activity activity) {
         this.activity = activity;
+        // The phone's, YouTube Music's or the picked language, read again each time the menu opens.
+        Settings.applyMenuLanguage(activity);
         // YouTube Music's bar is always glass, so the menu's switches and sliders are too.
         Fluid.setControlStyle(() -> true);
         this.density = activity.getResources().getDisplayMetrics().density;
@@ -194,7 +197,7 @@ public final class SettingsMenu {
                 android.graphics.Bitmap shot = android.graphics.Bitmap.createBitmap(decor.getWidth(), decor.getHeight(),
                         android.graphics.Bitmap.Config.ARGB_8888);
                 android.view.PixelCopy.request(app, shot,
-                        result -> open(result == android.view.PixelCopy.SUCCESS ? shot : null),
+                        result -> openSafely(result == android.view.PixelCopy.SUCCESS ? shot : null),
                         new android.os.Handler(android.os.Looper.getMainLooper()));
                 return;
             } catch (Throwable ignored) {
@@ -202,6 +205,21 @@ public final class SettingsMenu {
             }
         }
         open(null);
+    }
+
+    /** From the picture's callback, where nothing above catches: a failure never closes YouTube Music. */
+    private void openSafely(android.graphics.Bitmap shot) {
+        try {
+            open(shot);
+        } catch (Throwable t) {
+            Log.e(YouTubeMusicHooks.TAG, "Settings menu failed", t);
+            gone = true;
+            try {
+                if (dialog != null) dialog.dismiss();
+            } catch (Throwable ignored) {
+                // It never came up.
+            }
+        }
     }
 
     /** The picture of YouTube Music behind the menu, zoomed in its place; null when there's none. */
@@ -243,7 +261,7 @@ public final class SettingsMenu {
         // Changes from an earlier visit that still wait for a restart.
         if (!restartChanged.isEmpty()) restart.updateRestartBanner();
         Fluid.mirrorText(shell);
-        dialog.setContentView(shell);
+        dialog.setContentView(app.southstar21.extension.shared.settings.Dims.inMenuDirection(shell));
         Window window = dialog.getWindow();
         if (window != null) {
             window.setLayout(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT);
@@ -254,6 +272,22 @@ public final class SettingsMenu {
             window.setWindowAnimations(0);
             window.setSoftInputMode(android.view.WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE);
         }
+        // Turned or resized with the menu open: where things sit is looked up again. The picture is
+        // of the old size, so it's stretched to the new one behind the shade.
+        shell.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> {
+            if (ol == or || (r - l == or - ol && b - t == ob - ot)) return;
+            shellAt = null;
+            pivotsSet = false;
+            origin = null;
+            if (backdrop == null) return;
+            backdrop.post(() -> {
+                View under = activity.getWindow().getDecorView();
+                ViewGroup.LayoutParams lp = backdrop.getLayoutParams();
+                lp.width = under.getWidth();
+                lp.height = under.getHeight();
+                backdrop.setLayoutParams(lp);
+            });
+        });
         Window app = activity.getWindow();
         if (backdrop != null) {
             behind.add(backdrop);
@@ -974,7 +1008,7 @@ public final class SettingsMenu {
         ImageView icon = new ImageView(activity);
         icon.setImageDrawable(PatchIcons.line(kind, p.icon, density, 22, 2.1f));
         b.addView(icon, new FrameLayout.LayoutParams(dp(22), dp(22), Gravity.CENTER));
-        b.setContentDescription(description);
+        b.setContentDescription(Tr.t(description));
         b.setClickable(true);
         b.setFocusable(true);
         b.setOnClickListener(v -> {
@@ -1036,7 +1070,7 @@ public final class SettingsMenu {
 
         View back = close
                 ? topButton("close", "Close", this::close)
-                : topButton("back", backLabel != null ? "Back to " + backLabel : "Back", () -> {
+                : topButton("back", backLabel != null ? Tr.f("Back to %s", Tr.t(backLabel)) : "Back", () -> {
                     if (!pop()) close();
                 });
         bar.addView(back, new FrameLayout.LayoutParams(dp(48), dp(48), Gravity.START | Gravity.CENTER_VERTICAL));
@@ -1251,7 +1285,7 @@ public final class SettingsMenu {
         LinearLayout labels = new LinearLayout(activity);
         labels.setOrientation(LinearLayout.VERTICAL);
         TextView name = setting != null ? new Hug(activity) : new TextView(activity);
-        name.setText(title);
+        name.setText(Tr.t(title));
         name.setTextSize(TypedValue.COMPLEX_UNIT_SP, 17);
         name.setTextColor(p.text);
         name.setTypeface(Fluid.REGULAR);
@@ -1380,7 +1414,7 @@ public final class SettingsMenu {
         ImageView help = new ImageView(activity);
         help.setImageDrawable(LineIcons.drawable(activity, "help", pal().sub, 18));
         help.setScaleType(ImageView.ScaleType.CENTER);
-        help.setContentDescription("What " + title + " does");
+        help.setContentDescription(Tr.f("What %s does", Tr.t(title)));
         help.setOnClickListener(v -> sheets.showHelp(setting));
         help.setBackground(ripple());
         LinearLayout.LayoutParams helpLp = new LinearLayout.LayoutParams(dp(30), dp(30));

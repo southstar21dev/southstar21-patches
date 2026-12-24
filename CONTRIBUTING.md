@@ -35,6 +35,10 @@ adb logcat -d > log.txt
 
 Use the [feature request form](https://github.com/southstar21dev/southstar21-patches/issues/new?template=feature_request.yml): one idea, for one of the supported apps, with what it should do and why.
 
+## Translating
+
+The settings menu can be translated: see [i18n/README.md](i18n/README.md).
+
 ## Contributing code
 
 ```sh
@@ -50,6 +54,7 @@ The Morphe Gradle plugin needs a GitHub token with `read:packages`, see the [Mor
 - Run [ktlint](https://github.com/pinterest/ktlint) before pushing: `ktlint`.
 - Run the tests before pushing: `./gradlew :buildSrc:test test` (JUnit, with the same token as the build and the Android SDK) and `node --test .github/scripts/*.test.mjs` (the release scripts, nothing to install). Tests for extension code go in `extensions/<app>/src/test/java/` and run on the JVM against Android's stubs, so keep them to plain logic.
 - Don't edit generated files by hand: `patches-list.json`, `patches-bundle.json`, `CHANGELOG.md` or the patch list in the README (between `PATCHES_START` and `PATCHES_END`). Releases rewrite them. A patch's description in the README table and in Morphe Manager is the `description` of its Kotlin patch, so change it there; `./gradlew generatePatchesList` and `.github/scripts/generate_patches_readme.py` bring the two files up to date.
+- Menu text is written in English in the code and translated from `i18n/` (see [i18n/README.md](i18n/README.md)). A sentence with a value in it is `Tr.f("%s changes", count)`, never `count + " changes"`. After changing menu text run `node .github/scripts/i18n.mjs sync`, which CI checks.
 - Patch options in Kotlin (`intOption`, `booleanOption`) only set where the matching in-app setting starts. Say so in the option's description, and keep the README's option table in step.
 
 <details>

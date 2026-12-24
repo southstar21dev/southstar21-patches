@@ -98,6 +98,15 @@ final class FrostedEdges implements ViewTreeObserver.OnPreDrawListener {
         if (bottom != null && bottom.getParent() instanceof ViewGroup) {
             ((ViewGroup) bottom.getParent()).removeView(bottom);
         }
+        // The header backgrounds and the list's place it changed go back too.
+        HeaderBlurController header = top;
+        top = null;
+        if (header == null) return;
+        try {
+            header.release();
+        } catch (Throwable ignored) {
+            // Going anyway.
+        }
     }
 
     @Override
@@ -166,7 +175,9 @@ final class FrostedEdges implements ViewTreeObserver.OnPreDrawListener {
         View bar = barRef.get();
         boolean want = pageShown && bar != null && bar.isShown() && bar.getHeight() > 0
                 && bar.getParent() instanceof FrameLayout && LiquidGlassNavBarPatch.SETTINGS.isActive()
-                && LiquidGlassNavBarPatch.SOLID.get() && LiquidGlassNavBarPatch.EXTEND_CONTENT.get();
+                && LiquidGlassNavBarPatch.SOLID.get() && LiquidGlassNavBarPatch.EXTEND_CONTENT.get()
+                // Pages end above the docked bar.
+                && !NavbarStyle.get().docked();
         if (!want) {
             if (bottom != null && bottom.getVisibility() != View.GONE) bottom.setVisibility(View.GONE);
             return false;

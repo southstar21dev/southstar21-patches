@@ -153,6 +153,9 @@ public final class LiquidGlassNavBarPatch {
         }
     }
 
+    /** The mini player's glass now: only one on a page, or two would wrap each other's background. */
+    private static java.lang.ref.WeakReference<MiniPlayerGlass> miniPlayerGlass;
+
     /**
      * The mini player above the bar gets the same glass. False if the player page isn't there
      * yet: some layouts of YouTube Music's only inflate it when it's first needed.
@@ -163,7 +166,11 @@ public final class LiquidGlassNavBarPatch {
             int miniPlayerId = Res.id(activity, "mini_player");
             if (!(page instanceof ViewGroup) || miniPlayerId == 0) return false;
             int artId = Res.id(activity, "watch_fragment_container");
-            new MiniPlayerGlass(activity, (ViewGroup) page, miniPlayerId, artId).install(bar, lens);
+            MiniPlayerGlass before = miniPlayerGlass == null ? null : miniPlayerGlass.get();
+            if (before != null && before.isOn(page)) before.remove();
+            MiniPlayerGlass glass = new MiniPlayerGlass(activity, (ViewGroup) page, miniPlayerId, artId);
+            miniPlayerGlass = new java.lang.ref.WeakReference<>(glass);
+            glass.install(bar, lens);
             // Without the album art's view there's nothing to dock: the mini player stays a glass
             // card above the bar.
             if (artId != 0) glassPage = new java.lang.ref.WeakReference<>(page);

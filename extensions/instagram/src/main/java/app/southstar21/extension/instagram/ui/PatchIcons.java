@@ -126,6 +126,7 @@ public final class PatchIcons {
         LINES.put("layers", "<path d=\"M12 4.2l8.2 4.3-8.2 4.3-8.2-4.3z\"/><path d=\"M3.8 12.4l8.2 4.3 8.2-4.3\"/><path d=\"M3.8 16.2l8.2 4.3 8.2-4.3\"/>");
         LINES.put("shrink", "<rect x=\"6\" y=\"14.2\" width=\"12\" height=\"5.6\" rx=\"2.8\"/><path d=\"M12 3.6v6.6M9.2 7.6l2.8 2.8 2.8-2.8\"/>");
         LINES.put("size", "<rect x=\"3.6\" y=\"10.4\" width=\"16.8\" height=\"8.6\" rx=\"4.3\" stroke-dasharray=\"2.6 2\"/><rect x=\"7.6\" y=\"12.8\" width=\"8.8\" height=\"3.8\" rx=\"1.9\"/>");
+        LINES.put("resize", "<path d=\"M13.8 4.2h6v6M19.8 4.2l-6.6 6.6M10.2 19.8h-6v-6M4.2 19.8l6.6-6.6\"/>");
         LINES.put("video", "<rect x=\"3.4\" y=\"6.4\" width=\"12.4\" height=\"11.2\" rx=\"3\"/><path d=\"M15.8 10.6l4.8-2.8v8.4l-4.8-2.8\"/>");
         LINES.put("megaphone", "<path d=\"M4 10v4h3.2l7.3 4.6V5.4L7.2 10z\"/><path d=\"M17.6 9.4a3.6 3.6 0 0 1 0 5.2\"/>");
         LINES.put("grid", "<rect x=\"4\" y=\"4\" width=\"6.8\" height=\"6.8\" rx=\"2\"/><rect x=\"13.2\" y=\"4\" width=\"6.8\" height=\"6.8\" rx=\"2\"/>"
@@ -210,6 +211,8 @@ public final class PatchIcons {
         TOPICS.put("corner", "<rect x=\"3.4\" y=\"3.4\" width=\"17.2\" height=\"17.2\" rx=\"2.4\" fill=\"w\"/><path d=\"M4.8 14V10a5.2 5.2 0 0 1 5.2-5.2h4\" stroke=\"W\" stroke-width=\"3\"/>");
         TOPICS.put("light", "<rect x=\"2.4\" y=\"2.4\" width=\"19.2\" height=\"19.2\" rx=\"6.4\" fill=\"w\"/><rect x=\"6.6\" y=\"6.6\" width=\"10.8\" height=\"10.8\" rx=\"3\" fill=\"W\"/>");
         TOPICS.put("message", "<path d=\"M12 3.4c4.9 0 8.6 3.4 8.6 7.8s-3.7 7.8-8.6 7.8c-1.1 0-2.2-.2-3.1-.5L4.4 20l1.3-3.7c-1.5-1.4-2.3-3.2-2.3-5.1 0-4.4 3.7-7.8 8.6-7.8z\" fill=\"W\"/><circle cx=\"8.4\" cy=\"11.2\" r=\"1.25\" fill=\"C\"/><circle cx=\"12\" cy=\"11.2\" r=\"1.25\" fill=\"C\"/><circle cx=\"15.6\" cy=\"11.2\" r=\"1.25\" fill=\"C\"/>");
+        TOPICS.put("header", "<rect x=\"3\" y=\"3.6\" width=\"18\" height=\"16.8\" rx=\"4\" fill=\"w\"/><path d=\"M3 9.6V7.6a4 4 0 0 1 4-4h10a4 4 0 0 1 4 4v2z\" fill=\"W\"/>");
+        TOPICS.put("send", "<path d=\"M20.9 3.1L2.9 9.7l7.3 3.9z\" fill=\"w\"/><path d=\"M20.9 3.1l-6.8 17.8-3.9-7.3z\" fill=\"W\"/>");
         TOPIC_GLYPHS.put("tabs", Icons.Glyph.GLASS);
         TOPIC_GLYPHS.put("frost", Icons.Glyph.DROP);
         TOPIC_GLYPHS.put("palette", Icons.Glyph.PALETTE);

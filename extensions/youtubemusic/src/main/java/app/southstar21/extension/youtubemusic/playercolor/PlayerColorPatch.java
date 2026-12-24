@@ -212,6 +212,8 @@ public final class PlayerColorPatch {
     private static final List<WeakReference<View>> panelBackgrounds = new ArrayList<>();
     /** The colors and alphas YouTube Music gave what this changed, to give them back. */
     private static final Map<View, Integer> originalColors = new WeakHashMap<>();
+    /** The neutral color each of the lyrics' backgrounds was given last. */
+    private static final Map<View, Integer> givenColors = new WeakHashMap<>();
     private static final Map<View, Float> originalAlphas = new WeakHashMap<>();
     private static final Map<ImageView, Integer> tinted = new WeakHashMap<>();
 
@@ -369,15 +371,25 @@ public final class PlayerColorPatch {
         if (current == null) return false;
         if (on) {
             if (current == neutral) return false;
-            // YouTube Music's color for this song, to give back later.
-            originalColors.put(view, current);
+            // YouTube Music's color for this song, to give back later. Not the color set here
+            // before, when another one was picked since.
+            if (!isOurs(view, current) || !originalColors.containsKey(view)) originalColors.put(view, current);
             background.setColor(neutral);
+            givenColors.put(view, neutral);
             return true;
         }
         Integer original = originalColors.remove(view);
-        if (original == null || current != neutral) return false;
+        boolean ours = current == neutral || isOurs(view, current);
+        givenColors.remove(view);
+        if (original == null || !ours) return false;
         background.setColor(original);
         return true;
+    }
+
+    /** Whether {@code view} still has the color it was given here, not a new one of YouTube Music's. */
+    private static boolean isOurs(View view, int color) {
+        Integer given = givenColors.get(view);
+        return given != null && given == color;
     }
 
     private static void setArtHidden(View art, boolean hide) {
