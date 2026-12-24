@@ -23,6 +23,7 @@ import android.widget.ImageView;
 import android.widget.TextView;
 
 import app.southstar21.extension.shared.liquidglass.BackdropSampler;
+import app.southstar21.extension.shared.liquidglass.Siblings;
 import app.southstar21.extension.shared.liquidglass.SurfaceSnapshots;
 import app.southstar21.extension.shared.settings.Dims;
 import java.lang.ref.WeakReference;
@@ -208,11 +209,9 @@ final class HeaderBlurController {
                 View child = page.getChildAt(i);
                 if (child.getVisibility() != View.VISIBLE || child.getAlpha() == 0f) continue;
                 if (child instanceof EdgeBlurView || child instanceof HeaderButtonsOverlay) continue;
-                int save = rc.save();
-                rc.translate(child.getLeft() + child.getTranslationX(), child.getTop() + child.getTranslationY());
                 RenderLoop.recorded(child);
-                child.draw(rc);
-                rc.restoreToCount(save);
+                // Without its videos' own views, which would move their surfaces (see Siblings).
+                Siblings.draw(rc, child, true);
             }
             // Videos are holes in the recording: copies where those work, then the base color.
             if (snapshots == null) return;
