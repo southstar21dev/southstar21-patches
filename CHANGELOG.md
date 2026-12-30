@@ -1,3 +1,32 @@
+## [1.10.0-dev.1](https://github.com/southstar21dev/southstar21-patches/compare/v1.9.1...v1.10.0-dev.1) (2026-12-30)
+
+### 🐛 Bug Fixes
+
+* **Instagram - Disable Reels:** Stop scrolling holds reels opened from the feed, a profile or Explore ([08d2b32](https://github.com/southstar21dev/southstar21-patches/commit/08d2b3292ca3736d694744672a0e88f6f62b13e3)), refs [#213](https://github.com/southstar21dev/southstar21-patches/issues/213)
+* **Instagram - Liquid Glass:** A reel's caption and seek bar hold still next to HushGram's own lift ([a3e35ae](https://github.com/southstar21dev/southstar21-patches/commit/a3e35ae973500d710ffe3ac0c19d22e7ec29d199)), refs [#193](https://github.com/southstar21dev/southstar21-patches/issues/193)
+* **Instagram - Liquid Glass:** Chats opened from a notification get their glass ([0bfb8d1](https://github.com/southstar21dev/southstar21-patches/commit/0bfb8d105c7666c15811b80d9ab3abde53bc003a)), refs [#207](https://github.com/southstar21dev/southstar21-patches/issues/207)
+* **Instagram - Liquid Glass:** Header buttons no longer flash with HushGram's circles on ([fa11d95](https://github.com/southstar21dev/southstar21-patches/commit/fa11d955d2a2bf5d0afb569166f98e5097ac7b5e)), refs [#109](https://github.com/southstar21dev/southstar21-patches/issues/109)
+* **Instagram - Liquid Glass:** The header and the bar can't hold Instagram's frames back any more ([3e7629e](https://github.com/southstar21dev/southstar21-patches/commit/3e7629e81ccaa437802a2119a1b4449dde3c2b7b)), refs [#188](https://github.com/southstar21dev/southstar21-patches/issues/188)
+* **Instagram - Look:** Shared reels in chats keep the right corners ([acb75be](https://github.com/southstar21dev/southstar21-patches/commit/acb75be8426ac5deff7e120c8045cc08cf144185)), refs [#191](https://github.com/southstar21dev/southstar21-patches/issues/191)
+* **Pinterest - Navigation bar:** Buttons other patches hide stay hidden ([c0115c7](https://github.com/southstar21dev/southstar21-patches/commit/c0115c7c6355b7a6917d975b5a581d26170b1d4c))
+* **Reddit - Navigation bar:** Profiles and the inbox go on behind the bar ([87081fc](https://github.com/southstar21dev/southstar21-patches/commit/87081fcdc6c01a145d12598306b393fb5a8f76c9)), refs [#201](https://github.com/southstar21dev/southstar21-patches/issues/201)
+* **X - Navigation bar:** Patching works together with x-swipe and other patches ([5979c08](https://github.com/southstar21dev/southstar21-patches/commit/5979c08835e2e564e64c3ff79009bd1287b6abee)), refs [#208](https://github.com/southstar21dev/southstar21-patches/issues/208)
+* **X - Navigation bar:** Piko's shortcuts are shaded while their page is open ([f4679e2](https://github.com/southstar21dev/southstar21-patches/commit/f4679e216f47d0ef53177a69159d53e722834c69)), refs [#204](https://github.com/southstar21dev/southstar21-patches/issues/204)
+* **YouTube - Navigation bar:** No black strip under videos ([053c7f7](https://github.com/southstar21dev/southstar21-patches/commit/053c7f7120b5e7ec3db4e1500ff42bd1cc7428a8)), refs [#212](https://github.com/southstar21dev/southstar21-patches/issues/212)
+* **YouTube - Navigation bar:** The bar stays when the phone switches between light and dark ([d56c28b](https://github.com/southstar21dev/southstar21-patches/commit/d56c28b39cd5a7d84c3715732bcd5ab686d9bed8))
+* **YouTube Music:** The speed button works next to Morphe Patches, and the song bar holds still while skipping ([b4078bf](https://github.com/southstar21dev/southstar21-patches/commit/b4078bfb314b3c6a694ef33bf7e0d429a3d5e134)), refs [#218](https://github.com/southstar21dev/southstar21-patches/issues/218)
+
+### ✨ New Features
+
+* **Instagram:** Download button, emoji from a font file, Search on its own, Bar on wide screens and a copy next to Instagram ([c76c283](https://github.com/southstar21dev/southstar21-patches/commit/c76c283de55fa4b979091dc8da955e348c5171a2)), refs [#148](https://github.com/southstar21dev/southstar21-patches/issues/148) [#220](https://github.com/southstar21dev/southstar21-patches/issues/220) [#190](https://github.com/southstar21dev/southstar21-patches/issues/190) [#81](https://github.com/southstar21dev/southstar21-patches/issues/81) [#211](https://github.com/southstar21dev/southstar21-patches/issues/211)
+* **Reddit - Navigation bar:** Support 2026.45.0 to 2026.52.0, unfolded phones and bin0culars' patches ([3ea679e](https://github.com/southstar21dev/southstar21-patches/commit/3ea679e50e46fb82cdcb933af836c589a9523512))
+* **X - Navigation bar:** Support 12.54.2 and 12.54.3, and a bar on wide screens ([cc06ece](https://github.com/southstar21dev/southstar21-patches/commit/cc06ece70be52c030176be0049750fb0a012832d))
+* **YouTube Music:** Solid and Material 3 Expressive bars with a garage each, and new player options ([dd74f19](https://github.com/southstar21dev/southstar21-patches/commit/dd74f19ea160eda27c8cb946a312909bfc8a09b7)), refs [#209](https://github.com/southstar21dev/southstar21-patches/issues/209) [#215](https://github.com/southstar21dev/southstar21-patches/issues/215) [#218](https://github.com/southstar21dev/southstar21-patches/issues/218)
+
+### 🚀 Updated App Support
+
+* **YouTube:** Support 21.49.128, 21.50.524 and 21.51.370 as experimental versions ([c605b69](https://github.com/southstar21dev/southstar21-patches/commit/c605b69144490ba1ee6bf1d0cf4307dbdcbf4232)), refs [#219](https://github.com/southstar21dev/southstar21-patches/issues/219)
+
 ## [1.9.1](https://github.com/southstar21dev/southstar21-patches/compare/v1.9.0...v1.9.1) (2026-12-29)
 
 ## [1.9.0](https://github.com/southstar21dev/southstar21-patches/compare/v1.8.0...v1.9.0) (2026-12-29)

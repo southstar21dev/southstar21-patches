@@ -17,7 +17,7 @@
   <!-- APP_BADGES_START -->
   <img alt="Instagram 460.0.0.45.74" src="https://img.shields.io/badge/460.0.0.45.74-0B0B0F?style=flat&labelColor=30363d&logo=instagram&logoColor=white">
   <img alt="Pinterest 14.47.0" src="https://img.shields.io/badge/14.47.0-0B0B0F?style=flat&labelColor=30363d&logo=pinterest&logoColor=white">
-  <img alt="Reddit 2026.40.0" src="https://img.shields.io/badge/2026.40.0-0B0B0F?style=flat&labelColor=30363d&logo=reddit&logoColor=white">
+  <img alt="Reddit 2026.49.0" src="https://img.shields.io/badge/2026.49.0-0B0B0F?style=flat&labelColor=30363d&logo=reddit&logoColor=white">
   <img alt="X 12.54.3-prod.01" src="https://img.shields.io/badge/12.54.3--prod.01-0B0B0F?style=flat&labelColor=30363d&logo=x&logoColor=white">
   <img alt="YouTube 21.40.166" src="https://img.shields.io/badge/21.40.166-0B0B0F?style=flat&labelColor=30363d&logo=youtube&logoColor=white">
   <img alt="YouTube Music 9.40.51" src="https://img.shields.io/badge/9.40.51-0B0B0F?style=flat&labelColor=30363d&logo=youtubemusic&logoColor=white">
@@ -32,7 +32,7 @@ Patches for six Android apps, applied with [Morphe](https://morphe.software). Ev
   <tr>
     <td width="33%" valign="top"><img alt="The Instagram bar, moving" src=".github/readme/bar-instagram.webp" width="100%"><br><b>Instagram</b><br>The full set: one style for the whole app, a daily scroll budget, no ads, no Reels in the feed<br><a href="#patches"><!-- APP com.instagram.android -->13 patches, 460.0.0.45.74<!-- /APP --></a></td>
     <td width="33%" valign="top"><img alt="The YouTube Music bar, moving" src=".github/readme/bar-youtube-music.webp" width="100%"><br><b>YouTube Music</b><br>A floating bar with the player docked beside it, plus player, Home and Library tweaks<br><a href="#patches"><!-- APP com.google.android.apps.youtube.music -->11 patches, 9.40.51<!-- /APP --></a></td>
-    <td width="33%" valign="top"><img alt="The Reddit bar, moving" src=".github/readme/bar-reddit.webp" width="100%"><br><b>Reddit</b><br>The floating bar, with the buttons you picked in Morphe Patches<br><a href="#patches"><!-- APP com.reddit.frontpage -->2 patches, 2026.40.0<!-- /APP --></a></td>
+    <td width="33%" valign="top"><img alt="The Reddit bar, moving" src=".github/readme/bar-reddit.webp" width="100%"><br><b>Reddit</b><br>The floating bar, with the buttons you picked in Morphe Patches<br><a href="#patches"><!-- APP com.reddit.frontpage -->2 patches, 2026.49.0<!-- /APP --></a></td>
   </tr>
   <tr>
     <td width="33%" valign="top"><img alt="The X bar, moving" src=".github/readme/bar-x.webp" width="100%"><br><b>X</b><br>The floating bar, with the post button beside it. Works with Piko<br><a href="#patches"><!-- APP com.twitter.android -->2 patches, 12.54.3-prod.01<!-- /APP --></a></td>
@@ -149,7 +149,7 @@ A page for every patch and a search over all of the settings, in 34 languages. T
 ## Patches
 
 <!-- PATCHES_START -->
-**[v1.9.1](https://github.com/southstar21dev/southstar21-patches/releases/tag/v1.9.1)**, 32 patches. Click a patch for its settings and how it works.
+**[v1.10.0-dev.1](https://github.com/southstar21dev/southstar21-patches/releases/tag/v1.10.0-dev.1)**, 32 patches. Click a patch for its settings and how it works.
 
 <details>
 <summary><b>Instagram</b>&nbsp;&nbsp;13 patches, 460.0.0.45.74</summary>
@@ -185,7 +185,7 @@ A page for every patch and a search over all of the settings, in 34 languages. T
 </details>
 
 <details>
-<summary><b>Reddit</b>&nbsp;&nbsp;2 patches, 2026.40.0</summary>
+<summary><b>Reddit</b>&nbsp;&nbsp;2 patches, 2026.49.0, 2026.40.0, 2026.52.0 (experimental), 2026.51.0 (experimental), 2026.50.0 (experimental), 2026.48.0 (experimental), 2026.47.0 (experimental), 2026.46.0 (experimental), 2026.45.0 (experimental)</summary>
 <br>
 
 | Patch | What it does | Selected |
@@ -196,7 +196,7 @@ A page for every patch and a search over all of the settings, in 34 languages. T
 </details>
 
 <details>
-<summary><b>X</b>&nbsp;&nbsp;2 patches, 12.54.3-prod.01, 12.53.0-prod.01</summary>
+<summary><b>X</b>&nbsp;&nbsp;2 patches, 12.54.3-prod.01, 12.54.2-prod.01, 12.53.0-prod.01</summary>
 <br>
 
 | Patch | What it does | Selected |
@@ -207,7 +207,7 @@ A page for every patch and a search over all of the settings, in 34 languages. T
 </details>
 
 <details>
-<summary><b>YouTube</b>&nbsp;&nbsp;2 patches, 21.40.166, 21.35.448, 21.51.370 (experimental)</summary>
+<summary><b>YouTube</b>&nbsp;&nbsp;2 patches, 21.40.166, 21.35.448, 21.51.370 (experimental), 21.50.524 (experimental), 21.49.128 (experimental)</summary>
 <br>
 
 | Patch | What it does | Selected |
@@ -230,7 +230,7 @@ A page for every patch and a search over all of the settings, in 34 languages. T
 | [Hide Home background](docs/guide.md#hide-home-background) | Removes the colored picture behind the top of Home, so it's plain black like the rest of the app. It can be switched off again in the southstar21 Patches menu in the top bar. Requires Morphe Patches with MicroG support, applied together in Expert mode. | No |
 | [Hide Home shelves](docs/guide.md#hide-home-shelves) | Hides the Home shelves you pick by their title, like Forgotten favorites or Music videos for you, the speed dial if you like, and Premium's smart downloads prompts. Only Home is touched, and the titles are in the app's language, so changing the language lists them again. Pick them in the southstar21 Patches menu in the top bar. Requires Morphe Patches with MicroG support, applied together in Expert mode. | No |
 | [Library tweaks](docs/guide.md#library-tweaks) | Adds a Downloads tab to search, to find songs, albums and playlists among your downloads, offline too, and makes the Library open with the filter you last picked. It can also hide your past searches and Liked songs. Each has its switch in the southstar21 Patches menu in the top bar. Requires Morphe Patches with MicroG support, applied together in Expert mode. | No |
-| [Liquid Glass navigation bar](docs/guide.md#liquid-glass-navigation-bar-youtube-music) | Turns the bottom tab bar into floating iOS 26 style Liquid Glass with live background blur and edge refraction, with the mini player docked beside it as round album art with a progress ring, a glass playback bar above, and the content scrolling on behind them. Lightweight glass (the default, switchable to the full effect in the southstar21 Patches menu in the top bar) blurs on Android 14+ and gets a solid pill before that; the full effect adds refraction on Android 13+ and blur on Android 12+. Requires Morphe Patches with MicroG support, applied together in Expert mode. | Yes |
+| [Liquid Glass navigation bar](docs/guide.md#liquid-glass-navigation-bar-youtube-music) | Turns the bottom tab bar into floating iOS 26 style Liquid Glass with live background blur and edge refraction, with the mini player docked beside it as round album art with a progress ring, a glass playback bar above, and the content scrolling on behind them. Or both as Material 3 Expressive or Solid, picked in the southstar21 Patches menu in the top bar. Lightweight glass (the default, switchable to the full effect in the same menu) blurs on Android 14+ and gets a solid pill before that; the full effect adds refraction on Android 13+ and blur on Android 12+. Requires Morphe Patches with MicroG support, applied together in Expert mode. | Yes |
 | [List cover size](docs/guide.md#list-cover-size) | Makes the covers on the left of songs in playlists bigger, and in the other lists built the same way, like the library's. Pick the size in the southstar21 Patches menu in the top bar. Requires Morphe Patches with MicroG support, applied together in Expert mode. | No |
 | [Notification tweaks](docs/guide.md#notification-tweaks) | Puts the repeat button in the playback notification where the like button was (Android 13 and up), can leave the album art out of the notification and the lock screen, with a plain color in its place, and adds a live wallpaper that shows the album art on the lock screen. Pick them in the southstar21 Patches menu in the top bar. Requires Morphe Patches with MicroG support, applied together in Expert mode. | No |
 | [Player tweaks](docs/guide.md#player-tweaks) | Adds player options to the southstar21 Patches menu in the top bar: the buttons under the song with only their icons, without dislike or in your own order, hiding or resizing the album art in the player and the mini player, the square album art where YouTube Music shows it full screen, a thicker or colored seek bar with bigger or bold times under it, playback speed, fading songs in and out, playing the last song when headphones connect or the app opens, the player staying open when you start a mix from it, and seeking from the mini player. Requires Morphe Patches with MicroG support, applied together in Expert mode. | No |
