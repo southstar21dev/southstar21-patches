@@ -86,7 +86,7 @@ public final class GlassGarage extends GarageSource {
         BarKit.init(context, app());
     }
 
-    private static BarApp app() {
+    static BarApp app() {
         return new App();
     }
 

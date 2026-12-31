@@ -2,6 +2,7 @@ package app.southstar21.extension.youtubemusic.liquidglass;
 
 import android.app.Activity;
 import android.content.Context;
+import android.content.SharedPreferences;
 import android.view.View;
 
 import java.util.HashMap;
@@ -19,6 +20,12 @@ import app.southstar21.extension.youtubemusic.settings.Settings;
  */
 public final class BarStyles {
     private BarStyles() {
+    }
+
+    /** Where the choice and the looks of those two are, apart from this app's other settings. */
+    public static SharedPreferences preferences(Context context) {
+        GlassGarage.init(context);
+        return GlassGarage.app().settings(context.getApplicationContext());
     }
 
     /** {@link BarMenu#SOLID}, {@link BarMenu#GLASS} or {@link BarMenu#EXPRESSIVE}. */

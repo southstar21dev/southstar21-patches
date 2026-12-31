@@ -3,13 +3,16 @@ package app.southstar21.extension.youtubemusic;
 import android.app.Activity;
 import android.util.Log;
 
+import app.southstar21.extension.shared.bar.BarSettings;
 import app.southstar21.extension.shared.community.ThemeLinks;
+import app.southstar21.extension.shared.compat.MorpheExport;
 import app.southstar21.extension.youtubemusic.askmusic.HideAskMusicPatch;
 import app.southstar21.extension.youtubemusic.compat.Compatibility;
 import app.southstar21.extension.youtubemusic.home.HomeBackgroundPatch;
 import app.southstar21.extension.youtubemusic.home.HomeShelvesPatch;
 import app.southstar21.extension.youtubemusic.library.LibraryTweaksPatch;
 import app.southstar21.extension.youtubemusic.lists.ListCoverSizePatch;
+import app.southstar21.extension.youtubemusic.liquidglass.BarStyles;
 import app.southstar21.extension.youtubemusic.liquidglass.LiquidGlassNavBarPatch;
 import app.southstar21.extension.youtubemusic.logo.CustomLogoPatch;
 import app.southstar21.extension.youtubemusic.notification.NotificationTweaksPatch;
@@ -83,6 +86,12 @@ public final class YouTubeMusicHooks {
         if (glass) start("Theme links", () -> ThemeLinks.follow(activity, SettingsMenu::openTheme)); // i18n: skip
         // A toast when one of Morphe Patches' settings that break these patches comes on.
         start("Compatibility", () -> Compatibility.onFocus(activity));
+        start("Settings export", () -> MorpheExport.start( // i18n: skip
+                "app.morphe.extension.music.settings.Settings", MorpheExport.SETTINGS,
+                Settings.preferences(), Settings.types()));
+        if (glass) start("Bar styles export", () -> MorpheExport.start( // i18n: skip
+                "app.morphe.extension.music.settings.Settings", MorpheExport.BAR,
+                BarStyles.preferences(activity), BarSettings.types()));
     }
 
     private static void start(String name, Runnable start) {

@@ -20,6 +20,7 @@ import java.util.Map;
 import app.southstar21.extension.shared.bar.BarApp;
 import app.southstar21.extension.shared.bar.BarKit;
 import app.southstar21.extension.shared.bar.BarMenu;
+import app.southstar21.extension.shared.bar.BarSettings;
 import app.southstar21.extension.shared.bar.GarageSource;
 import app.southstar21.extension.shared.bar.LookCode;
 import app.southstar21.extension.youtubemusic.settings.Settings;
@@ -81,6 +82,24 @@ public class BarStylesTest {
                 assertEquals(to, BarStyles.style());
                 assertEquals(to == BarMenu.GLASS, BarStyles.glass());
             }
+        }
+    }
+
+    /** What Morphe Patches' export carries of the kit's file: the choice and both looks, as the type they're stored as. */
+    @Test
+    public void everythingInTheKitsFileIsExported() {
+        BarStyles.pick(BarMenu.EXPRESSIVE);
+        for (int style : new int[]{BarMenu.SOLID, BarMenu.EXPRESSIVE}) {
+            GarageSource garage = BarMenu.garage(style);
+            Map<String, Integer> look = garage.stored();
+            // Only what isn't the default is stored.
+            look.replaceAll((key, value) -> value == 0 ? 1 : value - 1);
+            garage.store(look);
+        }
+        Map<String, Class<?>> types = BarSettings.types();
+        assertTrue(kit.getAll().size() > 20);
+        for (Map.Entry<String, ?> stored : kit.getAll().entrySet()) {
+            assertEquals(stored.getKey(), stored.getValue().getClass(), types.get(stored.getKey()));
         }
     }
 

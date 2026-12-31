@@ -7,7 +7,9 @@ import android.os.Looper;
 import android.util.Log;
 
 import app.southstar21.extension.shared.bar.BarKit;
+import app.southstar21.extension.shared.bar.BarSettings;
 import app.southstar21.extension.shared.community.ThemeLinks;
+import app.southstar21.extension.shared.compat.MorpheExport;
 import app.southstar21.extension.shared.menu.PatchesMenu;
 import app.southstar21.extension.youtube.bar.NavigationBarPatch;
 
@@ -48,6 +50,9 @@ public final class YouTubeHooks {
         if (welcomed) return;
         welcomed = true;
         start("Settings menu", () -> PatchesMenu.afterRestart(activity, YouTubeApp.MENU));
+        start("Settings export", () -> MorpheExport.start( // i18n: skip
+                "app.morphe.extension.youtube.settings.Settings", MorpheExport.SETTINGS,
+                YouTubeApp.INSTANCE.settings(activity.getApplicationContext()), BarSettings.types()));
     }
 
     /**

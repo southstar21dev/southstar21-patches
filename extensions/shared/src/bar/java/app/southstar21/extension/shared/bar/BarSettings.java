@@ -180,4 +180,16 @@ public final class BarSettings {
         all.addAll(GarageKind.expressiveSettings());
         return new java.util.ArrayList<>(all);
     }
+
+    /** The keys of all of them, and of the colors picked with the wheel, with the type each is stored as. */
+    public static java.util.Map<String, Class<?>> types() {
+        java.util.Map<String, Class<?>> types = new java.util.HashMap<>();
+        for (Setting setting : all()) {
+            types.put(setting.key, setting instanceof BooleanSetting ? Boolean.class : Integer.class);
+            if (setting instanceof ChoiceSetting && ((ChoiceSetting) setting).colors != null) {
+                types.put(((ChoiceSetting) setting).customKey(), Integer.class);
+            }
+        }
+        return types;
+    }
 }

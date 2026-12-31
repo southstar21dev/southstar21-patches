@@ -281,4 +281,20 @@ public class SettingKeysTest {
             assertEquals(setting.key, other, setting.value());
         }
     }
+
+    /** What Morphe Patches' export carries: all that's loaded, as the type it's read as, and nothing else kept in the file. */
+    @Test
+    public void onlySettingsAreExported() {
+        Map<String, Class<?>> types = Settings.types();
+        for (String loaded : LOADED) {
+            String[] parts = loaded.split(" ");
+            Class<?> type = parts[0].equals("boolean") ? Boolean.class : parts[0].equals("int") ? Integer.class : String.class;
+            assertEquals(parts[1], parts[1].equals("home_seen_shelves") ? null : type, types.get(parts[1]));
+        }
+        for (String key : types.keySet()) assertTrue(key, !key.startsWith("community_") && !key.startsWith("compat_"));
+        for (String key : Arrays.asList("welcome_shown", "library_filter_chip", "player_song_speeds")) {
+            assertTrue(key, !types.containsKey(key));
+        }
+        assertEquals(Integer.class, types.get("glass_look_refraction"));
+    }
 }

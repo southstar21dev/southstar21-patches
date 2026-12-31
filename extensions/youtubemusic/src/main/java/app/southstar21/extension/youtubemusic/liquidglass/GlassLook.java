@@ -84,6 +84,13 @@ public final class GlassLook {
     private GlassLook() {
     }
 
+    /** What the look's values are stored under in {@link Settings#preferences}, all as numbers. */
+    public static java.util.List<String> keys() {
+        java.util.List<String> keys = new java.util.ArrayList<>();
+        for (String key : RANGES.keySet()) keys.add(PREFIX + key);
+        return keys;
+    }
+
     /** The default for {@code key}: the patch option's value where there is one. */
     static int defaultOf(String key) {
         Range range = RANGES.get(key);
