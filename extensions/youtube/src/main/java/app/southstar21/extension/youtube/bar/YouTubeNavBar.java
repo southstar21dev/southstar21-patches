@@ -61,7 +61,8 @@ final class YouTubeNavBar implements FloatingBar.Listener {
     private YouTubeBar.Tab toldOpen;
     /** Something in the window was laid out since the player was last searched. */
     private boolean laidOut = true;
-    private final ViewTreeObserver.OnGlobalLayoutListener layouts = () -> laidOut = true;
+    private final MiniplayerGlass miniplayer;
+    private final ViewTreeObserver.OnGlobalLayoutListener layouts;
     /** How far down the bar was a frame ago, in px. */
     private float down;
     /** The list of the page on screen, once it scrolled. */
@@ -70,6 +71,11 @@ final class YouTubeNavBar implements FloatingBar.Listener {
     private YouTubeNavBar(Activity activity, YouTubeBar stock) {
         this.activity = activity;
         this.stock = stock;
+        miniplayer = new MiniplayerGlass(activity);
+        layouts = () -> {
+            laidOut = true;
+            miniplayer.laidOut();
+        };
         host = new FrameLayout(activity);
         host.setClipChildren(false);
         host.setClipToPadding(false);
@@ -92,8 +98,24 @@ final class YouTubeNavBar implements FloatingBar.Listener {
         });
     }
 
-    /** False while YouTube has no bar yet. */
-    private static boolean tryPutUp(Activity activity) {
+    /** False while YouTube has no bar yet. True after an error too: YouTube's stays, and nobody waits any more. */
+    static boolean tryPutUp(Activity activity) {
+        try {
+            return putUpNow(activity);
+        } catch (Throwable t) {
+            Log.e(YouTubeHooks.TAG, "The floating bar can't be put up", t);
+            YouTubeNavBar up = shown.get();
+            try {
+                NavigationBarPatch.onStopped();
+                if (up != null) up.stop();
+            } catch (Throwable again) {
+                Log.e(YouTubeHooks.TAG, "The floating bar can't be taken away", again);
+            }
+            return true;
+        }
+    }
+
+    private static boolean putUpNow(Activity activity) {
         YouTubeNavBar up = shown.get();
         if (up != null && up.activity == activity && up.stock.bar.isAttachedToWindow()) return true;
         YouTubeBar stock = YouTubeBar.of(activity);
@@ -212,6 +234,7 @@ final class YouTubeNavBar implements FloatingBar.Listener {
         floating = null;
         if (shown.get() == this) shown.clear();
         listen(stock.bar, false);
+        miniplayer.takeOff();
         NavigationBarPatch.setAway(false);
         if (bar == null) return;
         bar.detach();
@@ -234,6 +257,8 @@ final class YouTubeNavBar implements FloatingBar.Listener {
     }
 
     private void beforeDraw() {
+        // YouTube's bar isn't there for all of the miniplayer's way.
+        miniplayer.follow(!stopped && floating != null);
         if (stopped || !stock.container.isShown()) return;
         try {
             if (stock.changed()) untold = true;

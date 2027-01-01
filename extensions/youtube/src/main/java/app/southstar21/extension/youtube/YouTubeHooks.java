@@ -7,7 +7,7 @@ import android.os.Looper;
 import android.util.Log;
 
 import app.southstar21.extension.shared.bar.BarKit;
-import app.southstar21.extension.shared.bar.BarSettings;
+import app.southstar21.extension.shared.bar.Performance;
 import app.southstar21.extension.shared.community.ThemeLinks;
 import app.southstar21.extension.shared.compat.MorpheExport;
 import app.southstar21.extension.shared.menu.PatchesMenu;
@@ -21,7 +21,7 @@ public final class YouTubeHooks {
     /** The action of the intent our row in YouTube's settings carries (see the shared extension patch). */
     private static final String OPEN_MENU = "app.southstar21.youtube.OPEN_MENU";
 
-    private static boolean welcomed, created;
+    private static boolean welcomed;
 
     private YouTubeHooks() {
     }
@@ -33,14 +33,14 @@ public final class YouTubeHooks {
     public static void onMainActivityCreate(Activity activity) {
         start("Settings", () -> BarKit.init(activity, YouTubeApp.INSTANCE));
         start("Navigation bar", () -> NavigationBarPatch.decide(activity));
-        // Made anew in front, for a new theme, it keeps its window, which has the focus already: nobody
-        // tells of it again. Later, as there are no views yet.
-        if (created) new Handler(Looper.getMainLooper()).post(() -> {
-            if (!activity.isFinishing() && !activity.isDestroyed()) {
+        // The bar is watched for from the start: on a slow phone YouTube draws its own for seconds before
+        // the window is told of the focus, and one made anew for a theme, which keeps its window, isn't
+        // told at all. Later, as there are no views yet.
+        new Handler(Looper.getMainLooper()).post(() -> {
+            if (!activity.isFinishing() && !activity.isDestroyed() && activity.getWindow().peekDecorView() != null) {
                 start("Navigation bar", () -> NavigationBarPatch.onMainActivityReady(activity));
             }
         });
-        created = true;
     }
 
     /** Called when the main screen gets or loses focus: its views are there by then. */
@@ -52,7 +52,7 @@ public final class YouTubeHooks {
         start("Settings menu", () -> PatchesMenu.afterRestart(activity, YouTubeApp.MENU));
         start("Settings export", () -> MorpheExport.start( // i18n: skip
                 "app.morphe.extension.youtube.settings.Settings", MorpheExport.SETTINGS,
-                YouTubeApp.INSTANCE.settings(activity.getApplicationContext()), BarSettings.types()));
+                YouTubeApp.INSTANCE.settings(activity.getApplicationContext()), Performance.types()));
     }
 
     /**
