@@ -124,6 +124,9 @@ public final class PatchIcons {
         LINES.put("plus", "<circle cx=\"12\" cy=\"12\" r=\"8.4\"/><path d=\"M12 8.4v7.2M8.4 12h7.2\"/>");
         LINES.put("sparkle", "<path d=\"M12 3.6l1.9 5.2 5.3 1.9-5.3 1.9L12 17.8l-1.9-5.2-5.3-1.9 5.3-1.9z\"/><path d=\"M18.6 15.4v4.4M16.4 17.6h4.4\"/>");
         LINES.put("touch", "<path d=\"M9.6 11.4V5.8a1.6 1.6 0 0 1 3.2 0v5l4.4.9c1.2.3 2 1.4 1.8 2.6l-.7 4.4a2.4 2.4 0 0 1-2.4 2h-4.4a2.6 2.6 0 0 1-2.1-1l-3.2-4.2a1.5 1.5 0 0 1 2.2-2z\"/>");
+        // What the download sheet keeps, and where it puts it.
+        LINES.put("sound", "<path d=\"M4 10v4M8 7v10M12 4v16M16 8v8M20 10.5v3\"/>");
+        LINES.put("folder", "<path d=\"M3.6 8A2.4 2.4 0 0 1 6 5.6h3.4l2.2 2.4H18a2.4 2.4 0 0 1 2.4 2.4v5.8a2.4 2.4 0 0 1-2.4 2.4H6a2.4 2.4 0 0 1-2.4-2.4z\"/>");
         LINES.put("download", "<path d=\"M12 4v10.4M7.8 10.4L12 14.6l4.2-4.2M5 19.6h14\"/>");
         LINES.put("text", "<path d=\"M5 6.4V5h14v1.4M12 5v14M9.4 19h5.2\"/>");
         LINES.put("tabs", "<rect x=\"3.6\" y=\"14\" width=\"16.8\" height=\"6\" rx=\"3\"/><path d=\"M5 5h14M5 9h9\"/>");
@@ -155,6 +158,8 @@ public final class PatchIcons {
         // Community's privacy: what's sent and kept, and why.
         LINES.put("info", "<circle cx=\"12\" cy=\"12\" r=\"8.4\"/><path d=\"M12 11.2v5\"/>"
                 + "<circle cx=\"12\" cy=\"8\" r=\"1.1\" fill=\"1\"/>");
+        LINES.put("cup", "<path d=\"M5 9.4h11v5.8a4 4 0 0 1-4 4H9a4 4 0 0 1-4-4zM16 11h1.7a2.4 2.4 0 0 1 0 4.8H16"
+                + "M8.4 4v2.4M12.6 4v2.4\"/>");
         LINES.put("copy", "<rect x=\"8.4\" y=\"8.4\" width=\"11.2\" height=\"11.2\" rx=\"3\"/>"
                 + "<path d=\"M15.6 5.6a2 2 0 0 0-2-1.2H7a2.6 2.6 0 0 0-2.6 2.6v6.6a2 2 0 0 0 1.2 2\"/>");
         // Bug reports.

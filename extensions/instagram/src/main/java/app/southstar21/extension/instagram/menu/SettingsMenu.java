@@ -3,6 +3,8 @@ package app.southstar21.extension.instagram.menu;
 import static app.southstar21.extension.instagram.menu.MenuSearch.searchIndex;
 
 import app.southstar21.extension.instagram.liquidglass.BarCard;
+import app.southstar21.extension.shared.Errors;
+import app.southstar21.extension.shared.settings.HeroView;
 import static app.southstar21.extension.instagram.menu.MenuUndo.restartValues;
 
 import android.animation.TimeInterpolator;
@@ -69,7 +71,6 @@ import app.southstar21.extension.instagram.settings.Setting;
 import app.southstar21.extension.instagram.settings.Settings;
 import app.southstar21.extension.instagram.settings.StringSetting;
 import app.southstar21.extension.instagram.settings.TimeSetting;
-import app.southstar21.extension.instagram.ui.LineIcons;
 import app.southstar21.extension.instagram.ui.Logo;
 import app.southstar21.extension.instagram.ui.PatchIcons;
 import app.southstar21.extension.instagram.ui.Restart;
@@ -184,9 +185,14 @@ public final class SettingsMenu {
 
     /** Opens the menu on the page of the theme {@code id}, for a link to it. */
     public static void openTheme(Activity activity, String id) {
-        show(activity);
         SettingsMenu menu = current != null ? current.get() : null;
-        if (menu != null) menu.showTheme(new android.os.Handler(android.os.Looper.getMainLooper()), id, 25);
+        if (menu == null || menu.closed || menu.closing) {
+            Settings.init(activity);
+            menu = new SettingsMenu(activity);
+            menu.rootBackLabel = "Profile";
+            menu.open();
+        }
+        menu.showTheme(new android.os.Handler(android.os.Looper.getMainLooper()), id, 25);
     }
 
     /** Once the menu is up, which it is a moment after it's asked to open. */
@@ -247,6 +253,8 @@ public final class SettingsMenu {
     private boolean startOnChangelog;
     /** Where the page it opens on is scrolled to, in px. */
     private int startScroll;
+    /** How often it still looks whether the menu before it has closed, which takes about half a second. */
+    private int waits = 25;
     /** Set once the menu is gone (or couldn't open), which lets another one open. */
     private boolean closed;
 
@@ -294,21 +302,7 @@ public final class SettingsMenu {
         int mode = activity.getResources().getConfiguration().uiMode & Configuration.UI_MODE_NIGHT_MASK;
         boolean night = mode == Configuration.UI_MODE_NIGHT_YES;
         this.dark = night;
-        // The menu's switches and sliders follow the bar: glass with the Liquid Glass bar, Material
-        // with an Expressive one, solid with the solid one (or without the bar's patch).
-        Fluid.setControlStyle(() -> app.southstar21.extension.instagram.liquidglass.LiquidGlassNavBarPatch.isIncluded()
-                && !app.southstar21.extension.instagram.liquidglass.LiquidGlassNavBarPatch.solidChosen());
-        // And their color is the user's: Look's accent while Look is on, else an Expressive bar's,
-        // else the menu's blue.
-        android.content.Context appContext = activity.getApplicationContext();
-        java.util.function.BooleanSupplier look = () -> app.southstar21.extension.instagram.look.LookPatch.isIncluded()
-                && app.southstar21.extension.instagram.look.LookPatch.SETTINGS.enabled.get();
-        Fluid.setAccentSource(() -> look.getAsBoolean()
-                ? app.southstar21.extension.instagram.look.LookSettings.read(appContext).accent
-                : app.southstar21.extension.instagram.liquidglass.ExpressiveColors.menuAccent(appContext, night));
-        app.southstar21.extension.instagram.liquidglass.ExpressiveColors.forgetControls();
-        Fluid.setMaterialControls(theme -> app.southstar21.extension.instagram.liquidglass.ExpressiveColors
-                .controls(appContext, theme, look.getAsBoolean()));
+        MenuColors.apply(activity, night);
     }
 
     /**
@@ -317,7 +311,13 @@ public final class SettingsMenu {
      */
     private void open() {
         SettingsMenu other = current != null ? current.get() : null;
-        if (other != null && other != this && !other.closed) return;
+        if (other != null && other != this && !other.closed) {
+            // One on its way out is waited for: a link right after Back would open nothing.
+            if (other.closing && waits-- > 0) {
+                new android.os.Handler(android.os.Looper.getMainLooper()).postDelayed(this::open, 60);
+            }
+            return;
+        }
         current = new java.lang.ref.WeakReference<>(this);
         Window app = activity.getWindow();
         View decor = app != null ? app.getDecorView() : null;
@@ -326,13 +326,41 @@ public final class SettingsMenu {
                 android.graphics.Bitmap shot = android.graphics.Bitmap.createBitmap(decor.getWidth(), decor.getHeight(),
                         android.graphics.Bitmap.Config.ARGB_8888);
                 android.view.PixelCopy.request(app, shot,
-                        result -> open(result == android.view.PixelCopy.SUCCESS ? shot : null),
+                        result -> openSafely(result == android.view.PixelCopy.SUCCESS ? shot : null),
                         new android.os.Handler(android.os.Looper.getMainLooper()));
                 return;
             } catch (Throwable ignored) {
             }
         }
-        open(null);
+        openSafely(null);
+    }
+
+    /** An error while the menu is built never closes Instagram: what was made of it goes, and it can be tried again. */
+    private void openSafely(android.graphics.Bitmap shot) {
+        try {
+            open(shot);
+        } catch (Throwable t) {
+            Errors.caught("Settings menu: Opening", t);
+            closed = true;
+            try {
+                if (dialog != null) dialog.dismiss();
+            } catch (Throwable ignored) {
+                // It never came up.
+            }
+            if (backdrop != null) backdrop.setImageDrawable(null);
+        }
+    }
+
+    /**
+     * {@code page} built, or null if that failed: then the page before it stays, and Health says what happened.
+     */
+    static View built(Page page) {
+        try {
+            return page.build();
+        } catch (Throwable t) {
+            Errors.caught("Settings menu: Page", t);
+            return null;
+        }
     }
 
     /** The picture of Instagram behind the menu, zoomed in its place; null when there's none. */
@@ -738,6 +766,16 @@ public final class SettingsMenu {
         root.setBackgroundColor(pal().bg);
 
         pages = new FrameLayout(activity);
+        pages.setOnHierarchyChangeListener(new ViewGroup.OnHierarchyChangeListener() {
+            @Override
+            public void onChildViewAdded(View parent, View page) {
+            }
+
+            @Override
+            public void onChildViewRemoved(View parent, View page) {
+                forget(page);
+            }
+        });
         root.addView(pages, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.MATCH_PARENT));
 
@@ -777,7 +815,12 @@ public final class SettingsMenu {
         boolean keep = stack.peek() instanceof LatePage;
         // Search's keyboard doesn't stay up over the page one of its rows opens.
         if (previous != null) searchPage.hideKeyboard(previous);
-        View view = page.build();
+        // Without the first page there is no menu: openSafely hears of that one.
+        View view = previous == null ? page.build() : built(page);
+        if (view == null) {
+            pendingReveal = null;
+            return;
+        }
         stack.push(page);
         pages.addView(view);
         updateBackCallback();
@@ -862,13 +905,16 @@ public final class SettingsMenu {
         } else {
             // Rebuild the page underneath so it shows what changed (e.g. a patch's On/Off).
             int index = pages.indexOfChild(below);
-            fresh = under.build();
-            fresh.setTranslationX(below.getTranslationX());
-            fresh.setAlpha(below.getAlpha());
+            View again = built(under);
+            fresh = again != null ? again : below;
             fresh.setVisibility(View.VISIBLE);
-            pages.removeView(below);
-            pages.addView(fresh, index);
-            restoreScroll(below, fresh);
+            if (again != null) {
+                fresh.setTranslationX(below.getTranslationX());
+                fresh.setAlpha(below.getAlpha());
+                pages.removeView(below);
+                pages.addView(fresh, index);
+                restoreScroll(below, fresh);
+            }
         }
         updateBackCallback();
 
@@ -1497,7 +1543,8 @@ public final class SettingsMenu {
         int searchable = searchIndex().size();
         if (searchable > 0) {
             View search = searchPill(Tr.n(searchable, "Search 1 setting", "Search %s settings"));
-            LinearLayout.LayoutParams searchLp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(52));
+            LinearLayout.LayoutParams searchLp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
+                    ViewGroup.LayoutParams.WRAP_CONTENT);
             searchLp.topMargin = dp(14);
             list.addView(search, searchLp);
         }
@@ -1588,7 +1635,7 @@ public final class SettingsMenu {
         }
         View performance = homeRow(PatchIcons.line("bolt", p.icon, density, 22), false, "Performance",
                 Performance.LINE, null, p.text, true, () -> push(pageBuilders::buildPerformancePage, true));
-        app.addView(wholeLine(performance));
+        app.addView(performance);
         app.addView(homeDivider(false));
         app.addView(about.row());
         app.addView(homeDivider(false));
@@ -1602,7 +1649,9 @@ public final class SettingsMenu {
         // Last: what's new after updates, and every change so far.
         list.addView(homeHeading("Updates"));
         LinearLayout updates = homeCard();
-        updates.addView(rowKit.switchRow(WhatsNew.SHOW, WhatsNew.SHOW.title, WhatsNew.SHOW.summary, null));
+        View news = rowKit.switchRow(WhatsNew.SHOW, WhatsNew.SHOW.title, WhatsNew.SHOW.summary, null);
+        news.setTag("setting:" + WhatsNew.SHOW.key);
+        updates.addView(news);
         updates.addView(homeDivider(false));
         String installed = Changelog.installed();
         updates.addView(homeRow(PatchIcons.line("news", p.icon, density, 22), false, "Changelog", null,
@@ -1642,17 +1691,17 @@ public final class SettingsMenu {
     }
 
     View reportRow() {
-        return wholeLine(homeRow(PatchIcons.tile(Icons.Glyph.BUG, BUG_RED, density, 34), true, "Report a bug",
+        return homeRow(PatchIcons.tile(Icons.Glyph.BUG, BUG_RED, density, 34), true, "Report a bug",
                 true, false, app.southstar21.extension.shared.community.Community.canReport()
                         ? "No account needed. You can follow it here once it's on GitHub."
-                        : "Opens an issue form on GitHub.", null, pal().text, true, pageBuilders::openBugReports));
+                        : "Opens an issue form on GitHub.", null, pal().text, true, pageBuilders::openBugReports);
     }
 
     View suggestRow() {
-        return wholeLine(homeRow(PatchIcons.tile(Icons.Glyph.IDEA, IDEA_ORANGE, density, 34), true, "Suggest a feature",
+        return homeRow(PatchIcons.tile(Icons.Glyph.IDEA, IDEA_ORANGE, density, 34), true, "Suggest a feature",
                 true, false, app.southstar21.extension.shared.community.Community.canReport()
                         ? "Something these patches should do." : "Opens an issue form on GitHub.",
-                null, pal().text, true, pageBuilders::openSuggestion));
+                null, pal().text, true, pageBuilders::openSuggestion);
     }
 
     /** Home's Crash logs row, under Report a bug: how many are kept, and when the latest was. */
@@ -1690,8 +1739,11 @@ public final class SettingsMenu {
                         "Reset", true, () -> {
                             List<Setting> every = new ArrayList<>();
                             for (PatchSettings patch : patches) every.addAll(patch.allSettings());
+                            every.addAll(OwnSettings.all());
                             Map<Setting, Object> before = restartValues(every);
-                            for (PatchSettings patch : patches) patch.reset();
+                            OwnSettings.resetAll(patches);
+                            HeroView.refreshAll();
+                            BarCard.refreshAll();
                             // Glass a look turned on isn't the look's any more.
                             GlassPresets.forget();
                             // Counted like any other change: only what really differs asks for a restart.
@@ -1810,19 +1862,17 @@ public final class SettingsMenu {
         LinearLayout words = new LinearLayout(activity);
         words.setOrientation(LinearLayout.VERTICAL);
         TextView name = Fluid.text(activity, title, 17, titleColor, Fluid.REGULAR);
-        name.setSingleLine(true);
-        name.setEllipsize(TextUtils.TruncateAt.END);
+        // Longer languages don't fit on one line of a narrow phone.
+        Fluid.lines(name, 2);
         View head = beta ? withBetaBadge(name) : name;
         words.addView(stopped ? withStoppedDot(head) : head);
         // Rows that open something show no arrow: the whole row is the button.
         if (!TextUtils.isEmpty(value)) {
             TextView v = Fluid.value(activity, value, p);
-            v.setSingleLine(true);
-            v.setEllipsize(TextUtils.TruncateAt.END);
             words.addView(v);
         } else if (!TextUtils.isEmpty(sub)) {
             TextView line = Fluid.text(activity, sub, 14, p.sub, Typeface.DEFAULT);
-            Fluid.lines(line, 1);
+            // Whole, on as many lines as it takes: longer languages don't fit on one.
             line.setPadding(0, dp(3), 0, 0);
             words.addView(line);
         }
@@ -1841,16 +1891,6 @@ public final class SettingsMenu {
         return row;
     }
 
-    /** {@code row} from {@link #homeRow} with its grey line in full, on two lines. */
-    static View wholeLine(View row) {
-        View words = ((ViewGroup) row).getChildAt(1);
-        if (words instanceof ViewGroup && ((ViewGroup) words).getChildCount() > 1
-                && ((ViewGroup) words).getChildAt(1) instanceof TextView) {
-            Fluid.lines((TextView) ((ViewGroup) words).getChildAt(1), 2);
-        }
-        return row;
-    }
-
     /** The home's search: a rounded field that opens the search page. */
     private View searchPill(String hint) {
         Fluid.Palette p = pal();
@@ -1862,12 +1902,15 @@ public final class SettingsMenu {
         // The same bright edge as the cards.
         shape.setStroke(Math.max(1, dp(1)), p.rim);
         pill.setBackground(shape);
-        pill.setPadding(dp(20), 0, dp(20), 0);
+        pill.setMinimumHeight(dp(52));
+        pill.setPadding(dp(20), dp(6), dp(20), dp(6));
         ImageView glass = new ImageView(activity);
         glass.setImageDrawable(PatchIcons.line("search", p.sub, density, 20, 2.2f));
         pill.addView(glass, new LinearLayout.LayoutParams(dp(20), dp(20)));
         TextView words = Fluid.text(activity, hint, 16, p.sub, Typeface.DEFAULT);
-        words.setSingleLine(true);
+        // Longer languages take a second line on a narrow phone.
+        words.setMaxLines(2);
+        words.setEllipsize(TextUtils.TruncateAt.END);
         LinearLayout.LayoutParams wordsLp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
         wordsLp.setMarginStart(dp(10));
         pill.addView(words, wordsLp);
@@ -1887,7 +1930,8 @@ public final class SettingsMenu {
         if (animating || stack.isEmpty() || pages.getChildCount() == 0) return;
         palette = null;
         View old = pages.getChildAt(pages.getChildCount() - 1);
-        View fresh = stack.peek().build();
+        View fresh = built(stack.peek());
+        if (fresh == null) return;
         int index = pages.indexOfChild(old);
         pages.removeView(old);
         pages.addView(fresh, index);
@@ -1946,7 +1990,8 @@ public final class SettingsMenu {
         View old = pages.getChildAt(pages.getChildCount() - 1);
         if (old == leaving && pages.getChildCount() > 1) old = pages.getChildAt(pages.getChildCount() - 2);
         int index = pages.indexOfChild(old);
-        View fresh = page.build();
+        View fresh = built(page);
+        if (fresh == null) return;
         restoreScroll(old, fresh);
         if (!fading || old == null || !android.animation.ValueAnimator.areAnimatorsEnabled()) {
             pages.removeView(old);
@@ -2424,6 +2469,17 @@ public final class SettingsMenu {
         return dot;
     }
 
+    /** Lets go of a page that left: its dots and rows would keep all of it in memory until the menu closes. */
+    private void forget(View page) {
+        for (List<View> list : dots.values()) list.removeIf(dot -> within(dot, page));
+        appliesRows.keySet().removeIf(row -> within(row, page));
+    }
+
+    private static boolean within(View view, View page) {
+        for (Object v = view; v instanceof View; v = ((View) v).getParent()) if (v == page) return true;
+        return false;
+    }
+
     /** The patch page's own switch (its On bar), which says Off, On or Nothing picked. */
     View masterRow;
     PatchSettings masterPatch;
@@ -2480,31 +2536,10 @@ public final class SettingsMenu {
         for (View dot : list) Fluid.showDot(dot, changed);
     }
 
-    /** Marks a setting's "?", which stays usable while its patch is off. */
-    static final String HELP_TAG = "setting_help";
-
     /** A thin "?" after a setting's name that opens what it does. */
     View helpButton(String title, Setting setting) {
-        ImageView help = new ImageView(activity);
-        help.setImageDrawable(LineIcons.drawable(activity, "help", pal().sub, 18));
-        help.setScaleType(ImageView.ScaleType.CENTER);
-        help.setContentDescription(Tr.f("What %s does", Tr.t(title)));
-        help.setTag(HELP_TAG);
         PatchSettings patch = helpPatch;
-        help.setOnClickListener(v -> sheets.showHelp(patch, setting));
-        // Pressed, a small circle lights up around the "?", not the button's whole wide box.
-        android.graphics.drawable.GradientDrawable dot = new android.graphics.drawable.GradientDrawable();
-        dot.setShape(android.graphics.drawable.GradientDrawable.OVAL);
-        dot.setColor(0xFFFFFFFF);
-        help.setBackground(new android.graphics.drawable.RippleDrawable(
-                android.content.res.ColorStateList.valueOf((pal().text & 0x00FFFFFF) | 0x24000000), null,
-                new android.graphics.drawable.InsetDrawable(dot, dp(8), dp(1), dp(8), dp(1))));
-        LinearLayout.LayoutParams helpLp = new LinearLayout.LayoutParams(dp(44), dp(30));
-        // Wider than it looks, so the "?" is easy to hit; the icon stays where it was.
-        helpLp.setMarginStart(dp(-5));
-        help.setLayoutParams(helpLp);
-        Fluid.reach(help);
-        return help;
+        return HelpSheet.button(activity, pal(), title, () -> sheets.showHelp(patch, setting));
     }
 
     /** Long pressing a setting's row opens its menu: put just that setting back, or what it does. */
@@ -2601,7 +2636,7 @@ public final class SettingsMenu {
 
     private static void setEnabledRecursive(View view, boolean enabled) {
         // A "?" keeps working while its patch is off: what an option does is worth reading first.
-        if (HELP_TAG.equals(view.getTag())) return;
+        if (HelpSheet.TAG.equals(view.getTag())) return;
         view.setEnabled(enabled);
         if (view instanceof ViewGroup) {
             ViewGroup group = (ViewGroup) view;

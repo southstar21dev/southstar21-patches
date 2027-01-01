@@ -67,13 +67,15 @@ final class CrashLogs {
         list.addView(card);
         if (!entries.isEmpty()) {
             list.addView(menu.sectionFooter(Tr.n(entries.size(),
-                    "The last 1 crash is kept, up to 20. A bug report sends the crashes of the last day, without anything personal.",
-                    "The last %s crashes are kept, up to 20. A bug report sends the crashes of the last day, without anything personal.")));
+                    "The last 1 crash is kept, up to 20. A bug report sends the crashes of the last day, with text and names in the error left out.",
+                    "The last %s crashes are kept, up to 20. A bug report sends the crashes of the last day, with text and names in the error left out.")));
         }
 
         list.addView(menu.sectionHeader("After a crash"));
         LinearLayout settings = menu.cardView();
-        settings.addView(menu.rowKit.switchRow(Crashes.OFFER, Crashes.OFFER.title, Crashes.OFFER.summary, null));
+        View offer = menu.rowKit.switchRow(Crashes.OFFER, Crashes.OFFER.title, Crashes.OFFER.summary, null);
+        offer.setTag("setting:" + Crashes.OFFER.key);
+        settings.addView(offer);
         list.addView(settings);
         if (!entries.isEmpty()) {
             LinearLayout danger = menu.cardView();
@@ -132,7 +134,7 @@ final class CrashLogs {
         card.addView(log);
         list.addView(card);
         list.addView(menu.sectionFooter("Copy log copies all of it. A bug report sends a shorter version, with "
-                + "messages that could hold something personal left out. Look the log over before posting it "
+                + "only the messages known to hold nothing personal. Look the log over before posting it "
                 + "somewhere public."));
 
         LinearLayout danger = menu.cardView();

@@ -83,6 +83,11 @@ final class MascotHero extends FrameLayout implements Changes {
         }
     }
 
+    /** Off while a studio covers the page. */
+    void show(boolean shown) {
+        mascot.setVisibility(shown ? VISIBLE : INVISIBLE);
+    }
+
     static View create(Activity activity) {
         return new MascotHero(activity);
     }

@@ -2,6 +2,7 @@ package app.southstar21.extension.instagram.liquidglass;
 
 import app.southstar21.extension.instagram.Health;
 import app.southstar21.extension.instagram.compat.Yields;
+import app.southstar21.extension.shared.liquidglass.Siblings;
 
 import android.annotation.SuppressLint;
 import android.app.Activity;
@@ -1249,6 +1250,8 @@ final class ChatGlass {
             h = h * 31 + b[1];
             h = h * 31 + topBar.getHeight();
             h = h * 31 + bottomBar.getHeight();
+            // A video that starts in a recorded row ends up in the recording (see Siblings).
+            h = h * 31 + Siblings.surfaceChanges(list);
             long now = SystemClock.uptimeMillis();
             if (h != signature) {
                 signature = h;

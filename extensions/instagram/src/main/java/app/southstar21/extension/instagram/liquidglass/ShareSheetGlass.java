@@ -18,6 +18,7 @@ import android.view.ViewTreeObserver;
 
 import app.southstar21.extension.instagram.compat.HushGramNavStrip;
 import app.southstar21.extension.shared.liquidglass.JellyFeel;
+import app.southstar21.extension.shared.liquidglass.Siblings;
 import app.southstar21.extension.shared.liquidglass.Spring;
 import java.lang.ref.WeakReference;
 import java.util.ArrayList;
@@ -514,6 +515,8 @@ final class ShareSheetGlass {
         private long refreshedAt;
         private final int[] loc = new int[2];
         private int lastX = Integer.MIN_VALUE, lastY, lastW, lastH;
+        /** {@link Siblings#surfaceChanges} at the last recording. */
+        private int lastSurfaces;
         private final float[] bandOff = new float[2];
         /** Jelly mode: the sheet's own motion on top of Instagram's, or null. */
         private SheetRise rise;
@@ -623,6 +626,7 @@ final class ShareSheetGlass {
             scrollTo(Math.round(rise.contentBehind()));
             // The last one draws the plain edge again.
             glass.setRise(rise.atRest() ? null : rise, loc[1] == lastY && loc[0] == lastX
+                    && Siblings.surfaceChanges(content) == lastSurfaces
                     && SystemClock.uptimeMillis() - refreshedAt < REFRESH_MS);
             content.invalidate();
             if (strip != null) strip.invalidateSelf();
@@ -1016,7 +1020,10 @@ final class ShareSheetGlass {
             int w = content.getWidth(), h = content.getHeight();
             long now = SystemClock.uptimeMillis();
             boolean moved = loc[0] != lastX || loc[1] != lastY || w != lastW || h != lastH;
-            if (moved || now - refreshedAt >= REFRESH_MS) {
+            // A video that starts below the sheet ends up in the recording made before it (see Siblings).
+            int surfaces = Siblings.surfaceChanges(content);
+            if (moved || surfaces != lastSurfaces || now - refreshedAt >= REFRESH_MS) {
+                lastSurfaces = surfaces;
                 lastX = loc[0];
                 lastY = loc[1];
                 lastW = w;

@@ -128,6 +128,7 @@ public final class Overlaps {
         TOPICS.put("yield:look_ambient", new Topic("Glow around posts", "light", ORANGE, false, "hushgram_ambient_light"));
         TOPICS.put("yield:look_reel_bars", new Topic("Glow on Reels", "reels", PINK, false, "hushgram_blur_reel_bars"));
         TOPICS.put("yield:look_glass_chat", new Topic("Chats", "message", GREEN, false, "hushgram_glass_chat"));
+        TOPICS.put("yield:held_message", new Topic("Chats", "message", GREEN, false, "hushgram_held_message_blur"));
         TOPICS.put("yield:look_screen_edges", new Topic("Frosted edges", "frost", CYAN, false,
                 "hushgram_glass_screen_edges"));
         TOPICS.put("yield:look_material_you", new Topic("Colors", "palette", PURPLE, false, "material_you_theme"));

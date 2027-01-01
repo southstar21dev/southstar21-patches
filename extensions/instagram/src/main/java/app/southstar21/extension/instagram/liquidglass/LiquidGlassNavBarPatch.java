@@ -17,6 +17,7 @@ import java.util.WeakHashMap;
 
 import app.southstar21.extension.instagram.IgIds;
 import app.southstar21.extension.instagram.InstagramHooks;
+import app.southstar21.extension.instagram.menu.Performance;
 import app.southstar21.extension.instagram.settings.BooleanSetting;
 import app.southstar21.extension.instagram.settings.ChoiceSetting;
 import app.southstar21.extension.shared.settings.Icons;
@@ -82,7 +83,7 @@ public final class LiquidGlassNavBarPatch {
             "Shrink while scrolling", "Scrolling down shrinks or hides the bar, scrolling up brings it back.",
             false, true)
             .help("Scrolling down a feed shrinks the bar out of the way, or hides it (see When scrolling), "
-                    + "scrolling back up brings it back.");
+                    + "scrolling back up brings it back. The docked Expressive bar doesn't shrink, it can only hide.");
     /** Stored index of {@link #SCROLL_ACTION}: shrink the bar, or slide it off. */
     static final int SCROLL_SHRINK = 0, SCROLL_HIDE = 1;
     static final ChoiceSetting SCROLL_ACTION = new ChoiceSetting("liquid_glass_scroll_action",
@@ -92,18 +93,53 @@ public final class LiquidGlassNavBarPatch {
                     + "smaller. Hide slides the whole bar off the bottom of the screen. Scrolling up "
                     + "or switching tab brings it back. Shrunk size only applies to Shrink. The Material 3 "
                     + "Expressive bars fold to the open tab instead of getting smaller, and the docked one stays.");
+    static final BooleanSetting HIDE_ON_REELS = new BooleanSetting("liquid_glass_hide_on_reels",
+            "Hide on Reels too", "On the Reels tab, swiping to the next reel hides the bar as well.", false, false)
+            .help("Swiping to the next reel slides the bar away, and swiping back or tapping the reel brings it back. "
+                    + "The caption, the buttons and the seek bar keep their place. Needs When scrolling set to Hide, "
+                    + "and reels that run behind the bar.");
     static final BooleanSetting SEARCH_APART = new BooleanSetting("liquid_glass_search_apart",
             "Search on its own", "Search gets a round button of its own beside the bar.", false, false)
             .help("Takes Search out of the bar and puts it in a round button next to it. With Shrink while "
                     + "scrolling on, scrolling down leaves only the open tab and Search, each in a circle. "
                     + "Scrolling up or tapping the open tab brings the other tabs back. The docked bar keeps "
-                    + "Search with the other tabs, and so does a bar with too little room or no Search tab.");
+                    + "Search with the other tabs, and so does a bar with too little room or no Search tab. "
+                    + "Swiping from page to page comes to Search last too, once Instagram restarts.");
+    static final BooleanSetting SEARCH_APART_ON_REELS = new BooleanSetting("liquid_glass_full_bar_on_reels",
+            "Whole bar on Reels", "The bar doesn't shrink into circles on Reels.", false, false)
+            .shownWhen(SEARCH_APART)
+            .appliesWhen(() -> SHRINK_ON_SCROLL.get() && SCROLL_ACTION.get() == SCROLL_SHRINK)
+            .help("With Search on its own, swiping to the next reel leaves only the Reels tab and Search. "
+                    + "On, the other tabs stay.");
     static final BooleanSetting ON_WIDE = new BooleanSetting("liquid_glass_on_wide_screens",
             "Bar on wide screens", "On a tablet or an unfolded phone, Instagram looks as on a phone, with this bar "
-            + "instead of tabs at the side.", true, false);
+            + "instead of tabs at the side.", true, false)
+            .help("Off, Instagram shows its own tabs at the side there, and this bar is back once you fold the phone. "
+                    + "On a phone that doesn't fold it changes nothing.");
+    static final BooleanSetting AT_SIDE = new BooleanSetting("liquid_glass_at_side",
+            "Bar at the side", "On a wide screen the bar stands at the side, with the page beside it.", false, false)
+            .help("On a tablet or an unfolded phone, the floating bar stands upright at the edge of the screen. "
+                    + "It covers nothing there, so it doesn't shrink or hide while you scroll. Folded, the bar is "
+                    + "at the bottom again. Needs Bar on wide screens. The Material 3 Expressive bars stay at the "
+                    + "bottom.");
     static final BooleanSetting HIDE_STATUS_BAR = new BooleanSetting("liquid_glass_hide_status_bar",
-            "Hide status bar", "Also hide the Android status bar while the bar is hidden.", false, false)
-            .help("Only works with When scrolling set to Hide. Swipe down from the top edge to peek at the status bar.");
+            "Hide status bar", "Scrolling down hides the status bar too, scrolling up brings it back.", false, false)
+            .help("Scrolling down a feed hides the clock and the icons at the top of the screen, whatever the bar does "
+                    + "while you scroll. Scrolling up or switching tab brings them back. On Reels they stay, and so "
+                    + "they do with the bar at the side. Swipe down from the top edge to peek at them.");
+
+    /**
+     * Hide status bar used to do something only with When scrolling set to Hide. Where it was left on
+     * without that, it goes off once, so nobody's status bar starts to hide by itself.
+     */
+    static void settleHideStatusBar() {
+        app.southstar21.extension.instagram.settings.Settings.decideOnce("liquid_glass_hide_status_bar_settled", () -> {
+            if (HIDE_STATUS_BAR.get() && !(SHRINK_ON_SCROLL.get() && SCROLL_ACTION.get() == SCROLL_HIDE)) {
+                HIDE_STATUS_BAR.set(false);
+            }
+            return true;
+        });
+    }
 
     static final BooleanSetting BLUR_VIDEOS = new BooleanSetting("liquid_glass_blur_videos",
             "Blur videos behind the bar", "Plays videos so the glass can see them, and blurs them like the rest "
@@ -148,6 +184,11 @@ public final class LiquidGlassNavBarPatch {
                     + "off. While you swipe between reels the strip behind the status bar holds still, blurred, "
                     + "and comes into focus on the next reel as it arrives. Off, reels fill the page below the "
                     + "status bar, which stays black.");
+    static final BooleanSetting REELS_WHOLE_VIDEO = new BooleanSetting("liquid_glass_reels_whole_video",
+            "Whole video", "Reels aren't zoomed, and the rest of the screen stays black.", false, false)
+            .help("Behind the bar a reel has more room than its video is tall, so it's zoomed to fill that and a "
+                    + "little of its sides is cut off. With this on every reel keeps the size Instagram gives it. "
+                    + "Full screen does nothing then.");
     static final BooleanSetting REELS_CLEAR_GLASS = new BooleanSetting("liquid_glass_reels_clear_glass",
             "Clear glass", "The bar turns to clearer glass over Reels, so the video shows "
             + "through it.", false, true)
@@ -175,6 +216,15 @@ public final class LiquidGlassNavBarPatch {
             "Seek bar haptics", "Ticks as you drag the seek bar.", false, true)
             .help("A soft tap as you take hold of the glass seek bar, a light tick at each tenth of the reel "
                     + "you drag past, a firmer one at its start and its end, and a tap as you let go.");
+    static final BooleanSetting REELS_SEEK_THICK = new BooleanSetting("liquid_glass_reels_seek_thick",
+            "Thicker seek bar", "Twice as thick, and easier to take hold of.", false, false)
+            .help("The glass seek bar under a reel is twice as thick, and you can start dragging it from "
+                    + "further above it.");
+    static final BooleanSetting REELS_SEEK_FLOATING = new BooleanSetting("liquid_glass_reels_seek_floating",
+            "Floating seek bar", "A thinner line that ends short of the screen's edges.", false, false)
+            .help("The glass seek bar under a reel is a thin line with round ends, as far in from the sides as the "
+                    + "caption above it, and it still grows as you drag it. You can take hold of it from as far above "
+                    + "it as before. With Thicker seek bar on it's as thick as that makes it.");
     static final BooleanSetting REELS_SEEK_ALWAYS = new BooleanSetting("liquid_glass_reels_seek_always",
             "Seek bar on every reel", "Short reels get a seek bar too, always shown.", false, true)
             .help("Instagram only gives longer reels a seek bar, and on some short ones shows it only while "
@@ -230,6 +280,11 @@ public final class LiquidGlassNavBarPatch {
     /** False for the docked bar, which pages always end above. */
     static boolean floats() {
         return !expressiveChosen() || EXPRESSIVE_BAR.get() + 1 != ExpressiveLayout.DOCKED;
+    }
+
+    /** Whether the bar has Search on its own at its end (the docked bar never does). */
+    public static boolean searchStandsApart() {
+        return SETTINGS.isActive() && SEARCH_APART.get() && floats();
     }
 
     /** The Solid switch on another page only knows Solid and glass. */
@@ -298,6 +353,13 @@ public final class LiquidGlassNavBarPatch {
                     + "frosted glass with the reel or the feed blurred behind it, reaching down to the bottom "
                     + "of the screen, like the share menu. The field you type a comment in gets glass too. "
                     + "Takes effect the next time you open the comments.");
+    static final BooleanSetting GLASS_MENUS = new BooleanSetting("liquid_glass_menus",
+            "Glass menus", "The small menus that pop up become frosted glass.", false, false)
+            .help("The small menus that open beside what you tap or hold, like a chat in your messages or a message "
+                    + "in a chat, become frosted glass with the page blurred behind them, like the share menu. The "
+                    + "blur is a still picture, taken as the menu opens. Menus over a page that Android keeps out of "
+                    + "screenshots stay as they are. Takes effect the next time you open a menu. Needs Android 12 "
+                    + "or newer.");
     static final BooleanSetting GLASS_CHATS = new BooleanSetting("liquid_glass_chats",
             "Glass chats", "The top bar and the message bar of a chat become glass, with the messages under them.",
             false, false)
@@ -313,6 +375,11 @@ public final class LiquidGlassNavBarPatch {
                     + "what a plain bar does. "
                     + "On, the messages behind the bars are blurred too. That is redrawn only while the "
                     + "messages under the bars move: scrolling, a new message, the keyboard.");
+    static final BooleanSetting HELD_MESSAGE = new BooleanSetting("liquid_glass_held_message",
+            "Blur behind a held message", "Holding a message blurs the rest of the chat.", false, false)
+            .help("While you hold a message and its reactions and actions are open, the rest of the chat blurs and "
+                    + "gets a little darker, like on iOS, and the message stays sharp. Works with Glass chats "
+                    + "on or off. Needs Android 12 or newer.");
     // Read once as the main activity starts, so a change takes a restart.
     static final BooleanSetting FROSTED_EDGES = new BooleanSetting("liquid_glass_frosted_edges",
             "Frosted screen edges", "Blurs the feed at the top and bottom of Home and Explore.", true,
@@ -342,17 +409,21 @@ public final class LiquidGlassNavBarPatch {
                     SOLID_REELS.shownWhen(EXTEND_CONTENT).appliesWhen(() -> SOLID.get() && floats()),
                     EXPRESSIVE_REELS.shownWhen(EXPRESSIVE), EXPRESSIVE_REELS_CENTER.shownWhen(EXPRESSIVE),
                     SOLID_FULL_SCREEN.shownWhen(SOLID)
-                            .appliesWhen(() -> EXTEND_CONTENT.get() || !floats()), SEARCH_APART, ON_WIDE,
+                            .appliesWhen(() -> EXTEND_CONTENT.get() || !floats()), SEARCH_APART,
+                    SEARCH_APART_ON_REELS, ON_WIDE,
+                    AT_SIDE.shownWhen(ON_WIDE).appliesWhen(() -> !expressiveChosen()),
                     SHRINK_ON_SCROLL,
                     SCROLL_ACTION.shownWhen(SHRINK_ON_SCROLL),
-                    HIDE_STATUS_BAR.shownWhen(SHRINK_ON_SCROLL)
-                            .appliesWhen(() -> SCROLL_ACTION.get() == SCROLL_HIDE),
                     NavbarStyle.SHRUNK_SIZE.shownWhen(SHRINK_ON_SCROLL)
                             .appliesWhen(() -> SCROLL_ACTION.get() == SCROLL_SHRINK && !expressiveChosen()),
+                    HIDE_ON_REELS.shownWhen(SHRINK_ON_SCROLL)
+                            .appliesWhen(() -> SCROLL_ACTION.get() == SCROLL_HIDE && reelsUnderBar()),
+                    HIDE_STATUS_BAR,
                     SWITCH_AFTER_GLIDE, HAPTICS, BLUR_VIDEOS))
             .header(NavbarPreview::styleCards)
             .heroes(LiveGlassHero::bar, "Solid, glass or Material 3 Expressive")
-            .unlisted(SOLID, EXPRESSIVE)
+            // On the Performance page.
+            .unlisted(SOLID, EXPRESSIVE, Performance.LIGHTWEIGHT_GLASS)
             .customize("Customize solid bar", "Color, shape and selection, with a live preview.",
                     NavbarPreview::solidCustomizer,
                     new SettingsGroup("Bar", NavbarStyle.TINT, NavbarStyle.RIM, NavbarStyle.SHADOW),
@@ -408,14 +479,16 @@ public final class LiquidGlassNavBarPatch {
                     HEADER_BLUR, GLASS_HEADER_BUTTONS.shownWhen(HEADER_BLUR),
                     WHITE_HEADER_TITLE.shownWhen(HEADER_BLUR)),
             new SettingsGroup("Reels", REELS_BLUR, REELS_FROSTED_STRIP.shownWhen(REELS_BLUR),
-                    REELS_FULL_SCREEN.shownWhen(REELS_BLUR),
+                    REELS_WHOLE_VIDEO.shownWhen(REELS_BLUR),
+                    REELS_FULL_SCREEN.shownWhen(REELS_BLUR).appliesWhen(() -> !REELS_WHOLE_VIDEO.get()),
                     REELS_CLEAR_GLASS.shownWhen(REELS_BLUR), REELS_LIGHT_BAR, REELS_GLASS_SEEK.shownWhen(REELS_BLUR),
+                    REELS_SEEK_THICK.shownWhen(REELS_GLASS_SEEK), REELS_SEEK_FLOATING.shownWhen(REELS_GLASS_SEEK),
                     REELS_SEEK_HAPTICS.shownWhen(REELS_GLASS_SEEK),
                     REELS_SEEK_ALWAYS,
                     REELS_GLASS_BUTTONS.shownWhen(REELS_BLUR)),
             new SettingsGroup("Screen edges", FROSTED_EDGES),
-            new SettingsGroup("Sheets", GLASS_SHARE_MENU, GLASS_COMMENTS),
-            new SettingsGroup("Chats", GLASS_CHATS, CHATS_BLUR.shownWhen(GLASS_CHATS)))
+            new SettingsGroup("Sheets", GLASS_SHARE_MENU, GLASS_COMMENTS, GLASS_MENUS),
+            new SettingsGroup("Chats", GLASS_CHATS, CHATS_BLUR.shownWhen(GLASS_CHATS), HELD_MESSAGE))
             // Its page is the Glass studio: the feel every part shares, then each part's own page.
             // Liquid Glass is also the name of a style; this is the glass's own page, whatever the style.
             .pageTitled("Glass settings")
@@ -459,6 +532,31 @@ public final class LiquidGlassNavBarPatch {
     /** Whether Glass chats is set to be on (the other glass on, and its switch). */
     public static boolean glassChatsChosen() {
         return effect(GLASS_CHATS);
+    }
+
+    /** Whether a held message is set to blur the chat behind it. */
+    public static boolean heldMessageChosen() {
+        return effect(HELD_MESSAGE);
+    }
+
+    /** Hook: Instagram made the screen with a held message's reactions and actions. */
+    @SuppressWarnings("unused")
+    public static void onMessageActions(Object screen, View view) {
+        try {
+            if (heldMessageChosen() && !Yields.heldMessageYieldsNow()) HeldMessageBlur.shown(screen, view);
+        } catch (Throwable ignored) {
+            // Never Instagram's problem.
+        }
+    }
+
+    /** Hook: Instagram is about to show one of its small menus, a window of its own, beside {@code anchor}. */
+    @SuppressWarnings("unused")
+    public static void onMenuOpening(android.widget.PopupWindow menu, View anchor) {
+        try {
+            if (effect(GLASS_MENUS)) MenuGlass.opening(menu, anchor);
+        } catch (Throwable ignored) {
+            // Never Instagram's problem.
+        }
     }
 
     /** Whether Frosted screen edges is set to be on (the other glass on, and its switch). */
@@ -509,6 +607,12 @@ public final class LiquidGlassNavBarPatch {
     public static boolean reelsBlurActive() {
         return barActive() && !solidNow() && effect(REELS_BLUR) && BLUR_VIDEOS.get()
                 && android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.S;
+    }
+
+    /** Whether reels run on behind a floating bar, in the style chosen (see {@link LiquidGlassController}'s own). */
+    private static boolean reelsUnderBar() {
+        if (!floats() || !EXTEND_CONTENT.get()) return false;
+        return solidNow() ? SOLID_REELS.get() || SOLID_FULL_SCREEN.get() : reelsBlurActive();
     }
 
     /**
@@ -711,6 +815,7 @@ public final class LiquidGlassNavBarPatch {
 
     /** Called by {@link InstagramHooks} when the navigation bar or the other glass is switched on. */
     public static void onMainActivityReady(Activity activity) {
+        settleHideStatusBar();
         // Glass a look turned on stops being the look's once you change it by hand.
         GlassPresets.watchOwned();
         try {
@@ -806,7 +911,7 @@ public final class LiquidGlassNavBarPatch {
 
     /** What decides how a reel sits behind the bar, for a bug report about either page. */
     public static Setting[] reelsSettings() {
-        return new Setting[]{REELS_BLUR, REELS_FULL_SCREEN, BLUR_VIDEOS, EXTEND_CONTENT};
+        return new Setting[]{REELS_BLUR, REELS_WHOLE_VIDEO, REELS_FULL_SCREEN, BLUR_VIDEOS, EXTEND_CONTENT};
     }
 
     static View findView(Activity activity, String name) {

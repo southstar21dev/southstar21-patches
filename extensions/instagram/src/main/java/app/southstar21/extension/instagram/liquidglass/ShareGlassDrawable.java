@@ -1,7 +1,6 @@
 package app.southstar21.extension.instagram.liquidglass;
 
 import android.annotation.SuppressLint;
-import android.graphics.BlendMode;
 import android.graphics.Canvas;
 import android.graphics.Color;
 import android.graphics.ColorFilter;
@@ -14,6 +13,7 @@ import android.graphics.Paint;
 import android.graphics.Path;
 import android.graphics.PixelFormat;
 import android.graphics.PorterDuff;
+import android.graphics.PorterDuffXfermode;
 import android.graphics.RecordingCanvas;
 import android.graphics.Rect;
 import android.graphics.RectF;
@@ -44,7 +44,7 @@ import app.southstar21.extension.shared.liquidglass.Siblings;
  * action row or below the container).
  */
 @SuppressLint("NewApi")
-final class ShareGlassDrawable extends Drawable {
+final class ShareGlassDrawable extends GuardedDrawable {
     /** iOS 26's sheet corner (GlassLook's default roundness). */
     static final float CORNER_DP = 30f;
     /** A thick frosted material: the feed behind shows as soft color only. */
@@ -211,7 +211,12 @@ final class ShareGlassDrawable extends Drawable {
     }
 
     @Override
-    public void draw(Canvas canvas) {
+    String part() {
+        return "Sheet glass";
+    }
+
+    @Override
+    void drawNow(Canvas canvas) {
         Rect b = getBounds();
         if (b.isEmpty()) return;
         syncLook();
@@ -233,7 +238,15 @@ final class ShareGlassDrawable extends Drawable {
                 return;
             }
         }
-        // No blur: an opaque material with the same shape.
+        drawPlain(canvas);
+    }
+
+    /** No blur: an opaque material with the same shape. */
+    @Override
+    void drawPlain(Canvas canvas) {
+        Rect b = getBounds();
+        int h = visibleHeight(b);
+        if (b.isEmpty() || h <= 0) return;
         float r = cornerPx();
         fillPaint.setColor(NavbarStyle.get().material(dark, 0xF6));
         rect.set(b.left, b.top, b.right, b.top + h + r);
@@ -502,7 +515,7 @@ final class ShareGlassDrawable extends Drawable {
      * people scrolling under the row soften away instead of being cut off. Pulled up to full
      * height the list ends at the row: see {@link #covers}.
      */
-    static final class Band extends Drawable {
+    static final class Band extends GuardedDrawable {
         private static final float FADE_DP = 22f;
 
         private final View view;
@@ -519,7 +532,7 @@ final class ShareGlassDrawable extends Drawable {
             this.sheetHost = sheetHost;
             this.glass = glass;
             this.density = density;
-            maskPaint.setBlendMode(BlendMode.DST_IN);
+            maskPaint.setXfermode(new PorterDuffXfermode(PorterDuff.Mode.DST_IN));
         }
 
         /**
@@ -553,7 +566,12 @@ final class ShareGlassDrawable extends Drawable {
         }
 
         @Override
-        public void draw(Canvas canvas) {
+        String part() {
+            return "Sheet glass";
+        }
+
+        @Override
+        void drawNow(Canvas canvas) {
             Rect b = getBounds();
             if (b.isEmpty() || Build.VERSION.SDK_INT < Build.VERSION_CODES.S
                     || !canvas.isHardwareAccelerated()) return;
@@ -604,7 +622,7 @@ final class ShareGlassDrawable extends Drawable {
      * The glass below the bottom sheet container, over the gesture bar, drawn in the window's
      * overlay: the same glass, continued down to the bottom of the screen.
      */
-    static final class Strip extends Drawable {
+    static final class Strip extends GuardedDrawable {
         private final ShareGlassDrawable glass;
         private final View container;
         private final View sheet;
@@ -626,7 +644,12 @@ final class ShareGlassDrawable extends Drawable {
         }
 
         @Override
-        public void draw(Canvas canvas) {
+        String part() {
+            return "Sheet glass";
+        }
+
+        @Override
+        void drawNow(Canvas canvas) {
             if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S || !canvas.isHardwareAccelerated()
                     || !sheet.isAttachedToWindow()) return;
             RenderNode node = glass.sheetNode();

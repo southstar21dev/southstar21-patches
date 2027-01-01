@@ -28,7 +28,7 @@ public final class Health {
     /** Frames kept from where it was thrown, whoever's they are, before only ours. */
     static final int FIRST_FRAMES = 3;
     static final int MAX_FRAMES = 10;
-    static final int MAX_MESSAGE = 160;
+    static final int MAX_MESSAGE = 600;
     /** Our classes' package, for picking our frames out of a stack. */
     public static final String OURS = "app.southstar21.";
 
@@ -116,6 +116,15 @@ public final class Health {
         } catch (Throwable ignored) {
             // Never more trouble than the failure itself.
         }
+    }
+
+    /**
+     * {@code what} stopped, told by {@link app.southstar21.extension.shared.Errors}: "patch: feature", or
+     * something the apps share.
+     */
+    static void caught(String what, Throwable t) {
+        int at = what.indexOf(": ");
+        report(at < 0 ? feature("southstar21", what) : feature(what.substring(0, at), what.substring(at + 2)), t);
     }
 
     /** Whether {@code feature} stopped working in this session. */
@@ -228,10 +237,20 @@ public final class Health {
             if (hasOurs(x)) at = x;
             if (x == root) break;
         }
-        String message = firstLine(root.getMessage());
-        return new Failure(feature.patch, feature.name, t.getClass().getSimpleName(),
-                root != t ? root.getClass().getSimpleName() : null, message, frames(at.getStackTrace()),
+        String message = named(root) ? null : firstLine(root.getMessage());
+        return new Failure(feature.patch, feature.name, type(t), root != t ? type(root) : null, message, frames(at.getStackTrace()),
                 build, time, false);
+    }
+
+    /** From Errors, which hands on a plain Throwable with the name of the real one for its message. */
+    private static boolean named(Throwable t) {
+        return t.getClass() == Throwable.class && t.getMessage() != null;
+    }
+
+    private static String type(Throwable t) {
+        if (!named(t)) return t.getClass().getSimpleName();
+        String name = t.getMessage();
+        return name.substring(Math.max(name.lastIndexOf('.'), name.lastIndexOf('$')) + 1);
     }
 
     private static boolean hasOurs(Throwable t) {

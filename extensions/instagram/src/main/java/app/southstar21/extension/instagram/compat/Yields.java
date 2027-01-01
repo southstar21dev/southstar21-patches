@@ -54,6 +54,8 @@ public final class Yields {
         /** The glow in the bars around a reel. */
         GLOW_REELS,
         GLASS_CHATS,
+        /** The blur behind a held message. */
+        HELD_MESSAGE,
         FROSTED_EDGES,
         /** The blur under Home's and Explore's top bar, with the glass behind its buttons. */
         HEADER_GLASS,
@@ -284,6 +286,12 @@ public final class Yields {
                         "HushGram's glass is used",
                         () -> HushGram.inBuild("glassChat") && HushGram.bool("hushgram_glass_chat", false),
                         LiquidGlassNavBarPatch::glassChatsChosen, false, Part.GLASS_CHATS),
+                new Yield(h, "held_message", "Blur the chat behind a held message", "Liquid glass",
+                        "Glass settings > Blur behind a held message",
+                        "Both blur the chat while you hold a message.",
+                        "HushGram's blur is used",
+                        () -> HushGram.inBuild("glassChat") && HushGram.bool("hushgram_held_message_blur", false),
+                        LiquidGlassNavBarPatch::heldMessageChosen, false, Part.HELD_MESSAGE),
                 new Yield(h, "look_screen_edges", "Frosted edges on Home and Search", "Liquid glass", "Glass settings > Frosted screen edges",
                         "Both frost the top and bottom of Home and Search.",
                         "HushGram's edges are used",
@@ -348,6 +356,19 @@ public final class Yields {
                     || HushGram.bool(ACTIVITY_EDGES, false);
         } catch (Throwable t) {
             return false;
+        }
+    }
+
+    /**
+     * Whether HushGram blurs the chat behind a held message itself right now: ours stays off then.
+     * Read as a message is held, so its switch turned on since the start counts too. Never throws.
+     */
+    public static boolean heldMessageYieldsNow() {
+        try {
+            return yields(Part.HELD_MESSAGE) || HushGram.installed() && !HushGram.paused()
+                    && HushGram.inBuild("glassChat") && HushGram.bool("hushgram_held_message_blur", false);
+        } catch (Throwable t) {
+            return true;
         }
     }
 

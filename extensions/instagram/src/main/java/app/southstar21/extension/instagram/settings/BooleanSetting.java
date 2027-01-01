@@ -4,6 +4,8 @@ import android.content.SharedPreferences;
 
 import java.util.concurrent.Callable;
 
+import app.southstar21.extension.shared.settings.StoredValue;
+
 public final class BooleanSetting extends Setting {
     private final Callable<Boolean> defaultValue;
 
@@ -32,7 +34,7 @@ public final class BooleanSetting extends Setting {
 
     public boolean get() {
         SharedPreferences prefs = Settings.preferencesOrNull();
-        return prefs == null ? getDefault() : prefs.getBoolean(key, getDefault());
+        return prefs == null ? getDefault() : StoredValue.on(prefs, key, getDefault());
     }
 
     @Override

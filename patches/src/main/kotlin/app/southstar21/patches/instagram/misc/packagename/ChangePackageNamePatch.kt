@@ -15,13 +15,19 @@ private const val DEFAULT_NAME = "Instagram 2"
 /** What the manifest named before anything moved: read first, so a manifest this can't move fails the patch early. */
 private var names: ManifestNames? = null
 
+/** The package another patch gave the manifest before this one read it. */
+private var taken: String? = null
+
 /** The package and app name to write into the manifest, set once the code has moved. */
 private var chosen: Pair<String, String>? = null
 
 private val manifestPatch = resourcePatch {
     execute {
         chosen = null
-        document("AndroidManifest.xml").use { names = manifestNames(it) }
+        document("AndroidManifest.xml").use {
+            taken = packageOf(it).takeIf { name -> name != INSTAGRAM }
+            names = if (taken == null) manifestNames(it) else null
+        }
     }
 
     // Everything here is done last: other patches find Instagram's code by the names it ships with.
@@ -39,7 +45,8 @@ val changePackageNamePatch = bytecodePatch(
     description = "Installs the patched app next to the original Instagram, as an app of its own with its own login. " +
         "Pick the package name and app name in the options. Notifications while the app is closed, signing in " +
         "through the Facebook app and Instagram links that open the app by themselves can't be promised in such a " +
-        "copy, and it doesn't update an Instagram that is already installed.",
+        "copy, and it doesn't update an Instagram that is already installed. With another developer's patch for the same " +
+        "selected too, that one gives the name.",
     default = false,
 ) {
     compatibleWith(COMPATIBILITY_INSTAGRAM)
@@ -66,10 +73,15 @@ val changePackageNamePatch = bytecodePatch(
     execute {
         if (!isPackageName(packageName.value)) throw PatchException("\"${packageName.value}\" can't be a package name")
         if (!isAppName(appName.value)) throw PatchException("\"${appName.value}\" can't be an app name")
-        names ?: throw PatchException("The manifest wasn't read")
+        if (taken == null && names == null) throw PatchException("The manifest wasn't read")
     }
 
     finalize {
+        fun leftAt(name: String) = println("HOOK Change package name/own name: ok (another patch made it $name already, left at that)")
+        taken?.let {
+            leftAt(it)
+            return@finalize
+        }
         val moved = names ?: throw PatchException("The manifest wasn't read")
         val to = packageName.value!!
 
@@ -85,6 +97,13 @@ val changePackageNamePatch = bytecodePatch(
         // Instagram's own uses alone say whether they were found.
         val own = places.filterNot { it.first.startsWith("Lapp/") }.sumOf { (_, _, strings) -> strings.values.count { it == to } }
         val providers = places.sumOf { (_, _, strings) -> strings.values.count { it != to } }
+        // Asked even when some are left: two names in one app would be worse than either.
+        val all = mutableSetOf<String>()
+        classDefForEach { classDef -> classDef.methods.forEach { all += stringsOf(it) } }
+        moved.movedElsewhere(all)?.let {
+            leftAt(it)
+            return@finalize
+        }
         if (own == 0 || providers == 0) {
             throw PatchException("Instagram's own uses of its name weren't found ($own of the package, $providers of providers)")
         }

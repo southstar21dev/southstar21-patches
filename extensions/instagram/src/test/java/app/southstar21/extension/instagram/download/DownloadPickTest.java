@@ -145,13 +145,13 @@ public class DownloadPickTest {
     public void aCutOffFileFails() throws IOException {
         byte[] data = new byte[200_000];
         ByteArrayOutputStream out = new ByteArrayOutputStream();
-        Downloader.copy(new ByteArrayInputStream(data), out, data.length);
+        Downloader.copy(new ByteArrayInputStream(data), out, data.length, null);
         assertEquals(data.length, out.size());
-        Downloader.copy(new ByteArrayInputStream(data), new ByteArrayOutputStream(), -1);
+        Downloader.copy(new ByteArrayInputStream(data), new ByteArrayOutputStream(), -1, null);
         assertThrows(IOException.class, () -> Downloader.copy(new ByteArrayInputStream(data),
-                new ByteArrayOutputStream(), data.length + 1));
+                new ByteArrayOutputStream(), data.length + 1, null));
         assertThrows(IOException.class, () -> Downloader.copy(new ByteArrayInputStream(new byte[0]),
-                new ByteArrayOutputStream(), -1));
+                new ByteArrayOutputStream(), -1, null));
     }
 
     @Test

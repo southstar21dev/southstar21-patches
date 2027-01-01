@@ -21,6 +21,7 @@ import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
+import app.southstar21.extension.instagram.Crashes;
 import app.southstar21.extension.instagram.PatchRegistry;
 import app.southstar21.extension.shared.settings.Dims;
 import app.southstar21.extension.shared.settings.Fluid;
@@ -32,6 +33,9 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import app.southstar21.extension.instagram.InstagramHooks;
+import app.southstar21.extension.instagram.compat.Compatibility;
+import app.southstar21.extension.instagram.liquidglass.GlassLook;
+import app.southstar21.extension.instagram.liquidglass.LiquidGlassNavBarPatch;
 import app.southstar21.extension.instagram.menu.MenuSearch;
 import app.southstar21.extension.instagram.menu.SettingsMenu;
 import app.southstar21.extension.instagram.settings.BooleanSetting;
@@ -45,7 +49,7 @@ import app.southstar21.extension.instagram.ui.PatchIcons;
 import app.southstar21.extension.shared.settings.Tr;
 
 /** The menu's search: the index of every patch, setting and studio part, the search page and its results. */
-final class MenuSearch {
+public final class MenuSearch {
     private final SettingsMenu menu;
 
     MenuSearch(SettingsMenu menu) {
@@ -53,7 +57,7 @@ final class MenuSearch {
     }
 
     /** A setting as search finds it: its patch, the customization page it's on (or null) and its group. */
-    private static final class Hit {
+    static final class Hit {
         final PatchSettings patch;
         final PatchSettings.CustomizePage page;
         final String group;
@@ -72,13 +76,22 @@ final class MenuSearch {
             this.setting = setting;
             this.studio = studio;
         }
+
+        /** The patch's own switch. */
+        boolean master() {
+            return patch != null && setting == patch.enabled;
+        }
     }
 
     /** Every setting with a row, in menu order, each once. */
     static List<Hit> searchIndex() {
+        return searchIndex(PatchRegistry.includedPatches());
+    }
+
+    static List<Hit> searchIndex(List<PatchSettings> patches) {
         List<Hit> hits = new ArrayList<>();
         java.util.Set<String> seen = new java.util.HashSet<>();
-        for (PatchSettings patch : PatchRegistry.includedPatches()) {
+        for (PatchSettings patch : patches) {
             // The patch's own switch is found by its name and what it does.
             hits.add(new Hit(patch, null, null, patch.enabled));
             for (SettingsGroup group : patch.groups) {
@@ -98,7 +111,27 @@ final class MenuSearch {
             }
             if (!studioFirst && patch.studio != null) addStudioHits(hits, seen, patch);
         }
+        if (patches.contains(LiquidGlassNavBarPatch.SETTINGS)) {
+            hits.add(new Hit(LiquidGlassNavBarPatch.SETTINGS, null, Performance.TITLE, Performance.LIGHTWEIGHT_GLASS));
+        }
+        if (patches.contains(LiquidGlassNavBarPatch.EFFECTS)) {
+            for (Setting own : GlassLook.PART_OWN) hits.add(new Hit(LiquidGlassNavBarPatch.EFFECTS, null, null, own, true));
+        }
+        hits.add(new Hit(null, null, Performance.TITLE, Performance.LIGHTER_MENU));
+        hits.add(new Hit(null, null, "Updates", WhatsNew.SHOW));
+        hits.add(new Hit(null, null, "After a crash", Crashes.OFFER));
+        // Their rows are on the page of the other patch set.
+        if (otherSet() != null) {
+            hits.add(new Hit(null, null, "Way in", CombinedEntry.ONE));
+            hits.add(new Hit(null, null, "Way in", CombinedEntry.NO_BUTTON));
+        }
         return hits;
+    }
+
+    /** The first other patch set in this Instagram, or null. */
+    private static Compatibility.Source otherSet() {
+        for (Compatibility.Source source : Compatibility.Source.values()) if (source.installed()) return source;
+        return null;
     }
 
     private static void addStudioHits(List<Hit> hits, java.util.Set<String> seen, PatchSettings patch) {
@@ -226,7 +259,7 @@ final class MenuSearch {
         for (int pass = 0; pass < 3; pass++) {
             for (Hit hit : all) {
                 if (found.contains(hit)) continue;
-                boolean master = hit.setting == hit.patch.enabled;
+                boolean master = hit.master();
                 String text = pass == 0 ? (master ? hit.patch.title : hit.setting.title)
                         : pass == 1 ? (master ? hit.patch.description : hit.setting.summary) : hit.setting.help;
                 if (has(text, q) || pass == 0 && master && has(hit.patch.pageTitle, q)) found.add(hit);
@@ -279,7 +312,7 @@ final class MenuSearch {
         for (Map.Entry<PatchSettings, List<Hit>> entry : byPatch.entrySet()) {
             LinearLayout card = menu.homeCard();
             steps.add(() -> {
-                results.addView(menu.homeHeading(entry.getKey().pageTitle));
+                results.addView(menu.homeHeading(entry.getKey() != null ? entry.getKey().pageTitle : "Menu"));
                 results.addView(card);
             });
             List<Hit> hits = entry.getValue();
@@ -311,7 +344,7 @@ final class MenuSearch {
     private static boolean flipsHere(Hit hit) {
         // Not while its patch is off: the switch would do nothing until the patch is on.
         return hit.setting instanceof BooleanSetting && !hit.studio
-                && (hit.setting == hit.patch.enabled || hit.patch.enabled.get());
+                && (hit.patch == null || hit.master() || hit.patch.enabled.get());
     }
 
     /**
@@ -333,7 +366,7 @@ final class MenuSearch {
 
         LinearLayout labels = new LinearLayout(menu.activity);
         labels.setOrientation(LinearLayout.VERTICAL);
-        String shownTitle = Tr.t(s == hit.patch.enabled ? hit.patch.pageTitle : s.title);
+        String shownTitle = Tr.t(hit.master() ? hit.patch.pageTitle : s.title);
         TextView title = Fluid.text(menu.activity, shownTitle, 17, p.text, Fluid.REGULAR);
         title.setText(highlight(shownTitle, q));
         if (s.badge != null) {
@@ -422,6 +455,17 @@ final class MenuSearch {
                         android.util.Log.e(app.southstar21.extension.instagram.InstagramHooks.TAG, "Editor failed", t);
                     }
                 }, PUSH_MS);
+            } else if (s == Performance.LIGHTWEIGHT_GLASS || s == Performance.LIGHTER_MENU) {
+                menu.pendingReveal = revealKey(s);
+                menu.push(menu.pageBuilders::buildPerformancePage, true);
+            } else if (s == WhatsNew.SHOW) {
+                // Its row is on the menu's first page, at the end.
+                menu.pop();
+                row.getRootView().postDelayed(() -> revealSetting(menu.topPage(), s.key), 2 * PUSH_MS);
+            } else if (hit.patch == null) {
+                menu.pendingReveal = revealKey(s);
+                if (s == Crashes.OFFER) menu.push(menu.crashLogs::buildList, true);
+                else menu.push(() -> menu.pageBuilders.buildCompatibilityPage(otherSet()), true);
             } else if (hit.page == null) {
                 menu.pendingReveal = revealKey(s);
                 menu.push(() -> menu.pageBuilders.buildPatchPage(hit.patch), true);
@@ -471,7 +515,10 @@ final class MenuSearch {
     private static String snippet(String text, String q) {
         int at = text.toLowerCase(Tr.locale()).indexOf(q.toLowerCase(Tr.locale()));
         if (at < 0) return text;
-        int start = Math.max(0, text.lastIndexOf(' ', Math.max(0, at - 24)) + 1);
+        int from = Math.max(0, at - 24);
+        int start = text.lastIndexOf(' ', from) + 1;
+        // Chinese has few spaces: without one close by, cut there, so the match stays in sight.
+        if (from - start > 24) start = from;
         int end = Math.min(text.length(), at + q.length() + 40);
         int space = text.indexOf(' ', end);
         if (space > 0 && space < end + 12) end = space;
@@ -489,15 +536,19 @@ final class MenuSearch {
 
     /** Scrolls {@code page} to the setting's row and makes it glow twice, so it's easy to find. */
     void revealSetting(View page, String key) {
+        if (page == null) return;
         View row = page.findViewWithTag("setting:" + key);
-        if (row == null || !(page instanceof ViewGroup) || !row.isShown()) return;
-        ScrollView scroll = findScroll((ViewGroup) page);
-        if (scroll == null) return;
+        if (row != null && page instanceof ViewGroup) reveal(findScroll((ViewGroup) page), row, menu.pal().accent);
+    }
+
+    /** As {@link #revealSetting}, for a {@code row} in {@code scroll}. */
+    public static void reveal(ScrollView scroll, View row, int accent) {
+        if (scroll == null || row == null || !row.isShown()) return;
         int top = row.getTop();
         for (View p = (View) row.getParent(); p != null && p != scroll; p = (View) p.getParent()) top += p.getTop();
         // Clear of the glass band the page scrolls under.
-        scroll.smoothScrollTo(0, Math.max(0, top - scroll.getPaddingTop() - dp(96)));
-        ColorDrawable glow = new ColorDrawable((menu.pal().accent & 0x00FFFFFF) | 0x40000000);
+        scroll.smoothScrollTo(0, Math.max(0, top - scroll.getPaddingTop() - Fluid.dp(scroll.getContext(), 96)));
+        ColorDrawable glow = new ColorDrawable((accent & 0x00FFFFFF) | 0x40000000);
         glow.setAlpha(0);
         row.setForeground(glow);
         android.animation.ValueAnimator animator = android.animation.ValueAnimator.ofFloat(0f, 1f);

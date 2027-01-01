@@ -15,6 +15,7 @@ import android.view.ViewGroup;
 import android.view.ViewTreeObserver;
 
 import app.southstar21.extension.instagram.Health;
+import app.southstar21.extension.instagram.IgIds;
 import app.southstar21.extension.instagram.compat.Yields;
 
 import java.lang.ref.WeakReference;
@@ -71,11 +72,11 @@ final class ExpressiveScreen implements ViewTreeObserver.OnGlobalLayoutListener,
         buttons = new int[]{id(res, "explore_action_bar_secondary_button_stub"), id(res, "explore_action_bar_right_button_stub")};
         pagerId = id(res, "clips_viewer_view_pager");
         reelButtonsId = id(res, "clips_ufi_component");
-        center = new ReelCenterButtons(res, "com.instagram.android");
+        center = new ReelCenterButtons(res, IgIds.packageOf(res));
     }
 
     private int id(Resources res, String name) {
-        int id = res.getIdentifier(name, "id", "com.instagram.android");
+        int id = res.getIdentifier(name, "id", IgIds.packageOf(res));
         return id != 0 ? id : res.getIdentifier(name, "id", decor.getContext().getPackageName());
     }
 

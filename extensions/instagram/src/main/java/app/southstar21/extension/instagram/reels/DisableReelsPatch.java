@@ -7,6 +7,7 @@ import android.util.Log;
 import android.view.View;
 import android.widget.Toast;
 
+import app.southstar21.extension.instagram.IgIds;
 import app.southstar21.extension.shared.settings.SystemColors;
 import java.lang.reflect.Field;
 import java.lang.reflect.Modifier;
@@ -288,8 +289,8 @@ public final class DisableReelsPatch {
 
     private static boolean isReelsPager(View pager) {
         if (reelsPagerId == -1) {
-            reelsPagerId = pager.getResources().getIdentifier(
-                    "clips_viewer_view_pager", "id", "com.instagram.android");
+            reelsPagerId = pager.getResources().getIdentifier("clips_viewer_view_pager", "id",
+                    IgIds.packageOf(pager.getResources()));
         }
         return reelsPagerId != 0 && pager.getId() == reelsPagerId;
     }
@@ -317,8 +318,8 @@ public final class DisableReelsPatch {
         }
         // A player that doesn't say what it is (yet): by where it sits.
         if (tabPagerId == -1) {
-            tabPagerId = pager.getResources().getIdentifier(
-                    "swipeable_tab_view_pager", "id", "com.instagram.android");
+            tabPagerId = pager.getResources().getIdentifier("swipeable_tab_view_pager", "id",
+                    IgIds.packageOf(pager.getResources()));
         }
         if (tabPagerId == 0) return false;
         for (android.view.ViewParent p = pager.getParent(); p instanceof View; p = p.getParent()) {
@@ -401,8 +402,8 @@ public final class DisableReelsPatch {
     /** The player's fragment, which Instagram keeps in a view tag, or null. */
     private static Object fragmentOf(View viewer) {
         if (fragmentTagId == -1) {
-            fragmentTagId = viewer.getResources().getIdentifier(
-                    "fragment_container_view_tag", "id", "com.instagram.android");
+            fragmentTagId = viewer.getResources().getIdentifier("fragment_container_view_tag", "id",
+                    IgIds.packageOf(viewer.getResources()));
         }
         return fragmentTagId == 0 ? null : viewer.getTag(fragmentTagId);
     }

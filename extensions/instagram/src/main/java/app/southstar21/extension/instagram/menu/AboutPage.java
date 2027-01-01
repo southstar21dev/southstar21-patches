@@ -71,11 +71,13 @@ final class AboutPage {
         LinearLayout card = menu.cardView();
         card.addView(line("code", "Source code", "On GitHub, free and open source", () -> browse(REPO)));
         card.addView(menu.homeDivider(false));
-        card.addView(SettingsMenu.wholeLine(line("send", "Report a bug", inApp ? "No account needed. You can follow it here once it's on GitHub."
+        card.addView(line("send", "Report a bug", inApp ? "No account needed. You can follow it here once it's on GitHub."
                 : "Opens a form on GitHub", inApp ? menu.pageBuilders::openBugReports
-                : () -> browse(REPO + "/issues/new?template=bug_report.yml"))));
+                : () -> browse(REPO + "/issues/new?template=bug_report.yml")));
         card.addView(menu.homeDivider(false));
         card.addView(line("copy", "Copy the versions", "To paste in a bug report", this::copyVersions));
+        card.addView(menu.homeDivider(false));
+        card.addView(line("cup", "Support the patches", "Free for everyone. Say thanks with a coffee on Ko-fi.", () -> browse(Community.KOFI)));
         list.addView(card);
 
         // Community and its bug reports send some of it, once asked to.

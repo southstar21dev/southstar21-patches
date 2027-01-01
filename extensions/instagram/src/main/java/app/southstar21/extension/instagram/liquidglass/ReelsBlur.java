@@ -357,8 +357,10 @@ final class ReelsBlur {
             return relaid;
         }
         active = true;
+        // Whole video: nothing is zoomed, so nothing goes up behind the status bar either.
+        boolean whole = !plain && LiquidGlassNavBarPatch.REELS_WHOLE_VIDEO.get();
         boolean fullScreen = plain ? LiquidGlassNavBarPatch.solidFullScreen()
-                : LiquidGlassNavBarPatch.REELS_FULL_SCREEN.get();
+                : LiquidGlassNavBarPatch.REELS_FULL_SCREEN.get() && !whole;
         // Whether the video can be copied: the solid bars only have the player for it with Full screen.
         boolean copies = !plain || fullScreen;
         // Frosted strip off: the reel stays sharp behind the bar, with nothing recorded or blurred.
@@ -439,7 +441,7 @@ final class ReelsBlur {
                 }
                 boolean card = inCard(video, page);
                 cards |= card;
-                float handoff = fill(video, page, pagerTop, fullScreen, card ? -1 : cardTop, !card);
+                float handoff = fill(video, page, pagerTop, fullScreen, card ? -1 : cardTop, !whole && !card);
                 pageShrunkBy = handoff;
                 if (handoff > shrunkBy) {
                     shrunk = video;
@@ -466,6 +468,7 @@ final class ReelsBlur {
             glassButtons(page, video, glassButtons);
             fadeReelUi(page, pageShrunkBy);
         }
+        growSeekTouch(glassSeek && LiquidGlassNavBarPatch.REELS_SEEK_THICK.get());
         if (underBar) alignSeekTouch(list);
         else raiseSeekTouch(list);
         keepMounted(holdNow);
@@ -741,7 +744,8 @@ final class ReelsBlur {
      *
      * @param pagerTop where the pages rest, in window coordinates (the status bar's bottom)
      * @param sheetTop where an open sheet's top shows, in window coordinates, or -1 with none
-     * @param zoom     whether to zoom the reel: not one Instagram shows as a card (see {@link #inCard})
+     * @param zoom     whether to zoom the reel: not one Instagram shows as a card (see {@link #inCard}),
+     *                 and none with Whole video
      * @return how far the small reel has taken over from the zoom (0: not at all, 1: wholly)
      */
     private float fill(View video, View page, int pagerTop, boolean fullScreen, int sheetTop, boolean zoom) {
@@ -1818,6 +1822,7 @@ final class ReelsBlur {
             pageSettle.clear();
         });
         attempt(this::unclipAll);
+        attempt(() -> growSeekTouch(false));
         attempt(() -> {
             for (View v : filled.keySet()) {
                 if (v == null) continue;
@@ -2022,6 +2027,34 @@ final class ReelsBlur {
         return touch;
     }
 
+    /** With Thicker seek bar: how much further up a drag can start. */
+    private static final float SEEK_TOUCH_MORE_DP = 20f;
+    /** The seek bar's touch area made taller, with the height Instagram gave it and the one it has now. */
+    private final WeakHashMap<View, int[]> grownTouch = new WeakHashMap<>();
+
+    /**
+     * Makes the seek bar's touch area reach further up ({@code on}), or puts it back. It hangs from
+     * its bottom edge, so a taller one only grows upwards. A tap on it still goes to what's under
+     * it, as Instagram has it: only a sideways drag takes the seek bar.
+     */
+    private void growSeekTouch(boolean on) {
+        if (!on && grownTouch.isEmpty()) return;
+        View touch = seekTouch();
+        ViewGroup.LayoutParams lp = touch != null ? touch.getLayoutParams() : null;
+        if (lp == null) return;
+        int[] grown = grownTouch.get(touch);
+        // Instagram gives it new layout params each time it adds it to a reel.
+        int own = grown != null && lp.height == grown[1] ? grown[0] : lp.height;
+        if (own <= 0) return;
+        int want = on ? own + Dims.dp(density, SEEK_TOUCH_MORE_DP) : own;
+        if (lp.height != want) {
+            lp.height = want;
+            touch.setLayoutParams(lp);
+        }
+        if (!on) grownTouch.remove(touch);
+        else if (grown == null || grown[0] != own) grownTouch.put(touch, new int[]{own, want});
+    }
+
     /**
      * Instagram's seek bar takes touches in a taller strip of its own, kept in its main container
      * a fixed height above that container's bottom. Under the comment bar the reel's container
@@ -2051,8 +2084,9 @@ final class ReelsBlur {
 
     /**
      * Over our bar: the seek bar is lifted above it with the caption, and Instagram's touch area for
-     * it stayed behind under the bar, so only the thin seek bar itself could be taken hold of (#245).
-     * It goes up onto the seek bar, unless it reaches it already (HushGram raises it too). Only while the reel rests: a finger that scrolls may
+     * it stayed behind under the bar, so only the thin seek bar itself could be taken hold of (#245,
+     * #254). It goes up onto the seek bar, unless it reaches it already (HushGram raises it too).
+     * What Thicker seek bar adds stays above. Only while the reel rests: a finger that scrolls may
      * have started on it.
      */
     private void raiseSeekTouch(ViewGroup list) {
@@ -2064,7 +2098,9 @@ final class ReelsBlur {
         touch.getLocationInWindow(location);
         float layoutTop = location[1] - touch.getTranslationY();
         scrubber.getLocationInWindow(other);
-        float top = other[1] + (scrubber.getHeight() - height) / 2f;
+        int[] grown = grownTouch.get(touch);
+        int more = grown != null ? Math.min(height, grown[1] - grown[0]) : 0;
+        float top = other[1] + (scrubber.getHeight() - (height - more)) / 2f - more;
         float want = Math.min(0f, Math.round(top - layoutTop));
         if (touch.getTranslationY() != want) touch.setTranslationY(want);
     }

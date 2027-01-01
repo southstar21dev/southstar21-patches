@@ -151,7 +151,9 @@ final class SignalsTabBar {
         float tabX = Float.NaN;
         View selected = null;
         if (bar != null && decor != null && bar.isAttachedToWindow() && !barCovered && !sheetOpen && bar.isShown()
-                && bar.getWidth() > 0 && bar.getHeight() > 0 && bar.getAlpha() > 0.05f) {
+                && bar.getWidth() > 0 && bar.getHeight() > 0 && bar.getAlpha() > 0.05f
+                // Standing at the side there is no top edge to be on.
+                && bar.getRotation() == 0f) {
             bar.getLocationInWindow(signals.location);
             if (!glass) {
                 signals.work.set(0, 0, bar.getWidth(), bar.getHeight());

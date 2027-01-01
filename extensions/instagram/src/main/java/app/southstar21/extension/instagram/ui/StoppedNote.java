@@ -118,7 +118,7 @@ public final class StoppedNote {
         }
         body.append("\n\n").append(Tr.f("The rest of %s keeps working.", Tr.t(patch)));
         body.append("\n\n").append(Tr.t("Copy details or Report a bug sends what went wrong with it, so it can be fixed. "
-                + "Nothing personal is in it."));
+                + "It has the error and where it happened. Text and names in the error are left out."));
         TextView text = Fluid.text(activity, body.toString(), 15, p.text, Typeface.DEFAULT);
         text.setLineSpacing(0, 1.3f);
         text.setGravity(Gravity.CENTER_HORIZONTAL);

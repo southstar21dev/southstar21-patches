@@ -56,6 +56,7 @@ public final class Body {
     // Settings.
     private float bounce = 0.5f, chattiness = 0.3f, size = 100f;
     private boolean reduced;
+    private boolean saving;
 
     // Clock.
     private long now = -1;
@@ -146,6 +147,13 @@ public final class Body {
         changed = true;
     }
 
+    /** Power saving is on: it stops breathing, so while idle it only draws to blink and look around. */
+    public void setSavingPower(boolean saving) {
+        if (this.saving == saving) return;
+        this.saving = saving;
+        changed = true;
+    }
+
     // endregion
 
     // region Frames
@@ -178,7 +186,7 @@ public final class Body {
             sleepAmount = reduced ? 0 : Math.max(0, sleepAmount - dt / 0.25f);
             busy = true;
         }
-        if (!asleep && !reduced) breathPhase = (breathPhase + breathDt / BREATH_S) % 1f;
+        if (!asleep && !reduced && !saving) breathPhase = (breathPhase + breathDt / BREATH_S) % 1f;
 
         // Running.
         if (Math.abs(running - runTarget) > 0.005f && !reduced) {
@@ -415,7 +423,7 @@ public final class Body {
                 sy *= 1 - 0.1f * a;
                 break;
         }
-        float breath = reduced ? 0 : (1 - (float) Math.cos(breathPhase * Math.PI * 2)) / 2 * (1 - a);
+        float breath = reduced || saving ? 0 : (1 - (float) Math.cos(breathPhase * Math.PI * 2)) / 2 * (1 - a);
         float lift = jump;
         if (pose.character == Mascot.Character.BOO) {
             // Boo floats instead of breathing, a little lower while it sleeps.
@@ -483,7 +491,7 @@ public final class Body {
         if (glanceUntil > nowMs) next = Math.min(next, glanceUntil);
         if (holdStart >= 0) next = Math.min(next, holdStart + HOLD_IN_MS + HOLD_MS);
         long wait = Math.max(0, next - nowMs);
-        return reduced ? wait : Math.min(wait, IDLE_FRAME_MS);
+        return reduced || saving ? wait : Math.min(wait, IDLE_FRAME_MS);
     }
 
     // endregion

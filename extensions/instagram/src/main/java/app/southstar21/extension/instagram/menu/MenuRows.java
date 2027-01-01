@@ -73,7 +73,7 @@ final class MenuRows {
 
         boolean beta = "Beta".equals(status);
         boolean hasStatus = !TextUtils.isEmpty(status) && !beta;
-        LinearLayout labels = settingsMenu.labels(title, hasStatus ? null : summary, true);
+        LinearLayout labels = settingsMenu.labels(title, hasStatus ? null : summary, false);
         if (hasStatus) labels.addView(Fluid.value(settingsMenu.activity, status, p));
         LinearLayout.LayoutParams labelsLp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
         row.addView(labels, labelsLp);

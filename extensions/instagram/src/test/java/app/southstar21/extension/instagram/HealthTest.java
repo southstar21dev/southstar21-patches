@@ -5,6 +5,8 @@ import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
+import app.southstar21.extension.shared.Errors;
+
 import org.junit.Before;
 import org.junit.Test;
 
@@ -22,6 +24,21 @@ public class HealthTest {
     @Before
     public void reset() {
         Health.resetForTest();
+    }
+
+    @Test
+    public void anErrorFromTheSharedPartsKeepsItsTypeAndLosesItsWords() {
+        Errors.to(Health::caught);
+        try {
+            Errors.caught("Navigation bar: Floating bar", new RuntimeException("typed", new NoSuchFieldError("words")));
+        } finally {
+            Errors.to(null);
+        }
+        Health.Failure f = Health.now("Navigation bar").get(0);
+        assertEquals("Floating bar", f.feature);
+        assertEquals("RuntimeException", f.type);
+        assertEquals("NoSuchFieldError", f.cause);
+        assertNull(f.message);
     }
 
     @Test

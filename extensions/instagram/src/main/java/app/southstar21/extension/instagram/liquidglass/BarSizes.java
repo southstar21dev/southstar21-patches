@@ -7,6 +7,8 @@ import android.view.WindowInsets;
 
 import java.util.Locale;
 
+import app.southstar21.extension.instagram.IgIds;
+
 /**
  * How the Reels tab last sat against the bar and the screen, for bug reports: phones leave
  * different room under the page (the gesture hint, other makers' systems), and a report about a
@@ -51,7 +53,7 @@ public final class BarSizes {
     }
 
     private static View shown(View root, String name) {
-        int id = root.getResources().getIdentifier(name, "id", "com.instagram.android");
+        int id = root.getResources().getIdentifier(name, "id", IgIds.packageOf(root.getResources()));
         View view = id == 0 ? null : root.findViewById(id);
         return view != null && view.isShown() && view.getHeight() > 0 ? view : null;
     }

@@ -44,8 +44,8 @@ private const val IMAGE_URL = "Lcom/instagram/common/typedurl/ImageUrl;"
 @Suppress("unused")
 val downloadPatch = bytecodePatch(
     name = PATCH,
-    description = "Adds a download button to posts in the feed and reels. Photos, videos and every page of a " +
-        "carousel are saved to the gallery in the best quality Instagram has for them.",
+    description = "Adds a download button to posts in the feed and reels. It opens a small sheet where you pick " +
+        "what to keep: photos, videos, only the sound or the cover, in the best quality Instagram has for them.",
     default = false,
 ) {
     compatibleWith(COMPATIBILITY_INSTAGRAM)

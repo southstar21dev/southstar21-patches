@@ -349,6 +349,8 @@ final class GateScene extends Scene {
 
         int extraMin = Math.round(num(ConsciousGatePatch.EXTRA_MINUTES));
         int times = Math.round(num(ConsciousGatePatch.EXTRA_TIMES));
+        // With no times a day there's no button, which is what these two are about.
+        if (focus == ConsciousGatePatch.EXTRA_MINUTES || focus == ConsciousGatePatch.EXTRA_WAIT) times = Math.max(1, times);
         String message = ConsciousGatePatch.MESSAGE.get();
         if (TextUtils.isEmpty(message) && focus == ConsciousGatePatch.MESSAGE) message = "Go for a walk";
         String title = TextUtils.isEmpty(message) ? "That's the feed for today" : message;

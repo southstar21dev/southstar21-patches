@@ -181,11 +181,16 @@ public final class WhatsNew {
             buildWelcome(activity, null, null, closeBehind);
             return;
         }
-        Bitmap shot = Bitmap.createBitmap(decor.getWidth(), decor.getHeight(), Bitmap.Config.ARGB_8888);
         try {
+            Bitmap shot = Bitmap.createBitmap(decor.getWidth(), decor.getHeight(), Bitmap.Config.ARGB_8888);
             PixelCopy.request(behind, shot, result -> {
-                if (activity.isFinishing()) return;
-                buildWelcome(activity, result == PixelCopy.SUCCESS ? shot : null, decor, closeBehind);
+                if (activity.isFinishing() || activity.isDestroyed()) return;
+                try {
+                    buildWelcome(activity, result == PixelCopy.SUCCESS ? shot : null, decor, closeBehind);
+                } catch (Throwable t) {
+                    // From a callback, where nothing above catches.
+                    android.util.Log.e("southstar21", "Welcome failed", t);
+                }
             }, new Handler(Looper.getMainLooper()));
         } catch (Throwable t) {
             buildWelcome(activity, null, null, closeBehind);
@@ -507,11 +512,17 @@ public final class WhatsNew {
             SettingsMenu.show(activity, button);
             return;
         }
-        Bitmap shot = Bitmap.createBitmap(decor.getWidth(), decor.getHeight(), Bitmap.Config.ARGB_8888);
         try {
+            Bitmap shot = Bitmap.createBitmap(decor.getWidth(), decor.getHeight(), Bitmap.Config.ARGB_8888);
             PixelCopy.request(app, shot, result -> {
-                if (result == PixelCopy.SUCCESS && !activity.isFinishing()) showSpotlight(activity, button, shot);
-                else SettingsMenu.show(activity, button);
+                if (activity.isFinishing() || activity.isDestroyed()) return;
+                try {
+                    if (result == PixelCopy.SUCCESS) showSpotlight(activity, button, shot);
+                    else SettingsMenu.show(activity, button);
+                } catch (Throwable t) {
+                    android.util.Log.e("southstar21", "Spotlight failed", t);
+                    SettingsMenu.show(activity, button);
+                }
             }, new Handler(Looper.getMainLooper()));
         } catch (Throwable t) {
             SettingsMenu.show(activity, button);

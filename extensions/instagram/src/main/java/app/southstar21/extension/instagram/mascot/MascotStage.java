@@ -19,6 +19,7 @@ import android.view.ViewOutlineProvider;
 import android.view.animation.PathInterpolator;
 import android.widget.FrameLayout;
 import android.widget.TextView;
+import app.southstar21.extension.shared.settings.HeroView;
 import app.southstar21.extension.shared.settings.Motion;
 import app.southstar21.extension.shared.settings.SystemColors;
 import java.util.ArrayList;
@@ -267,7 +268,12 @@ final class MascotStage extends FrameLayout {
      */
     static Object coverAll(View over) {
         View top = over.getRootView();
-        List<MascotStage> under = new ArrayList<>();
+        List<Object> under = new ArrayList<>();
+        // The page's header and its mascot too.
+        for (HeroView hero : HeroView.cover(top)) {
+            if (hero.getParent() instanceof MascotHero) ((MascotHero) hero.getParent()).show(false);
+            under.add(hero);
+        }
         for (MascotStage stage : ON_WINDOW) {
             if (stage.getRootView() == top) continue;
             if (stage.covers++ == 0) stage.mascot.setVisibility(INVISIBLE);
@@ -280,6 +286,11 @@ final class MascotStage extends FrameLayout {
     static void uncover(Object covered) {
         if (!(covered instanceof List)) return;
         for (Object o : (List<?>) covered) {
+            if (o instanceof HeroView) {
+                HeroView hero = (HeroView) o;
+                if (hero.getParent() instanceof MascotHero) ((MascotHero) hero.getParent()).show(true);
+                HeroView.uncover(java.util.Collections.singletonList(hero));
+            }
             if (!(o instanceof MascotStage)) continue;
             MascotStage stage = (MascotStage) o;
             if (stage.covers > 0 && --stage.covers == 0) stage.mascot.setVisibility(VISIBLE);

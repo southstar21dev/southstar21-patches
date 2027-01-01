@@ -25,7 +25,7 @@ import android.view.View;
  * circle is the button's background, the icon with it; both spring back on release. The circle is
  * centered on the button and may be larger than it (its parents are told not to clip it).
  */
-final class GlassButtonDrawable extends Drawable {
+final class GlassButtonDrawable extends GuardedDrawable {
     /** A damped spring towards a target, stepped by hand. */
     static final class Spring {
         final float stiffness, damping, epsilon;
@@ -243,7 +243,12 @@ final class GlassButtonDrawable extends Drawable {
     }
 
     @Override
-    public void draw(Canvas canvas) {
+    String part() {
+        return "Header glass";
+    }
+
+    @Override
+    void drawNow(Canvas canvas) {
         if (released) return;
         Rect b = getBounds();
         if (b.isEmpty() || diameter <= 0 || shown() <= 0.01f) return;
