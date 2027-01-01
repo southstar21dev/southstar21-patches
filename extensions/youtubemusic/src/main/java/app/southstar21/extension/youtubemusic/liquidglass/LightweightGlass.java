@@ -15,6 +15,7 @@ import android.os.Build;
 import android.view.View;
 import android.view.ViewGroup;
 
+import app.southstar21.extension.shared.liquidglass.PageEdges;
 import app.southstar21.extension.shared.liquidglass.Siblings;
 
 /**
@@ -49,6 +50,11 @@ final class LightweightGlass {
 
     /** The content behind the pill, blurred and frosted by its RenderEffect. */
     private RenderNode lightNode;
+    /** {@link #lightNode}, or the same with the page mirrored at the screen's edge: what the effect is on. */
+    private RenderNode lightPage;
+    private RenderEffect lightEffect;
+    private PageEdges edges;
+    private final RectF pageArea = new RectF();
     private float lightBlur = -1f;
     /** What lightNode was recorded for: its area, and the theme. */
     private final RectF lightRecordedArea = new RectF();
@@ -88,7 +94,6 @@ final class LightweightGlass {
             guest.style = guest.styleSource.get();
             guestPillInHost(guest, guestPill);
             guestRadius = guest.cornerRadius();
-            guest.stepTint();
         }
         if (share != guestDrawn || share && !guestPill.equals(guestDrawnPill)) {
             // The song bar draws (or stops drawing) its own glass to match.
@@ -145,14 +150,15 @@ final class LightweightGlass {
 
         int alpha = Math.round((drawable.dark ? 0.10f : 0.05f) * 255 * drawable.style.shadow / 0.5f);
         if (alpha > 0) {
-            float step = drawable.density;
+            int steps = SoftShadow.steps(drawable.style.shadow);
             joinedPaint.setShader(null);
             joinedPaint.setStyle(Paint.Style.FILL_AND_STROKE);
-            for (int i = 3; i >= 1; i--) {
-                joinedPaint.setStrokeWidth(i * step);
-                joinedPaint.setColor(Color.argb(Math.min(255, alpha / i), 0, 0, 0));
+            for (int i = steps; i >= 1; i--) {
+                float down = SoftShadow.offset(i, steps) * drawable.density;
+                joinedPaint.setStrokeWidth(down);
+                joinedPaint.setColor(Color.argb(SoftShadow.alpha(i, steps, alpha), 0, 0, 0));
                 int save = canvas.save();
-                canvas.translate(0f, i * step);
+                canvas.translate(0f, down);
                 canvas.drawPath(path, joinedPaint);
                 canvas.restoreToCount(save);
             }
@@ -235,18 +241,19 @@ final class LightweightGlass {
                 Math.round((Color.blue(top) * at + Color.blue(bottom) * kb) / a));
     }
 
-    /** A soft shadow under the pill from three offset round rects, instead of an elevation shadow. */
+    /** A soft shadow under the pill from offset round rects (see {@link SoftShadow}), instead of an elevation shadow. */
     private void drawPaintedShadow(Canvas canvas, float radius) {
         // NavbarStyle's shadow is 0.5.
         int alpha = Math.round((drawable.dark ? 0.10f : 0.05f) * 255 * drawable.style.shadow / 0.5f);
         if (alpha <= 0) return;
-        float step = drawable.density;
-        for (int i = 3; i >= 1; i--) {
+        int steps = SoftShadow.steps(drawable.style.shadow);
+        for (int i = steps; i >= 1; i--) {
+            float down = SoftShadow.offset(i, steps) * drawable.density;
             shadowRect.set(drawable.pill);
-            shadowRect.inset(-i * 0.5f * step, -i * 0.5f * step);
-            shadowRect.offset(0, i * step);
-            shadowPaint.setColor(Color.argb(Math.min(255, alpha / i), 0, 0, 0));
-            float r = radius + i * 0.5f * step;
+            shadowRect.inset(-down / 2f, -down / 2f);
+            shadowRect.offset(0, down);
+            shadowPaint.setColor(Color.argb(SoftShadow.alpha(i, steps, alpha), 0, 0, 0));
+            float r = radius + down / 2f;
             canvas.drawRoundRect(shadowRect, r, r, shadowPaint);
         }
     }
@@ -283,14 +290,18 @@ final class LightweightGlass {
         int w = Math.round(lightArea.width()), h = Math.round(lightArea.height());
         if (w <= 0 || h <= 0) return false;
 
-        if (lightNode == null) lightNode = new RenderNode("LiquidGlassLight");
+        if (lightNode == null) {
+            lightNode = new RenderNode("LiquidGlassLight");
+            edges = new PageEdges("LiquidGlassLightEdges");
+        }
         if (blur != lightBlur) {
             // Set only when it changes: a new effect makes the GPU redo it.
             lightBlur = blur;
-            lightNode.setRenderEffect(RenderEffect.createChainEffect(
+            lightEffect = RenderEffect.createChainEffect(
                     RenderEffect.createColorFilterEffect(new android.graphics.ColorMatrixColorFilter(FROSTED)),
                     RenderEffect.createBlurEffect(blur / LIGHT_DOWNSAMPLE, blur / LIGHT_DOWNSAMPLE,
-                            Shader.TileMode.CLAMP)));
+                            Shader.TileMode.CLAMP));
+            if (lightPage != null) lightPage.setRenderEffect(lightEffect);
         }
         int sw = (w + LIGHT_DOWNSAMPLE - 1) / LIGHT_DOWNSAMPLE, sh = (h + LIGHT_DOWNSAMPLE - 1) / LIGHT_DOWNSAMPLE;
         // Recorded again only when what's behind may have changed (see refreshBackdrop) or the
@@ -329,6 +340,16 @@ final class LightweightGlass {
             }
         } finally {
             lightNode.endRecording();
+        }
+        pageArea.set(-lightArea.left / LIGHT_DOWNSAMPLE, -lightArea.top / LIGHT_DOWNSAMPLE,
+                (parent.getWidth() - lightArea.left) / LIGHT_DOWNSAMPLE, (parent.getHeight() - lightArea.top) / LIGHT_DOWNSAMPLE);
+        RenderNode page = edges.around(lightNode, sw, sh, pageArea, 0f);
+        if (page != lightPage) {
+            lightPage = page;
+            // Drawn more than once then: a layer keeps what's recorded from being drawn again each time.
+            lightNode.setUseCompositingLayer(page != lightNode, null);
+            if (page != lightNode) lightNode.setRenderEffect(null);
+            page.setRenderEffect(lightEffect);
         }
         drawable.lightStale = false;
         lightDark = drawable.dark;
@@ -376,7 +397,7 @@ final class LightweightGlass {
             cc.translate(lightArea.left - hostX - clipBounds.left, lightArea.top - hostY - clipBounds.top);
             // Recorded small (LIGHT_DOWNSAMPLE): scaled back up here, blurred already.
             cc.scale(LIGHT_DOWNSAMPLE, LIGHT_DOWNSAMPLE);
-            cc.drawRenderNode(lightNode);
+            cc.drawRenderNode(lightPage);
         } finally {
             lightClip.endRecording();
         }

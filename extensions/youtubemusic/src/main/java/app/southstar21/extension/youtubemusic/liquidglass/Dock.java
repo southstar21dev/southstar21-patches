@@ -20,6 +20,27 @@ final class Dock {
     static final int TOP_INSET_DP = 4;
 
     /**
+     * The docked glass is always 64dp tall and sits in the middle of the bar's pill: how far below the pill's
+     * top it starts, in dp. Less than 0 where the look made the pill lower than that.
+     */
+    static float belowPillTopDp(int barHeightDp) {
+        return (barHeightDp - WIDTH_DP) / 2f;
+    }
+
+    /** From the bar's pill up to the song bar, in dp, as the settings have the docked player now. */
+    static float songGapDp(int barHeightDp) {
+        return songGapDp(barHeightDp, widthDp() == 0 ? 0f : 1f);
+    }
+
+    /**
+     * @param beside how much of the album art stands beside the bar, 0 to 1: on a lower bar it is the taller
+     *               one, and the song bar keeps its gap to that
+     */
+    static float songGapDp(int barHeightDp, float beside) {
+        return MiniPlayerGlass.CHIP_GAP_DP + beside * Math.max(0f, -belowPillTopDp(barHeightDp));
+    }
+
+    /**
      * The player rests in the tab bar's row: set when WatchWhileLayout last measured the player
      * with the docked height (see {@link LiquidGlassNavBarPatch#miniPlayerHeight}).
      */
@@ -45,6 +66,8 @@ final class Dock {
      * melts back into the bar then, instead of once it's gone.
      */
     static boolean leaving;
+    /** A finger pulls the docked player down, or pulled it off the screen: it goes without melting. */
+    static boolean pulled;
     /** How much of the mini player shows: 1 at rest, 0 once the player's own page is over the app's. */
     static float shown = 1f;
 

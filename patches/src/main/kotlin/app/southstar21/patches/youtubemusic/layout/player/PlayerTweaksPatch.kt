@@ -20,6 +20,7 @@ import app.southstar21.patches.youtubemusic.misc.navigation.TabNavigationFingerp
 import app.southstar21.patches.youtubemusic.misc.navigation.bridgeBrowseId
 import app.southstar21.patches.youtubemusic.misc.playback.PlaybackServiceFingerprint
 import app.southstar21.patches.youtubemusic.misc.playback.audioQualityPatch
+import app.southstar21.patches.youtubemusic.misc.playback.closePlayerPatch
 import app.southstar21.patches.youtubemusic.misc.playback.playingSongPatch
 import app.southstar21.util.extensionMethod
 import app.southstar21.util.markExtensionIncluded
@@ -111,6 +112,7 @@ val youTubeMusicPlayerTweaksPatch = youTubeMusicPatch(
         headphonesReceiverPatch,
         playingSongPatch,
         audioQualityPatch,
+        closePlayerPatch,
     )
 
     execute {

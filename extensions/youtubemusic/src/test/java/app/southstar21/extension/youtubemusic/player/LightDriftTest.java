@@ -9,6 +9,19 @@ import org.junit.Test;
 import java.util.Arrays;
 
 public class LightDriftTest {
+    @Test
+    public void itComesAndGoesWithoutAJump() {
+        assertEquals(0f, LightDrift.ease(-1f), 0f);
+        assertEquals(0.5f, LightDrift.ease(0.5f), 0.001f);
+        assertEquals(1f, LightDrift.ease(2f), 0f);
+        float before = 0f;
+        for (int i = 1; i <= 36; i++) {
+            float now = LightDrift.ease(i / 36f);
+            assertTrue(now >= before && now - before < 0.05f);
+            before = now;
+        }
+    }
+
     private static final int FULL = LightDrift.SIZE;
 
     private static void run(LightDrift drift, boolean playing, float seconds) {

@@ -59,7 +59,7 @@ final class MenuSearch {
      * A setting as search finds it: its patch (null for the menu's own) and its group. Or one of
      * the App card's actions, with no setting: search finds it by its name and shows where it is.
      */
-    private static final class Hit {
+    static final class Hit {
         final PatchSettings patch;
         final String group;
         final Setting setting;
@@ -104,9 +104,13 @@ final class MenuSearch {
 
     /** Every setting listed now, in menu order, each once; the menu's own and the App card's actions last. */
     static List<Hit> searchIndex() {
+        return searchIndex(Patches.included());
+    }
+
+    static List<Hit> searchIndex(List<PatchSettings> patches) {
         List<Hit> hits = new ArrayList<>();
         java.util.Set<String> seen = new java.util.HashSet<>();
-        for (PatchSettings patch : Patches.included()) {
+        for (PatchSettings patch : patches) {
             if (patch.master != null && seen.add(patch.master.key)) hits.add(new Hit(patch, null, patch.master));
             for (SettingsGroup group : patch.groups()) {
                 for (Setting s : group.settings) {
@@ -128,7 +132,7 @@ final class MenuSearch {
         }
         hits.add(new Hit(ABOUT_KEY, AboutPage.TITLE, AboutPage.LINE, "info"));
         hits.add(new Hit(RESTART_KEY, RESTART_TITLE, "Puts changes that wait for a restart into effect.", "restart"));
-        if (!Patches.included().isEmpty()) {
+        if (!patches.isEmpty()) {
             hits.add(new Hit(RESET_ALL_KEY, RESET_ALL_TITLE, "Every patch back to its defaults.", "reset"));
         }
         return hits;

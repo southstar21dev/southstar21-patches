@@ -192,6 +192,9 @@ public final class Patches {
                 .words(() -> BarStyles.lookName(style)).notCounted().row(CustomRows::look);
     }
 
+    /** The three styles' looks. */
+    static final List<Setting> LOOKS = Arrays.asList(GLASS_LOOK, SOLID_LOOK, EXPRESSIVE_LOOK);
+
     private static final String[] STYLE_NOTES = {
             "A plain floating bar. The lightest on your phone, on any Android version.", null,
             "Bold shapes that spring, in your wallpaper's colors. Nearly as light as Solid."};
@@ -424,6 +427,9 @@ public final class Patches {
             + "Nothing is saved until you pick a playlist. On the song bar above the tabs, while dragging to seek is on, hold the title and lift "
             + "your finger without moving it. The previous and next buttons keep their own long press.";
 
+    static final String MINI_SWIPE_CLOSE_HELP = "On, swiping the mini player or the song bar above the tabs down stops the song and hides the mini player "
+            + "until something plays again or YouTube Music restarts. Morphe Patches' Enable swipe to dismiss miniplayer does the same: one of the two is enough.";
+
     private static final Setting.Condition NO_GLASS_MINI = () -> !LiquidGlassNavBarPatch.active();
 
     static final BooleanSetting ICON_ONLY = new BooleanSetting(Settings.ICON_ONLY_BUTTONS, "Icon-only buttons",
@@ -436,6 +442,8 @@ public final class Patches {
             "Under the artist.").help(SONG_COUNTS_HELP).then(PLAYER);
     static final BooleanSetting MINI_HOLD_SAVE = new BooleanSetting(Settings.MINI_HOLD_SAVE, "Hold to save",
             "Opens YouTube Music's playlist list.").help(MINI_HOLD_SAVE_HELP);
+    static final BooleanSetting MINI_SWIPE_CLOSE = new BooleanSetting(Settings.MINI_SWIPE_CLOSE, "Swipe down to close",
+            "Stops the song and hides the mini player.").help(MINI_SWIPE_CLOSE_HELP).then(PLAYER);
     static final BooleanSetting HIDE_DISLIKE = new BooleanSetting(Settings.HIDE_DISLIKE, "Hide dislike",
             "Like stays, on its own.").help(DISLIKE_HELP);
     static final BooleanSetting HIDE_PLAYER_COVER = new BooleanSetting(Settings.HIDE_PLAYER_COVER, "Hide album art",
@@ -767,7 +775,10 @@ public final class Patches {
     static final BooleanSetting SEARCH_DOWNLOADS = new BooleanSetting(Settings.SEARCH_DOWNLOADS,
             "Search in downloads", "A Downloads tab in search.").help(SEARCH_DOWNLOADS_HELP).restart();
     static final BooleanSetting REMEMBER_FILTER = new BooleanSetting(Settings.REMEMBER_LIBRARY_FILTER,
-            "Remember the filter", "The Library opens with your last chip.").help(REMEMBER_FILTER_HELP);
+            "Remember the filter", "The Library opens with your last chip.").help(REMEMBER_FILTER_HELP)
+            .then(a -> LibraryTweaksPatch.onRememberFilterChanged())
+            // Picks can only be noted from Android 10 (see LibraryTweaksPatch).
+            .onlyIf(() -> android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.Q);
 
     // endregion
 
@@ -878,7 +889,7 @@ public final class Patches {
                                 COVER_LIGHT, COVER_QUALITY, COVER_DOUBLE_TAP, SONG_COUNTS, TITLE_ALBUM, TITLE_HOLD, BUTTON_SIZE, QUEUE_COVER_SIZE, KEEP_ON_MIX),
                         new SettingsGroup(null, BUTTON_ORDER_FOOTER, BUTTON_ORDER),
                         new SettingsGroup("Mini player", null, HIDE_MINI_COVER, MINI_COVER_SIZE, MINI_SPIN,
-                                MINI_SAVE, HIDE_MINI_CAST, MINI_HOLD_SAVE, MINI_DRAG_SEEK),
+                                MINI_SAVE, HIDE_MINI_CAST, MINI_HOLD_SAVE, MINI_DRAG_SEEK, MINI_SWIPE_CLOSE),
                         new SettingsGroup("Long press to seek", null, MINI_SEEK, HOLD_TO_SEEK, FULL_PLAYER_SEEK, HIDE_SEEK_NOTICE),
                         new SettingsGroup("Seek bar and times", "The seek bar and the elapsed and total time under it.",
                                 PROGRESS_BAR, SEEK_BAR_COLOR, SEEK_BAR_HUE, TIME_SIZE, TIME_BOLD),

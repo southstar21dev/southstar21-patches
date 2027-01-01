@@ -140,7 +140,7 @@ public final class LiquidGlassNavBarPatch {
             Dock.resting = true;
             // The mini player's glass (4dp below its top) lines up with the bar's pill, in the
             // middle of it where the look made the pill taller or shorter than the 64dp glass.
-            float extra = (NavbarStyle.get().heightDp - 64) / 2f;
+            float extra = Dock.belowPillTopDp(NavbarStyle.get().heightDp);
             return Math.round((Dock.TOP_INSET_DP - extra) * density) - Dock.barPadTop;
         } catch (Throwable t) {
             Log.e(TAG, "miniPlayerHeight", t);
@@ -169,17 +169,21 @@ public final class LiquidGlassNavBarPatch {
     static java.lang.ref.WeakReference<View> songArt = new java.lang.ref.WeakReference<>(null);
     static java.lang.ref.WeakReference<View> songTitle = new java.lang.ref.WeakReference<>(null);
 
-    /** Called by YouTubeMusicHooks whenever the main activity gains or loses focus. */
-    public static void onMainActivityReady(Activity activity) {
+    /**
+     * Called by YouTubeMusicHooks before the first frames, and whenever the main activity gains or loses focus.
+     *
+     * @return whether this put the glass on the bar
+     */
+    public static boolean onMainActivityReady(Activity activity) {
         try {
             // Morphe Patches' own glass bar is on: theirs shows, and this one stays off (see
             // Compatibility). Decided once per launch, like their setting, which applies on a
             // restart: turned off from the menu, theirs stays on screen until then.
             if (standDown == null) standDown = Compatibility.morpheGlassBarOn();
-            if (standDown) return;
+            if (standDown) return false;
             View bar = findView(activity, "pivot_bar");
-            if (!(bar instanceof ViewGroup) || installed.contains(bar)) return;
-            if (!(bar.getParent() instanceof ViewGroup)) return;
+            if (!(bar instanceof ViewGroup) || installed.contains(bar)) return false;
+            if (!(bar.getParent() instanceof ViewGroup)) return false;
 
             // Colors of the old one's resources go with it.
             NavbarStyle.reload();
@@ -197,9 +201,11 @@ public final class LiquidGlassNavBarPatch {
             if (!installMiniPlayer(activity, bar, controller.lens())) retryMiniPlayer(activity, bar, controller.lens());
             WarmUp.start(activity.getWindow().getDecorView());
             Log.d(TAG, "Installed on " + bar);
+            return true;
         } catch (Throwable t) {
             // Never take the app down over a cosmetic patch.
             Log.e(TAG, "Failed to install liquid glass tab bar", t);
+            return false;
         }
     }
 

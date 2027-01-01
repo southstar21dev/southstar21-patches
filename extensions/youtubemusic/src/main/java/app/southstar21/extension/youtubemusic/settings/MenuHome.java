@@ -70,7 +70,8 @@ final class MenuHome {
         int searchable = MenuSearch.settingCount(MenuSearch.searchIndex());
         if (searchable > 0) {
             View search = searchPill(Tr.n(searchable, "Search 1 setting", "Search %s settings"));
-            LinearLayout.LayoutParams searchLp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(52));
+            LinearLayout.LayoutParams searchLp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
+                    ViewGroup.LayoutParams.WRAP_CONTENT);
             searchLp.topMargin = dp(14);
             list.addView(search, searchLp);
         }
@@ -240,14 +241,27 @@ final class MenuHome {
         return menu.page("Patches", "Performance", list);
     }
 
-    /** Every included patch and the menu's own settings back to their defaults. */
-    private void resetAll() {
+    /** What Reset all settings puts back: the patches' settings and the menu's own. */
+    static List<Setting> resetByAll(List<PatchSettings> patches) {
         List<Setting> all = new ArrayList<>();
-        for (PatchSettings patch : Patches.included()) all.addAll(patch.settings());
+        for (PatchSettings patch : patches) all.addAll(patch.settings());
+        // A page lists only the chosen style's look, and the other two are yours all the same.
+        if (all.contains(Patches.BAR_STYLE)) {
+            for (Setting look : Patches.LOOKS) if (!all.contains(look)) all.add(look);
+        }
         all.add(Patches.MENU_BUTTON_SETTING);
         all.add(Performance.LIGHTER_MENU);
+        return all;
+    }
+
+    /** Every included patch and the menu's own settings back to their defaults. */
+    private void resetAll() {
+        List<Setting> all = resetByAll(Patches.included());
         Map<Setting, Object> before = MenuRestart.restartValues(all);
         for (PatchSettings patch : Patches.included()) patch.reset(activity);
+        if (all.contains(Patches.BAR_STYLE)) {
+            for (Setting look : Patches.LOOKS) look.reset(activity);
+        }
         Patches.MENU_BUTTON_SETTING.reset(activity);
         Performance.LIGHTER_MENU.reset(activity);
         Art.refreshAll();
@@ -339,8 +353,8 @@ final class MenuHome {
         LinearLayout words = new LinearLayout(activity);
         words.setOrientation(LinearLayout.VERTICAL);
         TextView name = Fluid.text(activity, title, 17, titleColor, Fluid.REGULAR);
-        name.setSingleLine(true);
-        name.setEllipsize(TextUtils.TruncateAt.END);
+        // Longer languages don't fit on one line of a narrow phone.
+        Fluid.lines(name, 2);
         words.addView(name);
         if (!TextUtils.isEmpty(value)) {
             TextView v = Fluid.value(activity, value, p);
@@ -379,12 +393,15 @@ final class MenuHome {
         // The same bright edge as the cards.
         shape.setStroke(Math.max(1, dp(1)), p.rim);
         pill.setBackground(shape);
-        pill.setPadding(dp(20), 0, dp(20), 0);
+        pill.setMinimumHeight(dp(52));
+        pill.setPadding(dp(20), dp(6), dp(20), dp(6));
         ImageView glass = new ImageView(activity);
         glass.setImageDrawable(PatchIcons.line("search", p.sub, density, 20, 2.2f));
         pill.addView(glass, new LinearLayout.LayoutParams(dp(20), dp(20)));
         TextView words = Fluid.text(activity, hint, 16, p.sub, Typeface.DEFAULT);
-        words.setSingleLine(true);
+        // Longer languages take a second line on a narrow phone.
+        words.setMaxLines(2);
+        words.setEllipsize(TextUtils.TruncateAt.END);
         LinearLayout.LayoutParams wordsLp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
         wordsLp.setMarginStart(dp(10));
         pill.addView(words, wordsLp);

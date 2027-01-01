@@ -246,6 +246,7 @@ final class LiquidGlassController implements ViewTreeObserver.OnPreDrawListener 
                 return false;
             }
             skippedFrames = 0;
+            if (bar.isShown() && bar.getHeight() > 0) seen = true;
         } catch (Throwable t) {
             bar.getViewTreeObserver().removeOnPreDrawListener(this);
             android.util.Log.e(LiquidGlassNavBarPatch.TAG, "Disabling liquid glass", t);
@@ -429,6 +430,8 @@ final class LiquidGlassController implements ViewTreeObserver.OnPreDrawListener 
 
     /** 0 = the bar spans the row, 1 = it makes room for the docked player on its right. */
     private float dockProgress;
+    /** The bar has been in a frame. */
+    private boolean seen;
     /** When the narrowing last stepped (uptime ms), 0 while it's at rest. */
     private long lastDockStep;
     /** The bar's margin changed in this pre-draw: its new layout is one frame behind, which is fine. */
@@ -441,6 +444,8 @@ final class LiquidGlassController implements ViewTreeObserver.OnPreDrawListener 
      */
     private void enforceDock() {
         dockMoved = false;
+        // Not on screen yet: the bar comes up with the room already made.
+        if (!seen && !preview) dockProgress = Dock.resting && Dock.playerShown && Dock.rightInset >= 0 ? 1f : 0f;
         // A preview has its own player, and leaves the real dock's numbers alone.
         if (preview) {
             setRightMargin(bar, previewDock);
@@ -451,9 +456,12 @@ final class LiquidGlassController implements ViewTreeObserver.OnPreDrawListener 
         boolean away = Dock.away(bar);
         if (away && !dockJelly.tied()) endDockJelly();
         float target = Dock.resting && Dock.playerShown && Dock.rightInset >= 0 && !Dock.leaving ? 1f : 0f;
+        // Pulled away, nothing is left to melt back: the bar just takes the row.
+        boolean gone = target == 0f && Dock.pulled && !Dock.playerShown;
+        if (gone) endDockJelly();
         if (jellySongBar(target)) {
             // The docked player stays, only its song bar moves.
-        } else if (!away && jellyDock(target)) {
+        } else if (!away && !gone && jellyDock(target)) {
             // Moved in jellyDock.
         } else if (dockProgress != target && (bar.getVisibility() != View.VISIBLE || bar.getTranslationY() != 0f)) {
             // Nobody sees the bar move while it's hidden or sliding: change it in one step

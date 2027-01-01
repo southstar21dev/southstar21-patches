@@ -33,6 +33,8 @@ import java.util.WeakHashMap;
 
 import app.southstar21.extension.youtubemusic.Res;
 import app.southstar21.extension.youtubemusic.YouTubeMusicHooks;
+import app.southstar21.extension.youtubemusic.liquidglass.LiquidGlassNavBarPatch;
+import app.southstar21.extension.youtubemusic.liquidglass.PageCover;
 import app.southstar21.extension.youtubemusic.settings.Settings;
 
 /**
@@ -45,7 +47,8 @@ import app.southstar21.extension.youtubemusic.settings.Settings;
  * <p>
  * The lyrics (an engagement panel over the player) take the song's color too, with its album
  * art blurred behind them: while they show, {@link #onMainActivityReady} keeps the panel, and what
- * the blurred art shows, the neutral color, if that's switched on.
+ * the blurred art shows, the neutral color, if that's switched on. In the song's colors they carry on
+ * the glass player's blurred cover instead (see {@link PageCover}), with or without this patch.
  */
 @SuppressWarnings("unused")
 public final class PlayerColorPatch {
@@ -326,10 +329,18 @@ public final class PlayerColorPatch {
 
     private static void lyrics(Activity activity) {
         try {
+            // Off, with nothing of it on the panel: nothing to find or to give back, on any frame.
+            if (!Settings.lyricsColor() && originalColors.isEmpty() && tinted.isEmpty() && coveredArt.get() == null
+                    && tintedFade.get() == null && !PageCover.used() && !LiquidGlassNavBarPatch.isIncluded()) return;
             View panel = panelRef.get();
             if (panel == null || !panel.isAttachedToWindow()) {
+                // Nothing new since the last look: not on every frame.
+                if (!lyricsPending) return;
                 panel = activity.getWindow().getDecorView().findViewById(panelId);
-                if (panel == null) return;
+                if (panel == null) {
+                    lyricsPending = false;
+                    return;
+                }
                 panelRef = new WeakReference<>(panel);
             }
             if (!panel.isShown()) {
@@ -344,10 +355,20 @@ public final class PlayerColorPatch {
             }
             View art = blurredArt.get();
             if (art != null && (!art.isAttachedToWindow() || !isInside(art, content))) art = null;
+            // The picture comes in late, and is on screen a frame before the layout that tells of it.
+            if (art == null && Boolean.TRUE.equals(lyricsPanel)
+                    && findBlurredArt(content, content.getWidth(), content.getHeight()) != null) {
+                findLyricsViews(panel, content);
+                art = blurredArt.get();
+            }
             // Lyrics can come without any art behind them: then the panel's name tells.
             boolean lyrics = lyricsPanel != null ? lyricsPanel : art != null;
             boolean on = isIncluded() && Settings.lyricsColor() && lyrics;
             int neutral = neutral();
+            // In the song's colors, they carry on the blurred cover of the page under them.
+            boolean paged = lyrics && !on && PageCover.ready();
+            // Before anything reads how see-through the picture is.
+            if (on || paged) PageCover.fadeIn(null);
             boolean changed = false;
             for (WeakReference<View> ref : panelBackgrounds) {
                 View view = ref.get();
@@ -362,22 +383,45 @@ public final class PlayerColorPatch {
                 }
             }
             cover(art, on, neutral);
-            seamlessFade(panel, on, neutral);
+            // Under the cover the fades only lend their shape.
+            int fadeColor = on ? neutral : Color.TRANSPARENT;
+            seamlessFade(panel, on || paged, fadeColor);
             for (WeakReference<ImageView> ref : fades) {
                 ImageView fade = ref.get();
                 if (fade == null) continue;
                 Integer tint = tinted.get(fade);
-                if (on && (tint == null || tint != neutral)) {
+                if ((on || paged) && (tint == null || tint != fadeColor)) {
                     // The fade keeps its shape (its alpha), in the neutral color.
-                    fade.setColorFilter(neutral, PorterDuff.Mode.SRC_IN);
-                    tinted.put(fade, neutral);
-                } else if (!on && tinted.remove(fade) != null) {
+                    fade.setColorFilter(fadeColor, PorterDuff.Mode.SRC_IN);
+                    tinted.put(fade, fadeColor);
+                } else if (!on && !paged && tinted.remove(fade) != null) {
                     fade.clearColorFilter();
                 }
             }
+            if (paged || PageCover.used()) page(art, paged);
+            if (!on && !paged) PageCover.fadeIn(art);
         } catch (Throwable t) {
             Log.e(YouTubeMusicHooks.TAG, "Lyrics color", t);
         }
+    }
+
+    /** Paints the page's blurred cover wherever the lyrics have a color or a picture of their own, or gives them back. */
+    private static void page(View art, boolean paged) {
+        PageCover.begin();
+        if (paged) {
+            for (WeakReference<View> ref : panelBackgrounds) {
+                View view = ref.get();
+                if (view != null && colorOf(view) != null) PageCover.behind(view);
+            }
+            if (art != null) PageCover.over(art, null);
+            View seamless = tintedFade.get();
+            if (seamless != null && seamless.getBackground() != null) PageCover.over(seamless, seamless.getBackground());
+            for (WeakReference<ImageView> ref : fades) {
+                ImageView fade = ref.get();
+                if (fade != null && fade.getDrawable() != null) PageCover.over(fade, fade.getDrawable());
+            }
+        }
+        PageCover.end();
     }
 
     /**
@@ -430,7 +474,7 @@ public final class PlayerColorPatch {
     private static View findBlurredArt(View view, int width, int height) {
         // Only what shows: the panel keeps its other states' views, hidden.
         if (view.getVisibility() != View.VISIBLE) return null;
-        if (view == coveredArt.get()) return view;
+        if (view == coveredArt.get() || PageCover.isArt(view)) return view;
         // Far wider than the panel behind the lyrics; as wide as it behind "Lyrics not available". In
         // the lyrics' own panel it may be lower than the panel, pulled up to the whole screen.
         float lowest = height * (Boolean.TRUE.equals(lyricsPanel) ? 0.4f : 0.8f);

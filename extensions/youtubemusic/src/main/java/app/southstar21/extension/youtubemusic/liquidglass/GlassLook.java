@@ -7,6 +7,7 @@ import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.Map;
 
+import app.southstar21.extension.shared.settings.StoredValue;
 import app.southstar21.extension.youtubemusic.settings.Settings;
 
 /**
@@ -118,7 +119,7 @@ public final class GlassLook {
         SharedPreferences prefs = Settings.preferences();
         if (prefs == null) return look;
         for (Map.Entry<String, Range> e : RANGES.entrySet()) {
-            int v = prefs.getInt(PREFIX + e.getKey(), look.get(e.getKey()));
+            int v = StoredValue.number(prefs, PREFIX + e.getKey(), look.get(e.getKey()));
             look.put(e.getKey(), e.getValue().clamp(v));
         }
         return look;

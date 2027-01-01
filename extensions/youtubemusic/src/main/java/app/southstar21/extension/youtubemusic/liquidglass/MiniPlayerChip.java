@@ -1,9 +1,10 @@
 package app.southstar21.extension.youtubemusic.liquidglass;
 
+import app.southstar21.extension.youtubemusic.player.ClosePlayer;
 import app.southstar21.extension.youtubemusic.player.PlayerTweaksPatch;
 
 /**
- * The glass bar's layout, which also takes a sideways swipe. Taps go on to the title and the
+ * The glass bar's layout, which also takes a sideways swipe, and one down that closes the player. Taps go on to the title and the
  * buttons as before: only a finger moving sideways past the touch slop becomes a swipe (they
  * get a cancel then).
  */
@@ -57,6 +58,10 @@ final class MiniPlayerChip extends android.widget.LinearLayout {
 
     @Override
     public boolean onInterceptTouchEvent(android.view.MotionEvent event) {
+        if (ClosePlayer.onSongBar(event, this)) {
+            recycle();
+            return true;
+        }
         switch (event.getActionMasked()) {
             case android.view.MotionEvent.ACTION_DOWN:
                 down(event);
@@ -75,6 +80,8 @@ final class MiniPlayerChip extends android.widget.LinearLayout {
 
     @Override
     public boolean onTouchEvent(android.view.MotionEvent event) {
+        // A finger that came down between the title and the buttons was seen in onInterceptTouchEvent.
+        if (event.getActionMasked() != android.view.MotionEvent.ACTION_DOWN && !swiping && ClosePlayer.onSongBar(event, this)) return true;
         switch (event.getActionMasked()) {
             case android.view.MotionEvent.ACTION_DOWN:
                 // Only on the glass between the title and the buttons: kept, for a swipe.

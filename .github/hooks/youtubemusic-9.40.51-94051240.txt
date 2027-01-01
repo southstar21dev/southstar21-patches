@@ -5,7 +5,9 @@ Disable dynamic player color/panel name: ok
 Library tweaks/downloads tab: ok
 Library tweaks/library items: ok
 Playback/playing song: ok
-Notification tweaks/audio quality: ok
+Playback/song details: ok
+Playback/audio quality: ok
+Mini player/close: ok
 Player tweaks/time text: ok
 Player tweaks/seek bar: ok
 Player tweaks/seek bar color: ok

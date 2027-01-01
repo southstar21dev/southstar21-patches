@@ -268,7 +268,7 @@ final class LookStage extends FrameLayout implements ViewTreeObserver.OnPreDrawL
     }
 
     private static int contentDp(int barHeightDp, int bottomGapDp, int songHeightDp) {
-        return bottomGapDp + barHeightDp + 8 + songHeightDp;
+        return bottomGapDp + barHeightDp + (int) Math.ceil(Dock.songGapDp(barHeightDp)) + songHeightDp;
     }
 
     /** How far down from the top the garage's buttons reach, in px; 0 outside a garage. */
@@ -357,7 +357,8 @@ final class LookStage extends FrameLayout implements ViewTreeObserver.OnPreDrawL
         // Next to a narrow bar the song bar goes on past both ends, for the title.
         int row = Math.round(right - left);
         float past = NavbarStyle.songPast(row, getWidth(), density) * (flat != null ? 1f : fit >= 0f ? fit : Settings.barFit() ? 1f : 0f);
-        int songLeft = Math.round(left - past), songTop = Math.round(pill.top) - dp(8) - height;
+        int gap = Math.round(Dock.songGapDp(barStyle.heightDp, docked ? 1f - in : 0f) * density);
+        int songLeft = Math.round(left - past), songTop = Math.round(pill.top) - gap - height;
         art.setVisibility(docked ? VISIBLE : GONE);
         // It goes from one place and comes up in the other: on its way across it would cover the title and the buttons.
         boolean there = in >= 0.5f;

@@ -427,7 +427,7 @@ final class Arts {
         @Override
         protected long demoEvery() {
             // A press, the list coming up, a look at it, and down again.
-            return demo == Patches.MINI_HOLD_SAVE || demo == Patches.TITLE_HOLD || demo == Patches.SPEED_MEMORY
+            return demo == Patches.MINI_HOLD_SAVE || demo == Patches.MINI_SWIPE_CLOSE || demo == Patches.TITLE_HOLD || demo == Patches.SPEED_MEMORY
                     ? Math.round(HELD_FOR * 1000) : super.demoEvery();
         }
 
@@ -499,6 +499,8 @@ final class Arts {
                 paintMini(c, cx);
             } else if (demo == Patches.MINI_HOLD_SAVE) {
                 paintHoldToSave(c, cx);
+            } else if (demo == Patches.MINI_SWIPE_CLOSE) {
+                paintSwipeToClose(c, cx);
             } else if (demo == Patches.CLOSE_BUTTON_GAP || demo == Patches.COVER_QUALITY || demo == Patches.SONG_COUNTS) {
                 paintSong(c, cx);
             } else if (demo == Patches.FADE_OUTPUT) {
@@ -660,6 +662,46 @@ final class Arts {
                     words(c, l + 68f, y + 26f, 58f, 7f, DIM);
                     icon(c, "plus", r - 34f, y + 18f, 22f, 0xFFFFFFFF, 1.8f, 0.9f);
                 }
+            }
+            c.restore();
+        }
+
+        /** A finger pulls the mini player down: it stays, or it's gone until the next song. */
+        private void paintSwipeToClose(Canvas c, float cx) {
+            float at = sinceDemo(LIST_UP), pw = Math.min(310f, w - 40f), l = cx - pw / 2f, r = l + pw, top = 14f, bottom = 292f;
+            boolean closes = on(Patches.MINI_SWIPE_CLOSE);
+            c.save();
+            shape.rewind();
+            shape.addRoundRect(l, top, r, bottom, 26f, 26f, Path.Direction.CW);
+            c.clipPath(shape);
+            box(c, l, top, r, bottom, 0f, SCREEN);
+            for (int i = 0; i < 5; i++) {
+                float y = top + 14f + i * 48f;
+                cover(c, l + 18f, y, 38f, 6f, i + 1, 1f);
+                words(c, l + 68f, y + 13f, 128f - 16f * (i % 3), 9f, 0xE6FFFFFF);
+                words(c, l + 68f, y + 28f, 76f, 7f, DIM);
+            }
+            // The tabs, with the mini player going down behind them.
+            float tabs = bottom - 50f, mh = 54f, press = ease((at - 0.35f) / 0.2f) * (1f - ease((at - 1.15f) / 0.2f));
+            float pull = ease((at - 0.6f) / 0.5f);
+            float down = closes ? 74f * pull * (1f - ease((at - HELD_FOR + 0.5f) / 0.4f)) : 7f * pull * (1f - ease((at - 1.15f) / 0.3f));
+            float mt = tabs - 6f - mh + down, fx = l + 148f, fy = tabs - 6f - mh / 2f + (closes ? 74f : 40f) * pull;
+            box(c, l + 10f, mt, r - 10f, mt + mh, 16f, 0xFF2A2A2E);
+            cover(c, l + 20f, mt + 7f, 40f, 6f, 0, 1f);
+            words(c, l + 72f, mt + 20f, 104f, 9f, 0xF2FFFFFF);
+            words(c, l + 72f, mt + 35f, 66f, 7f, DIM);
+            drawPlay(c, r - 70f, mt + mh / 2f, 0xFFFFFFFF);
+            drawSkip(c, r - 34f, mt + mh / 2f, 1);
+            box(c, l, tabs, r, bottom + 2f, 0f, 0xFF1C1C1E);
+            for (int i = 0; i < 3; i++) {
+                float x = l + pw * (i + 0.5f) / 3f;
+                paint.setColor(i == 0 ? 0xFFFFFFFF : 0x80FFFFFF);
+                c.drawCircle(x, tabs + 19f, 7f, paint);
+                box(c, x - 14f, tabs + 33f, x + 14f, tabs + 37f, 2f, i == 0 ? 0xE6FFFFFF : DIM);
+            }
+            if (press > 0.01f) {
+                paint.setColor(withAlpha(0x59FFFFFF, press));
+                c.drawCircle(fx, fy, 17f, paint);
             }
             c.restore();
         }

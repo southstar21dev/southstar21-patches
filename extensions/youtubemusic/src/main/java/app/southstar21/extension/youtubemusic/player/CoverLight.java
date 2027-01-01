@@ -43,7 +43,7 @@ final class CoverLight {
     private static final float STRENGTH = 0.8f;
     /** 30 steps a second are plenty for something this slow. */
     private static final long STEP_NS = 1_000_000_000L / 30 - 2_000_000L;
-    private static final long FADE_MS = 700, PRESENCE_MS = 400, LOOK_MS = 500;
+    private static final long FADE_MS = 700, PRESENCE_MS = 600, LOOK_MS = 500;
     /** The cover is looked at in this size. */
     private static final int LOOK_AT = 40;
 
@@ -85,7 +85,7 @@ final class CoverLight {
         }
         if (background == null || !(background.getParent() instanceof View)) return;
         long now = SystemClock.uptimeMillis();
-        float amount = open * light.presence(song, open > 0f, now);
+        float amount = open * light.grown(cover.getWidth(), page(background)) * light.presence(song, open > 0f, now);
         inSight = amount > 0f && cover.getWidth() > 0 && background.isShown() && !SettingsMenu.isShowing();
         if (!inSight) {
             light.show(0f);
@@ -118,6 +118,10 @@ final class CoverLight {
             playing = isPlaying();
         }
         start();
+    }
+
+    private static int page(View background) {
+        return ((View) background.getParent()).getWidth();
     }
 
     /** Draws it on the player's blurred album art, for Liquid Glass. */
@@ -232,17 +236,30 @@ final class CoverLight {
 
         private float presence;
         private long stepped;
+        /** The widest the album art has been on a page of {@link #pageWidth}: its size in the open player. */
+        private int widest, pageWidth;
 
-        /** Comes and goes with the song, as one follows a video or the other way round; at once while out of sight. */
+        /** How far the album art has grown to its size in the open player, so the light goes as evenly as it closes. */
+        float grown(int cover, int page) {
+            if (page != pageWidth) widest = 0;
+            pageWidth = page;
+            widest = Math.max(widest, cover);
+            return LightDrift.ease(cover / (float) Math.max(1, widest));
+        }
+
+        /**
+         * Comes up each time the player opens, and comes and goes with the song, as one follows a video or the
+         * other way round. Gone at once out of sight.
+         */
         float presence(boolean song, boolean seen, long now) {
             float target = song ? 1f : 0f, step = (now - stepped) / (float) PRESENCE_MS;
             stepped = now;
-            if (!seen) presence = target;
+            if (!seen) presence = 0f;
             else if (presence < target) presence = Math.min(target, presence + Math.min(0.1f, step));
             else presence = Math.max(target, presence - Math.min(0.1f, step));
             // Drawn again until it's there, which comes by here again.
-            if (presence != target) changed();
-            return presence;
+            if (seen && presence != target) changed();
+            return LightDrift.ease(presence);
         }
 
         /** Drawn again, wherever it is. */

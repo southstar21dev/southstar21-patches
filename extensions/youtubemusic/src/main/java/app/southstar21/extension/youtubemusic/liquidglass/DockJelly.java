@@ -153,7 +153,7 @@ final class DockJelly extends JoinedGlass {
         pillHeight = pill.height();
         NavbarStyle style = NavbarStyle.miniPlayer();
         songBarHeight = style.songHeightDp * density;
-        songGap = MiniPlayerGlass.CHIP_GAP_DP * density;
+        songGap = Dock.songGapDp(style.heightDp) * density;
         float songCy = pill.top - songGap - songBarHeight / 2f;
         float cover = tied || Dock.widthDp() == 0 ? -1f : right - Dock.WIDTH_DP * density / 2f;
         melt.shapes(goo, pill.left, pill.top, pill.right, pill.bottom, cover, MiniPlayerGlass.ART_SIZE_DP * density,

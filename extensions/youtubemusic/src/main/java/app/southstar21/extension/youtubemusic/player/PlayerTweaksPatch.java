@@ -181,6 +181,7 @@ public final class PlayerTweaksPatch {
         layoutPending = true;
         SeekBarAndTimes.refreshTimes(activity);
         PlaybackSpeed.refresh();
+        ClosePlayer.refresh();
         View root = activity.getWindow().getDecorView();
         root.requestLayout();
         root.invalidate();
