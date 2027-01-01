@@ -53,6 +53,8 @@ final class FullPage {
     private ViewGroup pages;
     private View statusStrip, gestureStrip, windowStrip;
     private boolean relaid;
+    /** A finger was on the page at the last frame. */
+    private boolean touched;
 
     /** A list that goes further than Pinterest lets it, and by how much. */
     private static final class Grown {
@@ -62,6 +64,8 @@ final class FullPage {
         int top, bottom;
         /** The padding it was left with: any other by now is Pinterest's. */
         int paddingTop, paddingBottom;
+        /** It has to end further down, which waits for the finger: cut off there until then. */
+        boolean cut;
         /** Its parent doesn't let it out: it stays as it was. */
         boolean refused;
 
@@ -89,6 +93,8 @@ final class FullPage {
         if (stopped) return false;
         try {
             relaid = false;
+            if (touched && !host.touched) look = true;
+            touched = host.touched;
             if (look) {
                 look = false;
                 lookThrough();
@@ -232,7 +238,22 @@ final class FullPage {
             up = down = 0;
         }
         if (up > 0 || down > 0) unclip(parent);
+        // A list whose top moves under a finger scrolls by as much the other way. On Home that shows and hides
+        // Pinterest's header over and over, so a top stays where it is until the finger is gone.
+        int later = 0;
+        if (host.touched && up != one.top) {
+            later = one.top - up;
+            up = one.top;
+        }
         grow(one, list, up, down);
+        if (later > 0 || one.cut) cut(one, list, later);
+    }
+
+    /** Ends what {@code list} shows {@code by} px below its top, or where {@link #grow} has it for none. */
+    private void cut(Grown one, ViewGroup list, int by) {
+        one.cut = by > 0;
+        if (by > 0) list.setClipBounds(new Rect(0, by, FROM_ITS_START.right, FROM_ITS_START.bottom));
+        else list.setClipBounds(one.top == 0 && one.bottom > 0 ? FROM_ITS_START : null);
     }
 
     /** Whether a list {@code gap} px from the screen's edge ends right at Pinterest's strip there. */
@@ -295,8 +316,9 @@ final class FullPage {
         // Nothing around it clips any more: under a header its pins still end where it starts.
         list.setClipBounds(top == 0 && bottom > 0 ? FROM_ITS_START : null);
         pad(one, list, start + top, end + bottom);
-        // Its start is that much further up: what it shows stays where it was.
-        if (moved != 0 && list.getChildCount() > 0) list.scrollBy(0, -moved);
+        // Its start is that much further up: what it shows stays where it was. Not by scrollBy: Pinterest's
+        // listeners take that for the finger's scroll, and on Home it shows and hides its header over and over.
+        if (moved != 0) PinterestHooks.offsetRows(list, moved);
         list.setLayoutParams(lp);
         relaid = true;
     }
