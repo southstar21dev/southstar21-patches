@@ -162,6 +162,20 @@ internal fun hookPageEnds(ends: PageEnds, modifier: String) {
     }
     fillStub(
         BRIDGE,
+        "startPadding",
+        5,
+        """
+            new-instance v0, ${ends.made.definingClass}
+            move v1, p0
+            const/4 v2, 0x0
+            const/4 v3, 0x0
+            const/4 v4, 0x0
+            invoke-direct/range { v0 .. v4 }, ${ends.made}
+            return-object v0
+        """,
+    )
+    fillStub(
+        BRIDGE,
         "noPadding",
         5,
         """

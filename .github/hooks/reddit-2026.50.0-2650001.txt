@@ -3,3 +3,5 @@
 Liquid Glass navigation bar/row in the sidebar: ok
 Liquid Glass navigation bar/pages behind the status bar: ok
 Liquid Glass navigation bar/inbox and profile behind the bar: ok
+Liquid Glass navigation bar/search beside the bar: ok
+Liquid Glass navigation bar/page beside the bar: ok

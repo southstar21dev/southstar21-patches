@@ -43,6 +43,8 @@ public final class TopEdge {
     private static Object before;
     /** Where the page with a title that is being composed belongs. */
     private static String feed;
+    /** The color of Home's top bar and of the page between its posts, as ARGB. 0 until Reddit has said it. */
+    private static int homeColor;
     /** How much {@link #under} added last. */
     private static float added;
 
@@ -138,6 +140,8 @@ public final class TopEdge {
 
     /** The color of Home's top bar, a Compose one. */
     public static long homeColor(long color) {
+        int argb = argb(color);
+        if (argb != 0) homeColor = argb;
         return faded(color, home);
     }
 
@@ -164,6 +168,20 @@ public final class TopEdge {
         if ((color & 0x3F) != 0 || shown >= 1f) return color;
         long alpha = Math.round((color >>> 56) * (double) Math.max(0f, shown));
         return color & 0x00FFFFFFFFFFFFFFL | alpha << 56;
+    }
+
+    /** A Compose color that hides what's under it, as ARGB. 0 for any other. */
+    static int argb(long color) {
+        return (color & 0x3F) == 0 && color >>> 56 == 0xFF ? (int) (color >>> 32) : 0;
+    }
+
+    /** What belongs under a bar beside the page in front: Home's color, or 0 to leave it as Reddit has it. */
+    static int besideColor() {
+        try {
+            return homeColor != 0 && HOME.equals(front()) ? homeColor : 0;
+        } catch (Throwable t) {
+            return 0;
+        }
     }
 
     private static Page page(Object state, String of) {
@@ -213,12 +231,12 @@ public final class TopEdge {
         }
     }
 
-    /** Each frame with our bar: gives the pages their room, and the blur its place while one is scrolled. */
-    static void follow(FloatingBar bar, View compose, boolean covered) {
+    /** Each frame with our bar: gives the pages their room, and the blur its place while one is scrolled. They start at {@code left}. */
+    static void follow(FloatingBar bar, View compose, boolean covered, int left) {
         try {
             int px = room == null || broken ? 0 : statusBar(compose);
             setRoom(px / compose.getResources().getDisplayMetrics().density);
-            bar.setTopEdge(px > 0 && !covered && scrolled() ? px : 0);
+            bar.setTopEdge(px > 0 && !covered && scrolled(left) ? px : 0);
         } catch (Throwable t) {
             stop("The top edge can't be followed", t); // i18n: skip
             bar.setTopEdge(0);
@@ -261,7 +279,7 @@ public final class TopEdge {
     }
 
     /** Whether the page in front is one of these and its top bar is gone. The ones below stay composed. */
-    private static boolean scrolled() {
+    private static boolean scrolled(int left) {
         String front = null;
         Page shown = null;
         for (Page page : pages) {
@@ -274,7 +292,7 @@ public final class TopEdge {
             // Of two alike, the later one is over the other.
             if (page.of.equals(front) && page.in.get() == BarHooks.screen()) shown = page;
         }
-        Object state = shown == null || Bridge.toRoot(shown.at, 0L) != 0L ? null : shown.state.get();
+        Object state = shown == null || !inPlace(Bridge.toRoot(shown.at, 0L), left) ? null : shown.state.get();
         if (state == null) {
             blurred = null;
             return false;
@@ -284,6 +302,12 @@ public final class TopEdge {
         blurred = shown;
         barBefore = bar;
         return blurs;
+    }
+
+    /** Whether a page is at the top and {@code left} px from the side, not on its way there. */
+    static boolean inPlace(long offset, int left) {
+        // Rounded from dp to px once more on the way.
+        return Float.intBitsToFloat((int) offset) == 0f && Math.abs(Float.intBitsToFloat((int) (offset >>> 32)) - left) <= 1f;
     }
 
     /** The page the blur was last decided for, how much of its top bar showed then, and what came of it. */

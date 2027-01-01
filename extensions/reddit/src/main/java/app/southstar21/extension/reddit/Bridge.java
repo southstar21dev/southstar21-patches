@@ -54,6 +54,11 @@ public final class Bridge {
         return null;
     }
 
+    /** {@code dp} at the start: the left, or the right in right to left languages. */
+    public static Object startPadding(float dp) {
+        return null;
+    }
+
     /** {@code modifier}, keeping {@code padding} free inside of it. */
     public static Object padded(Object modifier, Object padding) {
         return null;
