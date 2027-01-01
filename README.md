@@ -21,6 +21,7 @@
   <img alt="X 12.54.3-prod.01" src="https://img.shields.io/badge/12.54.3--prod.01-0B0B0F?style=flat&labelColor=30363d&logo=x&logoColor=white">
   <img alt="YouTube 21.40.166" src="https://img.shields.io/badge/21.40.166-0B0B0F?style=flat&labelColor=30363d&logo=youtube&logoColor=white">
   <img alt="YouTube Music 9.40.51" src="https://img.shields.io/badge/9.40.51-0B0B0F?style=flat&labelColor=30363d&logo=youtubemusic&logoColor=white">
+  <img alt="Chrome 159.0.8154.112" src="https://img.shields.io/badge/159.0.8154.112-0B0B0F?style=flat&labelColor=30363d&logo=googlechrome&logoColor=white">
   <!-- APP_BADGES_END -->
 </p>
 
@@ -151,7 +152,7 @@ A page for every patch and a search over all of the settings, in 35 languages. T
 ## Patches
 
 <!-- PATCHES_START -->
-**[v1.10.0-dev.1](https://github.com/southstar21dev/southstar21-patches/releases/tag/v1.10.0-dev.1)**, 32 patches. Click a patch for its settings and how it works.
+**[v1.10.0-dev.2](https://github.com/southstar21dev/southstar21-patches/releases/tag/v1.10.0-dev.2)**, 34 patches. Click a patch for its settings and how it works.
 
 <details>
 <summary><b>Instagram</b>&nbsp;&nbsp;13 patches, 460.0.0.45.74</summary>
@@ -160,7 +161,7 @@ A page for every patch and a search over all of the settings, in 35 languages. T
 | Patch | What it does | Selected |
 |-------|--------------|:--------:|
 | [Bypass signature check](docs/guide.md#bypass-signature-check) | Stops Instagram rejecting apps by their signature, which a patched app no longer matches. | Yes |
-| [Change package name](docs/guide.md#change-package-name) | Installs the patched app next to the original Instagram, as an app of its own with its own login. Pick the package name and app name in the options. Notifications while the app is closed, signing in through the Facebook app and Instagram links that open the app by themselves can't be promised in such a copy, and it doesn't update an Instagram that is already installed. | No |
+| [Change package name](docs/guide.md#change-package-name) | Installs the patched app next to the original Instagram, as an app of its own with its own login. Pick the package name and app name in the options. Notifications while the app is closed, signing in through the Facebook app and Instagram links that open the app by themselves can't be promised in such a copy, and it doesn't update an Instagram that is already installed. With another developer's patch for the same selected too, that one gives the name. | No |
 | [Community](docs/guide.md#community-instagram) | Beta. Adds Community, Liquid Glass bar themes shared by other people, and Bug reports, to report a bug or suggest a feature from the app without a GitHub account. It talks to the southstar21 Patches server, but only after you open one of them and agree. Your Instagram account is never used. It needs the Liquid Glass navigation bar patch and brings it in. Privacy policy: github.com/southstar21dev/southstar21-patches-community/blob/main/PRIVACY.md | Yes |
 | [Conscious gate](docs/guide.md#conscious-gate) | Gives the home feed, Reels, Explore, stories and post feeds a daily time budget. In the last 15 seconds they frost over and can only be scrolled, then a gate closes them until the next day. Messages, searching for people and profiles keep working. Off until you switch it on in the settings. | Yes |
 | [Disable Reels](docs/guide.md#disable-reels) | Removes reels from the home feed and Explore, stops scrolling from one reel to the next, and can keep reels from opening at all. Each part is off until you switch it on in the settings. | Yes |
@@ -236,6 +237,17 @@ A page for every patch and a search over all of the settings, in 35 languages. T
 | [List cover size](docs/guide.md#list-cover-size) | Makes the covers on the left of songs in playlists bigger, and in the other lists built the same way, like the library's. Pick the size in the southstar21 Patches menu in the top bar. Requires Morphe Patches with MicroG support, applied together in Expert mode. | No |
 | [Notification tweaks](docs/guide.md#notification-tweaks) | Puts the repeat button in the playback notification where the like button was (Android 13 and up), can leave the album art out of the notification and the lock screen, with a plain color in its place, and adds a live wallpaper that shows the album art on the lock screen. Pick them in the southstar21 Patches menu in the top bar. Requires Morphe Patches with MicroG support, applied together in Expert mode. | No |
 | [Player tweaks](docs/guide.md#player-tweaks) | Adds player options to the southstar21 Patches menu in the top bar: the buttons under the song with only their icons, without dislike or in your own order, hiding or resizing the album art in the player and the mini player, the square album art where YouTube Music shows it full screen, a thicker or colored seek bar with bigger or bold times under it, playback speed, fading songs in and out, playing the last song when headphones connect or the app opens, the player staying open when you start a mix from it, and seeking from the mini player. Requires Morphe Patches with MicroG support, applied together in Expert mode. | No |
+
+</details>
+
+<details>
+<summary><b>Chrome</b>&nbsp;&nbsp;2 patches, 159.0.8154.112</summary>
+<br>
+
+| Patch | What it does | Selected |
+|-------|--------------|:--------:|
+| [Liquid Glass navigation bar](docs/guide.md#liquid-glass-navigation-bar-chrome) | Adds a floating bar at the bottom with Back, Forward, New tab, Tabs and Menu, as Liquid Glass or Solid. The address bar stays where you have it. Hold Menu, or open southstar21 Patches in Chrome's settings, to change it. Chrome is part of the system on most phones, so patch it together with Morphe's Clone app to install it next to the original. | Yes |
+| [Sign in with MicroG](docs/guide.md#sign-in-with-microg) | Signs Chrome in to Google through Morphe's MicroG, the one patched YouTube and YouTube Music use, as Google turns a patched Chrome away. Install MicroG first. Only the accounts and their sign-in go through it, and only if it's signed by Morphe. Safe Browsing and everything else stay with Google Play services. MicroG tells Google that this is the original Chrome. Google's Password Manager and passkeys don't work with it. | No |
 
 </details>
 
