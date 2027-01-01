@@ -4,11 +4,14 @@ import android.graphics.Bitmap;
 import android.os.Handler;
 import android.os.Looper;
 
+import app.southstar21.extension.shared.Background;
+import app.southstar21.extension.shared.Errors;
 import app.southstar21.extension.shared.settings.ColorMath;
 
 import java.util.ArrayList;
 import java.util.List;
 import java.util.function.Consumer;
+import java.util.function.Supplier;
 
 /**
  * The picture behind the Style page's bars: folds of silk, soft but with edges for glass to bend.
@@ -39,16 +42,31 @@ public final class StylePicture {
         waiting = new ArrayList<>();
         waiting.add(then);
         Handler main = new Handler(Looper.getMainLooper());
-        new Thread(() -> {
-            Bitmap done = Bitmap.createBitmap(silk(WIDTH, HEIGHT), WIDTH, HEIGHT, Bitmap.Config.ARGB_8888);
+        Background.runLong(() -> {
+            Bitmap done = made(() -> Bitmap.createBitmap(silk(WIDTH, HEIGHT), WIDTH, HEIGHT, Bitmap.Config.ARGB_8888));
             main.post(() -> {
+                if (done == null) {
+                    // Asked for again, it's tried again.
+                    waiting = null;
+                    return;
+                }
                 made = done;
                 last = new java.lang.ref.WeakReference<>(done);
                 List<Consumer<Bitmap>> all = waiting;
                 waiting = null;
                 for (Consumer<Bitmap> each : all) each.accept(done);
             });
-        }, "southstar21-style-picture").start();
+        });
+    }
+
+    /** Null with too little memory: the bars stand on their plain ground then. */
+    static <T> T made(Supplier<T> make) {
+        try {
+            return make.get();
+        } catch (Throwable t) {
+            Errors.caught("The picture behind the bars", t); // i18n: skip
+            return null;
+        }
     }
 
     /** The open menu's picture, or null if there's none yet. */
@@ -71,15 +89,16 @@ public final class StylePicture {
             return;
         }
         Handler main = new Handler(Looper.getMainLooper());
-        new Thread(() -> {
+        Background.runLong(() -> {
             int w = WIDTH * 2, h = HEIGHT * 2;
-            Bitmap done = Bitmap.createBitmap(threads(silk(WIDTH, HEIGHT), w, h), w, h, Bitmap.Config.ARGB_8888);
+            Bitmap done = made(() -> Bitmap.createBitmap(threads(silk(WIDTH, HEIGHT), w, h), w, h, Bitmap.Config.ARGB_8888));
+            if (done == null) return;
             main.post(() -> {
                 // Asked for twice before it was there: both get the first.
                 if (detailedNow() == null) threaded = new java.lang.ref.WeakReference<>(done);
                 then.accept(detailedNow());
             });
-        }, "southstar21-style-picture").start();
+        });
     }
 
     static Bitmap detailedNow() {

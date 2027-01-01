@@ -3,6 +3,7 @@ package app.southstar21.extension.shared.bar;
 import android.content.Context;
 import android.content.SharedPreferences;
 
+import app.southstar21.extension.shared.Errors;
 import app.southstar21.extension.shared.settings.Fluid;
 
 /** The navigation bar kit's way in: {@link #init} first, then {@link FloatingBar} and {@link BarMenu}. */
@@ -24,6 +25,7 @@ public final class BarKit {
         Context own = context.getApplicationContext();
         // Asked for while the application itself is starting there is none yet.
         application = own != null ? own : context;
+        Errors.to(BarKit::report);
         use(barApp, barApp.settings(application), barApp.state(application));
     }
 

@@ -11,6 +11,8 @@ import java.lang.reflect.Method;
 import java.lang.reflect.Proxy;
 import java.util.WeakHashMap;
 
+import app.southstar21.extension.shared.Errors;
+
 /**
  * Lets a drag on the glass tab bar glide the lens instead of going to whatever under it handles
  * horizontal drags (the app's swipe navigation, a scrolling tab layout, pages that swipe
@@ -48,6 +50,16 @@ public abstract class GlassTouchRouter<L extends GlassTouchRouter.Lens> implemen
         void onContentScroll(float dy);
 
         void getLocationOnScreen(int[] location);
+
+        /** Where a point on screen is along the lens, from its corner at {@code corner} (see getLocationOnScreen). */
+        default float along(float rawX, float rawY, int[] corner) {
+            return rawX - corner[0];
+        }
+
+        /** The same across it, from its top edge down. */
+        default float across(float rawX, float rawY, int[] corner) {
+            return rawY - corner[1];
+        }
 
         int getHeight();
 
@@ -166,8 +178,28 @@ public abstract class GlassTouchRouter<L extends GlassTouchRouter.Lens> implemen
 
     // endregion
 
+    /** What a touch does besides the lens: an error in it is told once, and the touch goes its way without. */
+    void step(Runnable ours) {
+        try {
+            ours.run();
+        } catch (Throwable t) {
+            if (told) return;
+            told = true;
+            Errors.caught("Following a touch", t); // i18n: skip
+        }
+    }
+
+    private boolean told;
+
+    /** Whether {@link #takeTap} took it: not if that failed. */
+    boolean taken(MotionEvent up) {
+        boolean[] taken = {false};
+        step(() -> taken[0] = takeTap(up));
+        return taken[0];
+    }
+
     public boolean dispatchTouchEvent(MotionEvent event) {
-        onTouch(event);
+        step(() -> onTouch(event));
         int action = event.getActionMasked();
         if (action == MotionEvent.ACTION_DOWN) {
             tracking = false;
@@ -176,7 +208,7 @@ public abstract class GlassTouchRouter<L extends GlassTouchRouter.Lens> implemen
             lastRawX = event.getRawX();
             lastRawY = event.getRawY();
             scrollDx = scrollDy = 0f;
-            onGestureStart(event);
+            step(() -> onGestureStart(event));
             // The app gets the down as usual; the lens only notes whether it was on the pill.
             boolean handled = original.dispatch(event);
             if (lens.claimedDown()) {
@@ -187,7 +219,7 @@ public abstract class GlassTouchRouter<L extends GlassTouchRouter.Lens> implemen
             return handled;
         }
         if (!tracking) {
-            if (action == MotionEvent.ACTION_MOVE) trackContentScroll(event);
+            if (action == MotionEvent.ACTION_MOVE) step(() -> trackContentScroll(event));
             return original.dispatch(event);
         }
 
@@ -221,7 +253,7 @@ public abstract class GlassTouchRouter<L extends GlassTouchRouter.Lens> implemen
                     lens.release();
                     return true;
                 }
-                if (takeTap(event)) {
+                if (taken(event)) {
                     cancelForApp(event);
                     return true;
                 }
@@ -240,7 +272,7 @@ public abstract class GlassTouchRouter<L extends GlassTouchRouter.Lens> implemen
     private boolean leftPill(MotionEvent event) {
         lens.getLocationOnScreen(location);
         float slop = 8 * lens.getResources().getDisplayMetrics().density;
-        float y = event.getRawY() - location[1];
+        float y = lens.across(event.getRawX(), event.getRawY(), location);
         return y < -slop || y > lens.getHeight() + slop;
     }
 
@@ -269,6 +301,6 @@ public abstract class GlassTouchRouter<L extends GlassTouchRouter.Lens> implemen
 
     private float localX(MotionEvent event) {
         lens.getLocationOnScreen(location);
-        return event.getRawX() - location[0];
+        return lens.along(event.getRawX(), event.getRawY(), location);
     }
 }

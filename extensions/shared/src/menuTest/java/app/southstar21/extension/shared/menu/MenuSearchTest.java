@@ -36,6 +36,17 @@ public class MenuSearchTest {
     }
 
     @Test
+    public void theSnippetKeepsTheMatchInSightWithoutSpaces() {
+        // Chinese: one long run without a space, the match far down it.
+        String help = new String(new char[100]).replace('\0', '\u73bb') + "\u5bfc\u822a\u680f";
+        String shown = MenuSearch.snippet(help, "\u5bfc\u822a");
+        assertEquals("\u2026" + help.substring(100 - 24), shown);
+        // Words with spaces still start at a word.
+        assertEquals("\u2026bravo charlie delta echo foxtrot",
+                MenuSearch.snippet("alpha alpha bravo charlie delta echo foxtrot", "foxtrot"));
+    }
+
+    @Test
     public void nothingMatchesNothing() {
         assertTrue(MenuSearch.find(all, "zzz").isEmpty());
     }

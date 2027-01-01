@@ -69,6 +69,25 @@ public final class Dims {
         return Tr.translated() && Tr.rtl() ? "\u200F" + words : words;
     }
 
+    /** {@code label} after the flag of the language {@code code}, in the menu's direction. */
+    public static String withFlag(String code, String label) {
+        return afterFlag(Tr.flag(code), label, Tr.translated() && Tr.rtl());
+    }
+
+    /**
+     * Right to left without an isolate around {@code label}: Android puts the words in one in the wrong order
+     * when a flag comes before it, on every version so far.
+     */
+    static String afterFlag(String flag, String label, boolean rtl) {
+        if (flag.isEmpty()) return label;
+        return rtl ? flag + "  \u200F" + label : flag + "  \u2068" + label + "\u2069";
+    }
+
+    /** {@code text} always left to right: "1280 x 720" would turn into "x 1280 720" among Arabic or Hebrew words. */
+    public static String leftToRight(String text) {
+        return "\u2066" + text + "\u2069";
+    }
+
     /** Whether {@code view} is laid out right to left, as in Arabic or Hebrew. */
     public static boolean isRtl(android.view.View view) {
         return view.getLayoutDirection() == android.view.View.LAYOUT_DIRECTION_RTL;

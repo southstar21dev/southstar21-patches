@@ -181,11 +181,11 @@ public final class PinterestNavBar implements FloatingBar.Listener {
             // Every start opens on Home. One that doesn't has Pinterest's bar before the first frame.
             floating.select(PinterestBar.Kind.HOME.name());
             host.getViewTreeObserver().addOnPreDrawListener(frame);
-            host.postDelayed(() -> {
+            host.postDelayed(() -> guarded(() -> {
                 if (stopped || stock != null && !stock.tabs().isEmpty()) return;
                 Log.w(PinterestHooks.TAG, "Pinterest has no tabs: ours go too");
                 stop();
-            }, STOCK_LIMIT_MS);
+            }), STOCK_LIMIT_MS);
         });
     }
 
@@ -256,6 +256,11 @@ public final class PinterestNavBar implements FloatingBar.Listener {
         floating.setTabs(tabs);
         full = new FullPage(host);
         return true;
+    }
+
+    /** What the bar stopped over in this run, or null. */
+    static String failure() {
+        return gaveUp ? "The floating bar took itself away" : null; // i18n: skip
     }
 
     /** Ours failed: Pinterest's bar is back, with its room. */

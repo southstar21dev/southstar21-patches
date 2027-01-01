@@ -30,6 +30,8 @@ import android.view.View;
 import android.view.ViewGroup;
 import app.southstar21.extension.shared.liquidglass.GlassShaders;
 import app.southstar21.extension.shared.liquidglass.Goo;
+import app.southstar21.extension.shared.liquidglass.PageEdges;
+import app.southstar21.extension.shared.liquidglass.SideBar;
 import app.southstar21.extension.shared.liquidglass.Siblings;
 import app.southstar21.extension.shared.liquidglass.SurfaceSnapshots;
 
@@ -50,7 +52,7 @@ import app.southstar21.extension.shared.liquidglass.SurfaceSnapshots;
 @SuppressLint("NewApi")
 final class GlassDrawable extends Drawable {
 
-    private static final String GLASS_SHADER =
+    static final String GLASS_SHADER =
             "uniform shader content;\n" +
             // Plain white, converted to the shader's working space: SDR white there. In an HDR
             // window that is well below 1.0, so constant whites must be scaled by it or the glass
@@ -91,9 +93,11 @@ final class GlassDrawable extends Drawable {
             "  if (coverage <= 0.0) return half4(0.0);\n" +
             "  half w = sdrWhite.g;\n" +
 
-            // Surface normal from the SDF gradient.
+            // Surface normal from the SDF gradient. Only the rim bends and shines: further in, which
+            // way it faces makes no difference.
             "  float e = 0.75;\n" +
-            "  float2 n = float2(\n" +
+            "  float2 n = float2(0.0, 1.0);\n" +
+            "  if (d > -bezel) n = float2(\n" +
             "    sdRoundRect(p + float2(e, 0.0), half_size, radius) - sdRoundRect(p - float2(e, 0.0), half_size, radius),\n" +
             "    sdRoundRect(p + float2(0.0, e), half_size, radius) - sdRoundRect(p - float2(0.0, e), half_size, radius));\n" +
             "  n = n / max(length(n), 1e-4);\n" +
@@ -110,13 +114,14 @@ final class GlassDrawable extends Drawable {
             // channel, averaged, smooth the fringe instead of leaving two hard copies.
             "  float2 src = coord + offset;\n" +
             "  float2 fringe = n * bend * dispersion;\n" +
-            "  half4 col;\n" +
-            "  col.r = 0.5 * (content.eval(src + fringe).r + content.eval(src + fringe * 0.5).r);\n" +
-            "  col.g = content.eval(src).g;\n" +
-            "  col.b = 0.5 * (content.eval(src - fringe).b + content.eval(src - fringe * 0.5).b);\n" +
-            // Kept, not forced opaque: a video plays in a hole of the recording (its own layer,
-            // under the window), and the glass must let it show through rather than go solid.
-            "  col.a = content.eval(src).a;\n" +
+            // The alpha is kept, not forced opaque: a video plays in a hole of the recording (its own
+            // layer, under the window), and the glass must let it show through rather than go solid.
+            "  half4 col = content.eval(src);\n" +
+            // In the flat middle all of them are that one pixel: one sample does.
+            "  if (t > 0.0) {\n" +
+            "    col.r = 0.5 * (content.eval(src + fringe).r + content.eval(src + fringe * 0.5).r);\n" +
+            "    col.b = 0.5 * (content.eval(src - fringe).b + content.eval(src - fringe * 0.5).b);\n" +
+            "  }\n" +
 
             // Vibrancy: glass slightly boosts saturation of what's behind it.
             "  half luma = dot(col.rgb, half3(0.2126, 0.7152, 0.0722));\n" +
@@ -158,10 +163,7 @@ final class GlassDrawable extends Drawable {
      * The same glass around the bar and the button beside it ({@link SideButton}). Made of the shader above, so
      * the two never differ: it only asks for another shape.
      */
-    private static final String GLASS_SHADER_BESIDE = swap(swap(GLASS_SHADER,
-            // Only the rim bends and shines: further in, which way it faces makes no difference.
-            "  float2 n = float2(\n", "  float2 n = float2(0.0, 1.0);\n  if (d > -bezel) n = float2(\n"), // i18n: skip
-            GlassShaders.SD_ROUND_RECT,
+    static final String GLASS_SHADER_BESIDE = swap(GLASS_SHADER, GlassShaders.SD_ROUND_RECT,
             Goo.SHADER.replace("i < " + Goo.MAX + ";", "i < " + SHAPES + ";")
                     + "uniform float2 apart;\n"
                     // Nothing between the two: each has its side to itself, at the cost of the bar alone.
@@ -259,6 +261,11 @@ final class GlassDrawable extends Drawable {
     /** What the backdrop recorded, so the glass never draws itself (see {@link RenderLoop}). */
     private final RenderLoop.Recording loop = new RenderLoop.Recording("bar");
 
+    /** For a glass that isn't a bar: what a crash report calls it. */
+    void named(String part) {
+        loop.named(part);
+    }
+
     /** Copies of the video surfaces under the bar, drawn into its holes; null for none. */
     private SurfaceSnapshots snapshots;
 
@@ -316,6 +323,16 @@ final class GlassDrawable extends Drawable {
         invalidateSelf();
     }
 
+    /** How far the host is turned (see {@link SideBar}): the light stays where it is on the screen. */
+    private float turn;
+
+    void setTurn(float turn) {
+        if (this.turn == turn) return;
+        this.turn = turn;
+        effectsValid = false;
+        invalidateSelf();
+    }
+
     void setDark(boolean dark) {
         if (this.dark == dark) return;
         this.dark = dark;
@@ -341,7 +358,7 @@ final class GlassDrawable extends Drawable {
         // The same picture sampled again: nothing to redraw (a redraw would sample again).
         if (Math.abs(backdropLuminance - luminance) < 0.002f) return;
         backdropLuminance = luminance;
-        invalidateSelf();
+        invalidateLook();
     }
 
     /**
@@ -367,7 +384,16 @@ final class GlassDrawable extends Drawable {
 
     /** The corner radius of the pill right now, from the Roundness setting. */
     float cornerRadius() {
-        return pill.height() / 2f * style.roundness;
+        return pill.height() / 2f * style.roundness * round;
+    }
+
+    /** How much of that roundness it has. */
+    private float round = 1f;
+
+    void setRound(float round) {
+        if (this.round == round) return;
+        this.round = round;
+        invalidateSelf();
     }
 
     private static float smoothstep(float edge0, float edge1, float x) {
@@ -386,7 +412,7 @@ final class GlassDrawable extends Drawable {
         } else if (Math.abs(target - tint) > 0.005f) {
             // Exponential ease, 18% of the way per frame at 60Hz whatever the refresh rate.
             tint += (target - tint) * (1f - (float) Math.pow(0.82, dt / 16.667f));
-            invalidateSelf();
+            invalidateLook();
         } else {
             tint = target;
         }
@@ -479,7 +505,7 @@ final class GlassDrawable extends Drawable {
         if (glow == progress && (progress <= 0f || glowX == x)) return;
         glow = progress;
         glowX = x;
-        invalidateSelf();
+        invalidateLook();
     }
 
     float currentScale() {
@@ -569,7 +595,7 @@ final class GlassDrawable extends Drawable {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && canvas.isHardwareAccelerated()) {
             glassDrawn = drawBackdrop(canvas, radius);
         }
-        if (!glassDrawn || Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU || style.refraction <= 0f && !beside || shaderFailed) {
+        if (!glassDrawn || !refracts()) {
             // The shader tints on its own; every other path needs a tint layer, at the same
             // Opacity. Without a blur (Android 11 and older) what's behind is sharp, so the layer
             // stays at least this opaque (85% dark, 82% light) to keep the icons readable.
@@ -585,6 +611,21 @@ final class GlassDrawable extends Drawable {
         drawSide(canvas);
     }
 
+    /** Whether the glass is drawn by its shader. Without it: the blur, and the material as a layer over it. */
+    private boolean refracts() {
+        return Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && (style.refraction > 0f || beside) && !shaderFailed
+                && !style.lightweight;
+    }
+
+    /** The bar with the button beside it, in the host's coordinates. */
+    RectF around() {
+        around.set(getPill());
+        if (side != null && side.visible()) around.union(side.at);
+        return around;
+    }
+
+    private final RectF around = new RectF();
+
     /** The bar and the button beside it in {@code paint}. */
     private void fill(Canvas canvas, float radius, Paint paint) {
         if (beside) side.draw(canvas, pill, radius, 0f, paint);
@@ -595,7 +636,7 @@ final class GlassDrawable extends Drawable {
     private void drawSide(Canvas canvas) {
         if (side == null || !side.visible()) return;
         side.drawFading(canvas);
-        side.drawIcon(canvas, currentScale());
+        side.drawIcon(canvas, currentScale(), turn);
     }
 
 
@@ -613,12 +654,14 @@ final class GlassDrawable extends Drawable {
     /**
      * What's behind the bar has to be recorded again on the next draw. Every invalidation of this
      * drawable sets it, and the bar's controller invalidates it whenever something behind the bar
-     * changed; only the capsule moving (see {@link #invalidateCapsule}) leaves it as it is.
+     * changed; only what lies on the glass or colors it (see {@link #invalidateLook}) leaves it as it is.
      */
     private boolean backdropStale = true;
     /** The size and place the backdrop was last recorded for. */
-    private int recordedW = -1, recordedH = -1;
+    private int recordedW = -1, recordedH = -1, recordedPad = -1;
     private float recordedX = Float.NaN, recordedY = Float.NaN;
+    /** The glass in the parent's coordinates while the host is turned. */
+    private final RectF turned = new RectF();
 
     @Override
     public void invalidateSelf() {
@@ -627,11 +670,11 @@ final class GlassDrawable extends Drawable {
     }
 
     /**
-     * Draws the bar again for the resting capsule only. Nothing behind the bar changed, so the
-     * last recording of it is drawn again rather than recorded anew: the capsule gliding from tab
-     * to tab doesn't blur the page again on every frame.
+     * Draws the bar again for the resting capsule, the tint or a light on the glass. Nothing behind the
+     * bar changed, so the last recording of it is drawn again rather than recorded anew: the capsule
+     * gliding from tab to tab doesn't blur the page again on every frame.
      */
-    void invalidateCapsule() {
+    void invalidateLook() {
         super.invalidateSelf();
     }
 
@@ -675,7 +718,7 @@ final class GlassDrawable extends Drawable {
 
         float refraction = style.refraction;
         int blurRadiusPx = Math.round(style.blurDp * density);
-        boolean refract = Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && (refraction > 0f || beside) && !shaderFailed;
+        boolean refract = refracts();
         // iOS bends only a thin band at the rim, outward. The southstar21 style pulls
         // 28dp inward at the default strength (60%), the negative sign samples inside the pill.
         float strength = !refract ? 0f
@@ -692,15 +735,22 @@ final class GlassDrawable extends Drawable {
             backdrop.setUseCompositingLayer(true, null);
             refracted = new RenderNode("LiquidGlassRefraction");
             clipped = new RenderNode("LiquidGlassClip");
-            loop.nodes(backdrop, refracted, clipped);
+            edges = new PageEdges("LiquidGlassEdges"); // i18n: skip
+            loop.nodes(backdrop, refracted, clipped, edges.node());
         }
         backdrop.setPosition(0, 0, w, h);
 
         // Pill origin in the parent's coordinate space.
         float originX = host.getLeft() + host.getTranslationX() + area.left;
         float originY = host.getTop() + host.getTranslationY() + area.top;
+        if (turn != 0f) {
+            turned.set(area);
+            SideBar.toParent(host, turned);
+            originX = turned.left;
+            originY = turned.top;
+        }
 
-        boolean reuse = !recordAgain && backdrop.hasDisplayList() && recordedW == w && recordedH == h
+        boolean reuse = !recordAgain && backdrop.hasDisplayList() && recordedW == w && recordedH == h && recordedPad == pad
                 && recordedX == originX && recordedY == originY;
         if (!reuse) {
             recordBackdrop(parent, hostIndex, w, h, pad, originX, originY);
@@ -717,12 +767,21 @@ final class GlassDrawable extends Drawable {
     private void recordBackdrop(ViewGroup parent, int hostIndex, int w, int h, int pad, float originX, float originY) {
         recordedW = w;
         recordedH = h;
+        recordedPad = pad;
         recordedX = originX;
         recordedY = originY;
         RecordingCanvas rc = backdrop.beginRecording(w, h);
         loop.begin();
         try {
-            rc.translate(pad - originX, pad - originY);
+            // What is around the glass, in the parent's coordinates.
+            int aw = w, ah = h;
+            if (turn != 0f) {
+                SideBar.drawBeside(rc, host, area.left - pad, area.top - pad);
+                aw = h;
+                ah = w;
+            } else {
+                rc.translate(pad - originX, pad - originY);
+            }
             nothingBehind = false;
             if (behind != null) {
                 int save = rc.save();
@@ -734,7 +793,7 @@ final class GlassDrawable extends Drawable {
                 if (child.getVisibility() != View.VISIBLE || child.getAlpha() == 0f) continue;
                 // The edge blur sits between content and bar; the glass blurs on its own.
                 if (child instanceof EdgeBlurView) continue;
-                if (!intersects(child, originX - pad, originY - pad, w, h)) continue;
+                if (!intersects(child, originX - pad, originY - pad, aw, ah)) continue;
                 RenderLoop.recorded(child);
                 // Without its videos' own views, which would move their surfaces (see Siblings).
                 Siblings.draw(rc, child, true);
@@ -754,21 +813,29 @@ final class GlassDrawable extends Drawable {
         }
     }
 
+    private PageEdges edges;
+    private final RectF pageArea = new RectF();
+
     /** Draws the recorded backdrop through the blur and the refraction, clipped to the pill. */
     private void drawRecorded(Canvas canvas, int w, int h, int pad, float radius, float strength, boolean refract,
                               int blurRadiusPx) {
         updateEffects(w, h, pad, radius, strength, refract, blurRadiusPx);
-        backdrop.setRenderEffect(blurEffect);
+        PageEdges.page(host, area.left - pad, area.top - pad, pageArea);
+        // The most the glass bends in and the blur takes along.
+        float reach = Math.max(0f, strength) * 1.1f + blurRadiusPx * 2f;
+        RenderNode page = edges.around(backdrop, w, h, pageArea, Math.max(0f, pad - reach));
+        if (page != backdrop) backdrop.setRenderEffect(null);
+        page.setRenderEffect(blurEffect);
 
         // Refraction runs in its own node rather than chained after the blur: in a chain the
         // shader's coordinates no longer match the node, which drew the glass inset from the
         // pill with a transparent band around it.
-        RenderNode source = backdrop;
+        RenderNode source = page;
         if (glassEffect != null) {
             refracted.setPosition(0, 0, w, h);
             RecordingCanvas gc = refracted.beginRecording(w, h);
             try {
-                gc.drawRenderNode(backdrop);
+                gc.drawRenderNode(page);
             } finally {
                 refracted.endRecording();
             }
@@ -902,7 +969,7 @@ final class GlassDrawable extends Drawable {
         appliedTint = tint;
         shader.setFloatUniform("tint", tintR, tintG, tintB, tint);
         shader.setFloatUniform("dark", dark ? 1f : 0f);
-        shader.setFloatUniform("light", REST_X, REST_Y);
+        shader.setFloatUniform("light", SideBar.alongX(REST_X, REST_Y, turn), SideBar.alongY(REST_X, REST_Y, turn));
         if (beside) applySide();
         applyGlint(w - 2f * pad, h - 2f * pad, radius);
         glassEffect = RenderEffect.createRuntimeShaderEffect(shader, "content");
@@ -949,7 +1016,7 @@ final class GlassDrawable extends Drawable {
 
     /** The tilt the glint follows: the phone's, or 0 when the setting is off. */
     private float glintTilt() {
-        return style.tiltLight ? style.tilt() : 0f;
+        return style.tiltLight ? style.tilt() - (float) Math.toRadians(turn) : 0f;
     }
 
     /** Peak of the glint added in the rim band: a little lower in dark mode. */
@@ -1002,16 +1069,16 @@ final class GlassDrawable extends Drawable {
                                 Color.argb(rimAlpha(0x66), 0xFF, 0xFF, 0xFF)},
                         new float[]{0f, 0.5f, 1f}, Shader.TileMode.CLAMP);
             }
-            shaderMatrix.setScale(1f, glow);
-            shaderMatrix.postTranslate(0f, pill.bottom - glow);
+            // Standing, the button is under the bar: from the top of the one to the bottom of the other.
+            RectF whole = turn == 0f ? pill : around();
+            SideBar.down(shaderMatrix, whole, glow, turn);
             edgeGlowShader.setLocalMatrix(shaderMatrix);
             edgeGlowPaint.setShader(edgeGlowShader);
             if (beside) side.draw(canvas, pill, radius, 0f, edgeGlowPaint);
             else canvas.drawRoundRect(pill, radius, radius, edgeGlowPaint);
             rimPaint.setStrokeWidth(Math.max(1f, 0.6f * density));
             rimPaint.setColor(Color.WHITE);
-            shaderMatrix.setScale(1f, pill.height());
-            shaderMatrix.postTranslate(0f, pill.top);
+            SideBar.down(shaderMatrix, whole, turn == 0f ? whole.height() : whole.width(), turn);
             rimShader.setLocalMatrix(shaderMatrix);
             rimPaint.setShader(rimShader);
         } else if (style.tiltLight) {

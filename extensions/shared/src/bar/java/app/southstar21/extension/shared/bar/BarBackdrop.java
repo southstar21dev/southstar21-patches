@@ -16,6 +16,13 @@ public abstract class BarBackdrop {
     /** The bar it belongs to. */
     BarController owner;
     private boolean changed = true;
+    /** Without a bar ({@link BarPane}): the view it is drawn for stands in this one. */
+    View ground;
+
+    /** What the coordinates of {@link #draw} are counted from, or null for now. */
+    final View host() {
+        return owner != null ? owner.host() : ground;
+    }
 
     /**
      * Draws what is behind the bar, in the coordinates of the bar's host and as far around as the canvas
@@ -76,9 +83,10 @@ public abstract class BarBackdrop {
 
         @Override
         public boolean draw(Canvas canvas) {
-            if (owner == null || !pages.isShown() || pages.getWidth() == 0) return false;
+            View host = host();
+            if (host == null || !pages.isShown() || pages.getWidth() == 0) return false;
             pages.getLocationInWindow(at);
-            owner.host().getLocationInWindow(from);
+            host.getLocationInWindow(from);
             int save = canvas.save();
             canvas.translate(at[0] - from[0] - pages.getLeft() - pages.getTranslationX(),
                     at[1] - from[1] - pages.getTop() - pages.getTranslationY());

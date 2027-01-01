@@ -38,6 +38,21 @@ public final class Diagnostics {
                     + "keywords|word|words|custom|prefix|suffix|emoji|signature|url|link|path|string)(_|$).*");
     /** A long run of digits: an account, a phone number or a time, not a setting. */
     private static final Pattern DIGITS = Pattern.compile(".*\\d{7,}.*");
+    /**
+     * Words a choice in small letters is made of. A user name looks just like one, so with any other word in it
+     * a value is only said to be changed.
+     */
+    private static final Set<String> CHOICE_WORDS = new java.util.HashSet<>(java.util.Arrays.asList(("home reels reel search dms "
+            + "dm messages inbox direct create camera activity profile shop explore feed stories story post posts comments live "
+            + "notifications notes following followers favorites favourites foryou for you library music videos shorts "
+            + "subscriptions communities bookmarks lists grok spaces jobs communitynotes tab tabs bar button buttons default "
+            + "none off on auto system custom original dark light dim lights out amoled black white gray grey blue red "
+            + "green yellow orange purple pink small medium large big tiny normal regular full compact wide narrow thin bold "
+            + "left right top bottom center middle start end always never once ask low high best lowest highest sd hd "
+            + "newest oldest latest recent popular name size date liquid glass solid blur frosted clear tinted material "
+            + "expressive floating round rounded square circle squircle wifi mobile data hide show hidden shown enabled disabled "
+            + "all only open close tap hold long press double swipe scroll up down in and or no yes to with without "
+            + "image images video photo photos gif gifs text icon icons label labels both classic new old modern").split(" ")));
     /** Words written their own way in titles made from keys. */
     private static final Map<String, String> WORDS = new HashMap<>();
 
@@ -173,16 +188,6 @@ public final class Diagnostics {
 
     // region What stopped working
 
-    static final int MAX_SAFE_MESSAGE = 100;
-    /** A code name in quotes, as Java's own messages quote them: 'int android.view.View.getWidth()'. */
-    private static final Pattern CODE_NAME = Pattern.compile(
-            "(?:[\\w$\\[\\]<>]+ )?[\\w$]+(?:\\.[\\w$<>]+)+(?:\\([\\w$.,\\[\\] ]*\\))?");
-    private static final Pattern DOUBLE_QUOTED = Pattern.compile("\"[^\"]*\"?");
-    private static final Pattern SINGLE_QUOTED = Pattern.compile("'([^']*)'");
-    private static final Pattern WEB = Pattern.compile("\\S*(?:://|www\\.|@)\\S*");
-    private static final Pattern PATH = Pattern.compile("(?<![\\w.])/\\S+");
-    private static final Pattern LONG_NUMBER = Pattern.compile("\\d{5,}");
-
     /** A feature that stopped working, as a report carries it: never view text or anything typed. */
     public static final class Stopped {
         final String feature, patch;
@@ -205,37 +210,11 @@ public final class Diagnostics {
     }
 
     /**
-     * An exception's message as a public issue may show it, or null. Messages can hold anything,
-     * text from a view or a link included, so only Java's own kind of message is kept: its first
-     * line, anything quoted dropped unless it's a code name, no links, paths or long numbers, no
-     * letters outside plain ASCII, and short.
+     * An exception's message as a public issue may show it, or null: only shapes known to be Android's, Java's
+     * or our own go, and of those only what names code (see {@link SafeMessage}).
      */
     public static String safeMessage(String message) {
-        if (message == null) return null;
-        int nl = message.indexOf('\n');
-        String s = (nl >= 0 ? message.substring(0, nl) : message).trim();
-        if (s.isEmpty()) return null;
-        // Text in another script, or emoji: most likely something a person wrote.
-        for (int i = 0; i < s.length(); i++) {
-            char c = s.charAt(i);
-            if (c < 0x20 || c > 0x7E) return null;
-        }
-        s = DOUBLE_QUOTED.matcher(s).replaceAll("\"...\"");
-        java.util.regex.Matcher quoted = SINGLE_QUOTED.matcher(s);
-        StringBuffer kept = new StringBuffer();
-        while (quoted.find()) {
-            String inside = quoted.group(1);
-            String replacement = CODE_NAME.matcher(inside).matches() ? "'" + inside + "'" : "'...'";
-            quoted.appendReplacement(kept, java.util.regex.Matcher.quoteReplacement(replacement));
-        }
-        quoted.appendTail(kept);
-        s = kept.toString();
-        s = WEB.matcher(s).replaceAll("...");
-        s = PATH.matcher(s).replaceAll("...");
-        s = LONG_NUMBER.matcher(s).replaceAll("#");
-        s = s.trim();
-        if (s.isEmpty()) return null;
-        return s.length() > MAX_SAFE_MESSAGE ? s.substring(0, MAX_SAFE_MESSAGE - 3).trim() + "..." : s;
+        return SafeMessage.of(message);
     }
 
     // endregion
@@ -274,6 +253,17 @@ public final class Diagnostics {
         return list;
     }
 
+    private static final String CHANGED = "Changed";
+
+    /** Whether {@code choice} is a constant's name in capitals, a color, or made of {@link #CHOICE_WORDS} only. */
+    private static boolean known(String choice) {
+        if (choice.startsWith("#")) return true;
+        for (String word : choice.split("[,_\\-]+")) {
+            if (!word.isEmpty() && !word.matches("[A-Z][A-Z0-9]*|\\d{1,4}") && !CHOICE_WORDS.contains(word)) return false;
+        }
+        return true;
+    }
+
     /** A stored value in words, or null if it isn't a plain setting (or might be something typed). */
     public static String word(String key, Object value) {
         String lower = key.toLowerCase(Locale.US);
@@ -296,16 +286,21 @@ public final class Diagnostics {
             if (DIGITS.matcher(s).matches()) return null;
             if (NUMBER.matcher(s).matches()) return s;
             if (!CHOICE.matcher(s).matches()) return null;
+            if (!known(s)) return CHANGED;
             // NEVER, ON_REELS: the choice's name in words.
             return s.matches("[A-Z][A-Z0-9_]*") || s.matches("[a-z][a-z0-9_]*") ? readable(s) : s;
         }
         if (value instanceof Set) {
             if (TYPED.matcher(lower).matches()) return null;
             List<String> items = new ArrayList<>();
+            boolean known = true;
             for (Object o : (Set<?>) value) {
                 if (!(o instanceof String) || !TOKEN.matcher((String) o).matches()) return null;
+                known &= known((String) o);
                 items.add(readable((String) o));
             }
+            // Whose posts to hide, maybe: that there are some says enough.
+            if (!known) return CHANGED;
             if (items.isEmpty()) return "None";
             Collections.sort(items);
             String out = String.join(", ", items);

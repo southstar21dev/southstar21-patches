@@ -21,6 +21,7 @@ dependencies {
     compileOnly(libs.gson)
     patchListGeneratorClasspath(libs.gson)
     patchListGeneratorClasspath(kotlin("reflect"))
+    testImplementation(libs.junit)
 }
 
 // The check below lives in its own source set, so it never ends up in the .mpp. It reads the

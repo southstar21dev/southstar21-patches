@@ -1,5 +1,6 @@
 package app.southstar21.extension.shared.community;
 
+import app.southstar21.extension.shared.Errors;
 import app.southstar21.extension.shared.Background;
 import android.app.Activity;
 import android.content.Intent;
@@ -71,8 +72,6 @@ public final class Api {
     private static final String KEY_TOKEN = "community_token";
     /** The server the sign-in was made on: a token is only ever sent back there. */
     private static final String KEY_TOKEN_SERVER = "community_token_server";
-    /** The server that said it reads the install's id from {@link #INSTALL_HEADER}. */
-    private static final String KEY_INSTALL_HEADER = "community_install_header";
     private static final String KEY_ACCOUNT = "community_account";
     private static final String KEY_INSTALL = "community_install";
     /** Before policy versions: true once the first-open notice was agreed to (version 1). */
@@ -82,10 +81,9 @@ public final class Api {
     private static final String KEY_ASKED = "community_account_asked";
     private static final String KEY_ADDED = "community_added";
 
-
     /**
-     * The header bug report calls carry the install's id in, so it never goes in a URL: the
-     * server's request logs keep each request's path and query.
+     * The header calls about an install's own reports carry its id in. It never goes in a URL, not even once: those
+     * end up in logs, the server's and any on the way.
      */
     static final String INSTALL_HEADER = "X-Install";
     private static final Handler MAIN = new Handler(Looper.getMainLooper());
@@ -321,17 +319,6 @@ public final class Api {
         return c;
     }
 
-    /** Whether the server reads the install's id from {@link #INSTALL_HEADER}, so it needn't go in the URL. */
-    static boolean installHeaderRead() {
-        SharedPreferences p = prefs();
-        return p != null && server().equals(p.getString(KEY_INSTALL_HEADER, null));
-    }
-
-    static void markInstallHeaderRead() {
-        SharedPreferences p = prefs();
-        if (p != null && !installHeaderRead()) p.edit().putString(KEY_INSTALL_HEADER, server()).apply();
-    }
-
     private static void storeAccount(String token, Account account) {
         SharedPreferences p = accountPrefs();
         if (p == null) return;
@@ -395,11 +382,20 @@ public final class Api {
             String err = error;
             MAIN.post(() -> {
                 Background.assertMain("Api callback");
-                callback.done(v, err);
+                answer(callback, v, err);
             });
         };
         if (long_) Background.runLong(job);
         else Background.run(job);
+    }
+
+    /** An error in what shows it leaves that page as it was: the app around it goes on. */
+    static <T> void answer(Callback<T> callback, T value, String error) {
+        try {
+            callback.done(value, error);
+        } catch (Throwable t) {
+            Errors.caught("Showing Community's answer", t); // i18n: skip
+        }
     }
 
     static String q(String value) {

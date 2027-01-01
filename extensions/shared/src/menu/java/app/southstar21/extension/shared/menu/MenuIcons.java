@@ -47,12 +47,15 @@ public final class MenuIcons {
         LINES.put("touch", "<path d=\"M9.6 11.4V5.8a1.6 1.6 0 0 1 3.2 0v5l4.4.9c1.2.3 2 1.4 1.8 2.6l-.7 4.4a2.4 2.4 0 0 1-2.4 2h-4.4a2.6 2.6 0 0 1-2.1-1l-3.2-4.2a1.5 1.5 0 0 1 2.2-2z\"/>");
         LINES.put("expand", "<path d=\"M4.6 9V4.6H9M15 4.6h4.4V9M19.4 15v4.4H15M9 19.4H4.6V15\"/>");
         LINES.put("order", "<path d=\"M8 4.6v14.8M4.8 7.8L8 4.6l3.2 3.2M16 19.4V4.6M12.8 16.2l3.2 3.2 3.2-3.2\"/>");
+        LINES.put("bolt", "<path d=\"M13.2 3.4L5.8 13.2h5.4l-.6 7.4 7.6-9.8h-5.4z\"/>");
         LINES.put("dot", "<circle cx=\"12\" cy=\"12\" r=\"4.6\"/>");
         LINES.put("sparkle", "<path d=\"M12 3.6l1.9 5.2 5.3 1.9-5.3 1.9L12 17.8l-1.9-5.2-5.3-1.9 5.3-1.9z\"/><path d=\"M18.6 15.4v4.4M16.4 17.6h4.4\"/>");
         LINES.put("send", "<path d=\"M20.4 3.8L3.8 10.4l7 2.8 2.8 7z\"/><path d=\"M20.4 3.8l-9.6 9.4\"/>");
         LINES.put("info", "<circle cx=\"12\" cy=\"12\" r=\"8.4\"/><path d=\"M12 11.2v5\"/>"
                 + "<circle cx=\"12\" cy=\"8\" r=\"1.1\" fill=\"1\"/>");
         LINES.put("code", "<path d=\"M8.4 7.4L3.8 12l4.6 4.6M15.6 7.4l4.6 4.6-4.6 4.6\"/>");
+        LINES.put("cup", "<path d=\"M5 9.4h11v5.8a4 4 0 0 1-4 4H9a4 4 0 0 1-4-4zM16 11h1.7a2.4 2.4 0 0 1 0 4.8H16"
+                + "M8.4 4v2.4M12.6 4v2.4\"/>");
         LINES.put("copy", "<rect x=\"8.4\" y=\"8.4\" width=\"11.2\" height=\"11.2\" rx=\"3\"/>"
                 + "<path d=\"M15.6 5.6a2 2 0 0 0-2-1.2H7a2.6 2.6 0 0 0-2.6 2.6v6.6a2 2 0 0 0 1.2 2\"/>");
         LINES.put("sliders", "<path d=\"M4 7h9.4M17.8 7H20M4 12h2.2M10.6 12H20M4 17h7.4M15.8 17H20\"/>"
@@ -72,7 +75,8 @@ public final class MenuIcons {
                 {"liquid_glass_side_margin", "margin"}, {"liquid_glass_bottom_gap", "gap"},
                 {"liquid_glass_roundness", "corner"}, {"liquid_glass_shadow", "contrast"},
                 {"liquid_glass_rim", "pill"}, {"liquid_glass_tilt_light", "light"},
-                {"expressive_bar_colors", "palette"}};
+                {"expressive_bar_colors", "palette"}, {"lighter_menu", "bolt"},
+                {"liquid_glass_lightweight", "glass"}};
         for (String[] key : keys) BY_KEY.put(key[0], key[1]);
     }
 

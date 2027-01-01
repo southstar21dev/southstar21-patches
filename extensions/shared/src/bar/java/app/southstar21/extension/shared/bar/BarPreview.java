@@ -37,7 +37,7 @@ final class BarPreview extends FrameLayout implements GarageStage {
     private boolean dark;
     final BarView bar;
     private final Under under;
-    private final BarController controller;
+    final BarController controller;
     private final BarStyle.Source source;
     private TouchRouter router;
     private long lastUserTouch;
@@ -78,6 +78,21 @@ final class BarPreview extends FrameLayout implements GarageStage {
         preview.settleNs = SETTLE_NS;
         preview.controller.lens().setTiltStill(true);
         preview.carryIn();
+        return preview;
+    }
+
+    /** The bar as it is set now over {@code page}, a view of the app's own: see {@link BarDemo}. */
+    static BarPreview over(Activity activity, View page) {
+        return over(activity, page, BarStyle::get);
+    }
+
+    /** The bar as {@code source} has it over {@code page}. */
+    static BarPreview over(Activity activity, View page, BarStyle.Source source) {
+        BarPreview preview = new BarPreview(activity, source, null);
+        preview.addView(page, 0, new LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        preview.controller.lens().setTiltStill(true);
+        // The picture it is in has its own corners.
+        preview.setClipToOutline(false);
         return preview;
     }
 
@@ -225,6 +240,20 @@ final class BarPreview extends FrameLayout implements GarageStage {
     public void selectTab(float place) {
         if (twin != null) twin.selectTab(place);
         if (bar.getChildCount() > 0) select(bar.getChildAt(demoTab(Math.round(place * (TABS - 1)))));
+    }
+
+    void selectDemo(int index) {
+        if (bar.getChildCount() > 0) select(bar.getChildAt(demoTab(index)));
+    }
+
+    float demoTabX(int index) {
+        float x = controller.lens().tabCenterX(demoTab(index));
+        return x - toLens(0f);
+    }
+
+    /** From an x of this view to one of the lens, which hangs over the bar. */
+    float toLens(float x) {
+        return x - controller.lens().getLeft();
     }
 
     @Override

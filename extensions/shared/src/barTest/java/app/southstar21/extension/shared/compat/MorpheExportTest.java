@@ -79,4 +79,17 @@ public class MorpheExportTest {
         assertEquals("v1&size=5", theirs.get());
         assertEquals("v1&size=false", theirBar.get());
     }
+
+    /** The Performance page's switches go along, and what isn't a switch's value is left out. */
+    @Test
+    public void theSwitchesForOlderPhonesAreImported() {
+        TestPreferences ours = TestPreferences.install();
+        Map<String, Class<?>> known = app.southstar21.extension.shared.bar.Performance.types();
+        MorpheExport.imported("v1&lighter_menu=true&liquid_glass_lightweight=true", ours, known);
+        assertTrue(ours.getBoolean("lighter_menu", false));
+        assertTrue(ours.getBoolean("liquid_glass_lightweight", false));
+        MorpheExport.imported("v1&lighter_menu=true&liquid_glass_lightweight=7", ours, known);
+        assertTrue(ours.getBoolean("lighter_menu", false));
+        assertFalse(ours.getBoolean("liquid_glass_lightweight", false));
+    }
 }

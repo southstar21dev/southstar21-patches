@@ -1120,7 +1120,8 @@ final class BugPages {
         list.addView(recording, topMargin(12));
 
         if (bug) addSentWithIt(list, f);
-        else list.addView(ui.footer("With it go the app's version and the patches', nothing else. Review shows the whole issue before it's sent."));
+        else list.addView(ui.footer("With it go the app's version, the patches' and the random id of this install, which never gets on GitHub. "
+                + "Sent while signed in, it's tied to your account too. Review shows the whole issue before it's sent."));
 
         // Who it's from, on GitHub.
         list.addView(ui.heading("On GitHub", null, null));
@@ -1158,7 +1159,8 @@ final class BugPages {
                     on -> f.stoppedOn = on));
         }
         list.addView(sent);
-        list.addView(ui.footer("Nothing else on the phone is read. Review shows the whole issue before it's sent."));
+        list.addView(ui.footer("It also says which other patch sets are installed, and the random id of this install goes to the "
+                + "server, never on GitHub. Review shows the whole issue before it's sent."));
     }
 
     /**

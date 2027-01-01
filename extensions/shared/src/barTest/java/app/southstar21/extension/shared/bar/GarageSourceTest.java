@@ -190,6 +190,14 @@ public class GarageSourceTest {
         // Its pictures in the settings still float.
         assertEquals(style.heightDp + style.bottomGapDp, BarController.restingHeight(style, 1f, true));
         assertFalse(new GarageItem(BarStyle.BOTTOM_GAP).isShown(s -> 0));
+        assertFalse(new GarageItem(ExpressiveLook.GAP).isShown(s -> 0));
+        // Its own gap: none until raised, and no look's gap moves such a bar.
+        assertTrue(BarSettings.behavior().contains(BarSettings.BOTTOM_LIFT));
+        BarStyle.BOTTOM_GAP.set(20);
+        style = GarageKind.SOLID.style(GarageKind.SOLID.stored());
+        assertEquals(style.heightDp, BarController.restingHeight(style, 1f, false));
+        BarSettings.BOTTOM_LIFT.set(12);
+        assertEquals(style.heightDp + 12, BarController.restingHeight(style, 1f, false));
         assertTrue(new GarageItem(BarStyle.HEIGHT).isShown(s -> 0));
     }
 }

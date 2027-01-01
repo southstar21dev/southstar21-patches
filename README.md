@@ -101,7 +101,7 @@ Google's bold design language, as a style of its own in every app. The open tab 
 
 ## A menu inside every app
 
-A page for every patch and a search over all of the settings, in 34 languages. The bar changes as you set it, without a restart. It's the **southstar21 Patches** entry in the app's own settings, and in YouTube Music the sliders button at the top of Home.
+A page for every patch and a search over all of the settings, in 35 languages. The bar changes as you set it, without a restart. It's the **southstar21 Patches** entry in the app's own settings, and in YouTube Music the sliders button at the top of Home.
 
 <table>
   <tr>
@@ -162,7 +162,7 @@ A page for every patch and a search over all of the settings, in 34 languages. T
 | [Community](docs/guide.md#community-instagram) | Beta. Adds Community, Liquid Glass bar themes shared by other people, and Bug reports, to report a bug or suggest a feature from the app without a GitHub account. It talks to the southstar21 Patches server, but only after you open one of them and agree. Your Instagram account is never used. It needs the Liquid Glass navigation bar patch and brings it in. Privacy policy: github.com/southstar21dev/southstar21-patches-community/blob/main/PRIVACY.md | Yes |
 | [Conscious gate](docs/guide.md#conscious-gate) | Gives the home feed, Reels, Explore, stories and post feeds a daily time budget. In the last 15 seconds they frost over and can only be scrolled, then a gate closes them until the next day. Messages, searching for people and profiles keep working. Off until you switch it on in the settings. | Yes |
 | [Disable Reels](docs/guide.md#disable-reels) | Removes reels from the home feed and Explore, stops scrolling from one reel to the next, and can keep reels from opening at all. Each part is off until you switch it on in the settings. | Yes |
-| [Download button](docs/guide.md#download-button) | Adds a download button to posts in the feed and reels. Photos, videos and every page of a carousel are saved to the gallery in the best quality Instagram has for them. | No |
+| [Download button](docs/guide.md#download-button) | Adds a download button to posts in the feed and reels. It opens a small sheet where you pick what to keep: photos, videos, only the sound or the cover, in the best quality Instagram has for them. | No |
 | [Hide ads](docs/guide.md#hide-ads) | Removes sponsored posts, stories and reels, and ad units in the home feed. Each part can be switched off in the settings. It can also hide the share sheet's group chat button. | Yes |
 | [Hide navigation buttons](docs/guide.md#hide-navigation-buttons) | Adds settings to hide Search, Reels, Create, Messages and other tabs from the bottom bar. Every tab stays until you hide it in the settings. | Yes |
 | [Liquid Glass navigation bar](docs/guide.md#liquid-glass-navigation-bar-instagram) | Turns the bottom tab bar into a floating bar: a plain Solid pill, the default on a fresh install, or an iOS 26 style Liquid Glass pill with live background blur and edge refraction, picked in the settings. Refraction needs Android 13+, blur needs Android 12+, older versions get a tinted pill. | Yes |

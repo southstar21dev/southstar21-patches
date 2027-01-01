@@ -4,12 +4,14 @@ import android.content.Context;
 import android.content.SharedPreferences;
 import android.graphics.drawable.Drawable;
 
+import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 
 import app.southstar21.extension.shared.bar.BarApp;
 import app.southstar21.extension.shared.bar.Setting;
 import app.southstar21.extension.shared.community.CommunityApp;
+import app.southstar21.extension.shared.settings.Tr;
 
 /** What the settings menu has to know about the app it is in. Only the bar and the version are needed. */
 public class MenuApp {
@@ -61,6 +63,30 @@ public class MenuApp {
     /** The app's own rows, on the first page under the bar's. */
     public List<MenuRow> rows() {
         return Collections.emptyList();
+    }
+
+    /**
+     * What the bar stopped over in this run of the app, so that the app's own shows, in our own few words and
+     * English: a report carries it. Null while nothing did.
+     */
+    public String stopped() {
+        return null;
+    }
+
+    /** Whether this run was kept from having the bar, for how the ones before ended. */
+    public boolean rests() {
+        return false;
+    }
+
+    /** {@link #rows}, under one that says why the bar is gone if it stopped. */
+    final List<MenuRow> allRows() {
+        if (stopped() == null) return rows();
+        List<MenuRow> rows = new ArrayList<>();
+        rows.add(MenuRow.opening("warning", "The bar is resting",
+                Tr.f("It ran into a problem, so %1$s's own bar shows. Tap to restart %1$s and try it again.", name()),
+                activity -> PatchesMenu.restart(activity, this)));
+        rows.addAll(rows());
+        return rows;
     }
 
     /**

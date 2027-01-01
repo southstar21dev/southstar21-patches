@@ -12,6 +12,10 @@ public final class PatchSet {
     public boolean used;
     /** The set it's made from, whose settings it has too; null for none. */
     public String builtOn;
+    /** The app versions theirs are made for, where none works with all of theirs and of these; null otherwise. */
+    public String apart;
+    /** The app versions to pick for both, where theirs fail on others these take; null otherwise. */
+    public String madeFor;
     /** Its patches for this app; empty for a set too large to list. */
     public String[] patches = {};
     public int count;
@@ -40,6 +44,16 @@ public final class PatchSet {
 
     PatchSet builtOn(String name) {
         this.builtOn = name;
+        return this;
+    }
+
+    PatchSet apart(String versions) {
+        this.apart = versions;
+        return this;
+    }
+
+    PatchSet madeFor(String versions) {
+        this.madeFor = versions;
         return this;
     }
 

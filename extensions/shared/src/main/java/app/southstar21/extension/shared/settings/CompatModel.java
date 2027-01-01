@@ -296,7 +296,7 @@ public final class CompatModel {
     public static Status status(Partner partner, Set<String> kept) {
         if (!partner.installed) {
             // Nothing in the app tells whether it's there: only that it may be.
-            boolean unknown = partner.set != null && !partner.set.tells();
+            boolean unknown = partner.set != null && !partner.set.tells() && partner.set.apart == null;
             return unknown ? new Status(Tr.t("Works together"), Tone.FINE, 0) : new Status(Tr.t("Not installed"), Tone.PLAIN, 0);
         }
         if (overlaps(partner).isEmpty()) return new Status(Tr.t("Nothing overlaps"), Tone.FINE, 0);

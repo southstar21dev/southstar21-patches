@@ -20,6 +20,7 @@ import android.widget.TextView;
 import app.southstar21.extension.shared.bar.BarMenu;
 import app.southstar21.extension.shared.bar.BarSettings;
 import app.southstar21.extension.shared.bar.BooleanSetting;
+import app.southstar21.extension.shared.bar.Performance;
 import app.southstar21.extension.shared.bar.Setting;
 import app.southstar21.extension.shared.community.Reports;
 import app.southstar21.extension.shared.settings.CompatPage;
@@ -59,7 +60,7 @@ final class MenuSearch {
     }
 
     static final String STYLE_KEY = "menu_style", LANGUAGE_KEY = "menu_language", RESTART_KEY = "menu_restart",
-            RESET_KEY = "menu_reset", COMMUNITY_KEY = "menu_community", BUG_KEY = "menu_bug", SUGGEST_KEY = "menu_suggest", REPORTS_KEY = "menu_reports",
+            RESET_KEY = "menu_reset", PERFORMANCE_KEY = "menu_performance", COMMUNITY_KEY = "menu_community", BUG_KEY = "menu_bug", SUGGEST_KEY = "menu_suggest", REPORTS_KEY = "menu_reports",
             DEVELOPERS_KEY = "menu_developers";
 
     /** Something search finds: a setting, or a row that does or opens something. */
@@ -100,7 +101,7 @@ final class MenuSearch {
     }
 
     /** Everything the menu has, each once, in its order. */
-    private List<Hit> index() {
+    List<Hit> index() {
         List<Hit> hits = new ArrayList<>();
         java.util.Set<String> seen = new java.util.HashSet<>();
         String own = "Menu";
@@ -142,6 +143,11 @@ final class MenuSearch {
         if (!MenuCompat.now(menu).isEmpty()) {
             hits.add(new Hit(DEVELOPERS_KEY, "people", CompatPage.DEVELOPERS, "What other patches do that these do too.",
                     MenuPages.COMPATIBILITY, () -> menu.push(menu.pageBuilders::developers, true)));
+        }
+        hits.add(new Hit(PERFORMANCE_KEY, "bolt", MenuPages.PERFORMANCE, Performance.LINE, own,
+                () -> menu.push(menu.pageBuilders::performance, true)));
+        for (Setting s : Performance.settings()) {
+            if (menu.app.shows(s)) hits.add(new Hit(s, MenuPages.PERFORMANCE, () -> page(menu.pageBuilders::performance, s)));
         }
         hits.add(new Hit(LANGUAGE_KEY, "globe", MenuHome.LANGUAGE, "The language of this menu.", own, () -> home(LANGUAGE_KEY)));
         hits.add(new Hit("menu_about", "info", MenuPages.ABOUT, "Versions, source code, bug reports", own,
@@ -441,10 +447,13 @@ final class MenuSearch {
     }
 
     /** A few words of {@code text} around where {@code q} appears. */
-    private static String snippet(String text, String q) {
+    static String snippet(String text, String q) {
         int at = text.toLowerCase(Tr.locale()).indexOf(q.toLowerCase(Tr.locale()));
         if (at < 0) return text;
-        int start = Math.max(0, text.lastIndexOf(' ', Math.max(0, at - 24)) + 1);
+        int from = Math.max(0, at - 24);
+        int start = text.lastIndexOf(' ', from) + 1;
+        // Chinese has few spaces: without one close by, cut there, so the match stays in sight.
+        if (from - start > 24) start = from;
         int end = Math.min(text.length(), at + q.length() + 40);
         int space = text.indexOf(' ', end);
         if (space > 0 && space < end + 12) end = space;

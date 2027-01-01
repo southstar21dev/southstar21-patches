@@ -1,7 +1,9 @@
 package app.southstar21.extension.shared.community;
 
 import static org.junit.Assert.assertArrayEquals;
+import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
@@ -64,7 +66,7 @@ public class MetadataTest {
         byte[] xmp = segment(0xe1, ("http://ns.adobe.com/xap/1.0/\0<x:xmpmeta>" + SECRET).getBytes(StandardCharsets.ISO_8859_1));
         byte[] iptc = segment(0xed, ("Photoshop 3.0\0" + SECRET).getBytes(StandardCharsets.ISO_8859_1));
         byte[] comment = segment(0xfe, SECRET.getBytes(StandardCharsets.ISO_8859_1));
-        byte[] icc = segment(0xe2, "ICC_PROFILE\0\1\1profile".getBytes(StandardCharsets.ISO_8859_1));
+        byte[] icc = segment(0xe2, join("ICC_PROFILE\0\1\1".getBytes(StandardCharsets.ISO_8859_1), profile("")));
         byte[] mpf = segment(0xe2, ("MPF\0" + SECRET).getBytes(StandardCharsets.ISO_8859_1));
         // A second picture after the end, as some cameras add.
         byte[] trailer = join(bytes(0xff, 0xd8), SECRET.getBytes(StandardCharsets.ISO_8859_1));
@@ -155,6 +157,164 @@ public class MetadataTest {
         byte[] expected = riff(riffChunk("VP8X", new byte[]{0x10, 0, 0, 0, 0, 0, 0, 0, 0, 0}),
                 riffChunk("ALPH", new byte[]{9}), riffChunk("VP8L", image));
         assertArrayEquals(expected, stripped);
+    }
+
+    // endregion
+
+    // region What a kept part may hold besides the picture
+
+    /**
+     * A color profile with one entry of numbers and two of text: a description as version 2 writes it, and a copyright.
+     * With no {@code text} they're as empty as stripping leaves them.
+     */
+    private static byte[] profile(String text) {
+        byte[] t = text.getBytes(StandardCharsets.ISO_8859_1);
+        int start = 128 + 4 + 3 * 12;
+        byte[] desc = new byte[100], cprt = new byte[60], xyz = new byte[20];
+        System.arraycopy("desc".getBytes(StandardCharsets.ISO_8859_1), 0, desc, 0, 4);
+        desc[11] = (byte) (t.length + 1);
+        System.arraycopy(t, 0, desc, 12, t.length);
+        System.arraycopy("text".getBytes(StandardCharsets.ISO_8859_1), 0, cprt, 0, 4);
+        System.arraycopy(t, 0, cprt, 8, t.length);
+        System.arraycopy("XYZ ".getBytes(StandardCharsets.ISO_8859_1), 0, xyz, 0, 4);
+        for (int i = 8; i < 20; i++) xyz[i] = (byte) (i * 7);
+        byte[] b = new byte[start + desc.length + cprt.length + xyz.length];
+        put32(b, 0, b.length);
+        System.arraycopy("acsp".getBytes(StandardCharsets.ISO_8859_1), 0, b, 36, 4);
+        put32(b, 128, 3);
+        int at = start, entry = 132;
+        for (byte[] data : new byte[][]{desc, cprt, xyz}) {
+            System.arraycopy(data, 0, b, entry, 4);
+            put32(b, entry + 4, at);
+            put32(b, entry + 8, data.length);
+            System.arraycopy(data, 0, b, at, data.length);
+            at += data.length;
+            entry += 12;
+        }
+        return b;
+    }
+
+    private static void put32(byte[] b, int at, int n) {
+        for (int i = 0; i < 4; i++) b[at + i] = (byte) (n >> (24 - 8 * i));
+    }
+
+    @Test
+    public void aColorProfileKeepsItsNumbersAndLosesItsText() {
+        byte[] tagged = profile(SECRET);
+        assertTrue(contains(tagged, SECRET));
+        assertArrayEquals(profile(""), ColorProfile.withoutText(tagged));
+        // Padded to an even length, as some are.
+        assertArrayEquals(join(profile(""), new byte[1]), ColorProfile.withoutText(join(tagged, new byte[]{'x'})));
+        assertNull(ColorProfile.withoutText(slice(tagged, 0, tagged.length - 1)));
+        assertNull(ColorProfile.withoutText(new byte[200]));
+    }
+
+    @Test
+    public void aBlankedListKeepsOneRow() {
+        // One entry, a list of 60 bytes, as Display P3's description is.
+        byte[] text = SECRET.getBytes(StandardCharsets.ISO_8859_1), list = new byte[60], icc = new byte[128 + 4 + 12 + 60];
+        System.arraycopy(join("mluc".getBytes(StandardCharsets.ISO_8859_1), new byte[24], text), 0, list, 0, 28 + Math.min(32, text.length));
+        put32(icc, 0, icc.length);
+        System.arraycopy("acsp".getBytes(StandardCharsets.ISO_8859_1), 0, icc, 36, 4);
+        put32(icc, 128, 1);
+        System.arraycopy("desc".getBytes(StandardCharsets.ISO_8859_1), 0, icc, 132, 4);
+        put32(icc, 136, 144);
+        put32(icc, 140, 60);
+        System.arraycopy(list, 0, icc, 144, 60);
+        byte[] row = join("mluc".getBytes(StandardCharsets.ISO_8859_1), bytes(0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 12),
+                "enUS".getBytes(StandardCharsets.ISO_8859_1), bytes(0, 0, 0, 2, 0, 0, 0, 28, 0, '-'), new byte[30]);
+        assertArrayEquals(join(slice(icc, 0, 144), row), ColorProfile.withoutText(icc));
+    }
+
+    @Test
+    public void jpegLosesTheSmallPictureOfItself() {
+        byte[] clean = cleanJpeg();
+        byte[] body = slice(clean, 2 + 18, clean.length);
+        byte[] small = SECRET.getBytes(StandardCharsets.ISO_8859_1);
+        byte[] jfif = segment(0xe0, join("JFIF\0\1\1\0\0\1\0\1".getBytes(StandardCharsets.ISO_8859_1), bytes(4, 3), small));
+        byte[] jfxx = segment(0xe0, join("JFXX\0".getBytes(StandardCharsets.ISO_8859_1), bytes(0x13), small));
+        byte[] stripped = Metadata.strip(join(bytes(0xff, 0xd8), jfif, jfxx, body), "image/jpeg");
+        assertArrayEquals(clean, stripped);
+    }
+
+    @Test
+    public void jpegKeepsOnlyHowItsColorsAreStored() {
+        byte[] clean = cleanJpeg();
+        byte[] colors = join("Adobe".getBytes(StandardCharsets.ISO_8859_1), bytes(0, 100, 0, 0, 0, 0, 1));
+        byte[] text = SECRET.getBytes(StandardCharsets.ISO_8859_1);
+        byte[] tagged = join(slice(clean, 0, 20), segment(0xee, join(colors, text)), segment(0xee, text),
+                // Markers no picture uses.
+                segment(0xf4, text), segment(0xc8, text), slice(clean, 20, clean.length));
+        assertArrayEquals(join(slice(clean, 0, 20), segment(0xee, colors), slice(clean, 20, clean.length)),
+                Metadata.strip(tagged, "image/jpeg"));
+    }
+
+    @Test
+    public void aProfileInSeveralSegmentsIsReadAsOne() {
+        byte[] clean = cleanJpeg();
+        byte[] tagged = profile(SECRET), blank = profile("");
+        // Cut in the middle of the text.
+        int cut = 128 + 4 + 36 + 12 + 5;
+        byte[] first = "ICC_PROFILE\0\1\2".getBytes(StandardCharsets.ISO_8859_1), second = "ICC_PROFILE\0\2\2".getBytes(StandardCharsets.ISO_8859_1);
+        byte[] in = join(slice(clean, 0, 20), segment(0xe2, join(first, slice(tagged, 0, cut))),
+                segment(0xe2, join(second, slice(tagged, cut, tagged.length))), slice(clean, 20, clean.length));
+        byte[] expected = join(slice(clean, 0, 20), segment(0xe2, join(first, slice(blank, 0, cut))),
+                segment(0xe2, join(second, slice(blank, cut, blank.length))), slice(clean, 20, clean.length));
+        assertArrayEquals(expected, Metadata.strip(in, "image/jpeg"));
+        // One missing: saved again from its pixels.
+        assertNull(Metadata.strip(join(slice(clean, 0, 20), segment(0xe2, join(first, slice(tagged, 0, cut))),
+                slice(clean, 20, clean.length)), "image/jpeg"));
+    }
+
+    private static byte[] packed(byte[] data) {
+        java.util.zip.Deflater d = new java.util.zip.Deflater();
+        d.setInput(data);
+        d.finish();
+        byte[] out = new byte[4096];
+        return slice(out, 0, d.deflate(out));
+    }
+
+    @Test
+    public void pngLosesItsProfilesNameAndText() {
+        byte[] clean = cleanPng();
+        int afterHeader = 8 + 25;
+        byte[] tagged = join(slice(clean, 0, afterHeader),
+                chunk("iCCP", join((SECRET + "\0\0").getBytes(StandardCharsets.ISO_8859_1), packed(profile(SECRET)))),
+                // The colors of a wide or HDR picture, in numbers, and one that says it is that and isn't.
+                chunk("cICP", bytes(12, 13, 0, 1)), chunk("gAMA", SECRET.getBytes(StandardCharsets.ISO_8859_1)),
+                slice(clean, afterHeader, clean.length));
+        byte[] stripped = Metadata.strip(tagged, "image/png");
+        assertArrayEquals(join(slice(clean, 0, afterHeader),
+                chunk("iCCP", join("ICC\0\0".getBytes(StandardCharsets.ISO_8859_1), packed(profile("")))),
+                chunk("cICP", bytes(12, 13, 0, 1)), slice(clean, afterHeader, clean.length)), stripped);
+    }
+
+    @Test
+    public void webpLosesUnknownChunksInItsFramesToo() {
+        byte[] text = SECRET.getBytes(StandardCharsets.ISO_8859_1);
+        byte[] vp8x = {0x22, 0, 0, 0, 0, 0, 0, 0, 0, 0}, place = new byte[16], image = {1, 2, 3, 4};
+        byte[] tagged = riff(riffChunk("VP8X", vp8x), riffChunk("ICCP", profile(SECRET)), riffChunk("ANIM", new byte[6]),
+                riffChunk("NOTE", text), riffChunk("ANMF", join(place, riffChunk("VP8L", image), riffChunk("NOTE", text))));
+        assertArrayEquals(riff(riffChunk("VP8X", vp8x), riffChunk("ICCP", profile("")), riffChunk("ANIM", new byte[6]),
+                riffChunk("ANMF", join(place, riffChunk("VP8L", image)))), Metadata.strip(tagged, "image/webp"));
+    }
+
+    @Test
+    public void theFileIsWrittenAgainEvenWhenItsLengthIsTheSame() throws Exception {
+        byte[] clean = cleanJpeg();
+        byte[] head = "ICC_PROFILE\0\1\1".getBytes(StandardCharsets.ISO_8859_1);
+        byte[] tagged = join(slice(clean, 0, 20), segment(0xe2, join(head, profile(SECRET))), slice(clean, 20, clean.length));
+        java.io.File file = java.io.File.createTempFile("shot", ".jpg");
+        try {
+            java.nio.file.Files.write(file.toPath(), tagged);
+            assertTrue(Attachments.stripMetadata(file, "image/jpeg"));
+            byte[] written = java.nio.file.Files.readAllBytes(file.toPath());
+            assertEquals(tagged.length, written.length);
+            assertFalse(contains(written, SECRET));
+            assertNotNull(Metadata.strip(written, "image/jpeg"));
+        } finally {
+            file.delete();
+        }
     }
 
     // endregion

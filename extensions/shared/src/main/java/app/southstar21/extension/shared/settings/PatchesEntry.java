@@ -145,6 +145,13 @@ public final class PatchesEntry extends FrameLayout {
         chevron.color(dark ? 0xFF8494B0 : 0xFF6E7C96);
     }
 
+    /** Another name than the patches', already translated, for a card that opens more than their menu. */
+    public void setName(CharSequence text) {
+        if (TextUtils.equals(name.getText(), text)) return;
+        name.setText(text);
+        setLine(line.getText());
+    }
+
     /** The quiet line under the name, already translated: what's on now, or what's behind it. Null for none. */
     public void setLine(CharSequence text) {
         line.setText(text);

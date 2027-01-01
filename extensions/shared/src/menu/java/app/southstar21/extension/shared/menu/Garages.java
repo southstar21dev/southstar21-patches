@@ -45,7 +45,8 @@ final class Garages {
 
     /** Whether a garage in {@code app} has {@code setting}. */
     static boolean offers(MenuApp app, Setting setting) {
-        return app.shows(setting) && !(app.bar.padsBelow() && setting.key.equals("liquid_glass_bottom_gap"));
+        boolean gap = setting.key.equals("liquid_glass_bottom_gap") || setting.key.equals("expressive_gap");
+        return app.shows(setting) && !(app.bar.padsBelow() && gap);
     }
 
     /** The style whose garage {@link #openAt} opens for {@code setting}: the solid bar's shares many with the glass one's. */

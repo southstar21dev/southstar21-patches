@@ -64,7 +64,7 @@ final class EdgeBlurView extends View {
     private static final float TOP_TINT_FULL = 0.3f;
 
     final boolean atTop;
-    /** At the top: the page only fades, without a blur. */
+    /** The page only fades, without a blur. */
     private boolean plain;
     private final int blurRadiusPx;
     private final float density;
@@ -128,7 +128,7 @@ final class EdgeBlurView extends View {
         invalidate();
     }
 
-    /** At the top: whether it blurs, or the page only fades to its color. */
+    /** Whether it blurs, or the page only fades to its color. */
     void setPlain(boolean plain) {
         if (this.plain == plain) return;
         this.plain = plain;
