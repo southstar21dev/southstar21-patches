@@ -14,6 +14,7 @@ import java.lang.reflect.Modifier;
 import java.util.ArrayList;
 import java.util.HashMap;
 import app.southstar21.extension.instagram.Health;
+import app.southstar21.extension.instagram.IgIds;
 
 /**
  * The feed's repost button. Instagram draws it from a keyframes animation (raw repost_* and
@@ -96,8 +97,8 @@ public final class RepostIcons {
 
     private static synchronized void resolve(Context context) {
         if (ids != null) return;
-        String pkg = "com.instagram.android";
         android.content.res.Resources res = context.getResources();
+        String pkg = IgIds.packageOf(res);
         String[] names = {"repost_light", "repost_dark", "unrepost_light", "unrepost_dark"};
         int[] out = new int[names.length];
         for (int i = 0; i < names.length; i++) out[i] = res.getIdentifier(names[i], "raw", pkg);

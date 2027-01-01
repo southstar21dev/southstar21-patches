@@ -10,6 +10,7 @@ import android.widget.LinearLayout;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.function.Function;
@@ -37,8 +38,7 @@ import app.southstar21.extension.shared.settings.Tr;
 public class MenuCommunity extends CommunityApp {
     private final MenuApp app;
     private final String id;
-    private String others;
-    private Function<Context, List<String[]>> find;
+    private final Map<String, Function<Context, List<String[]>>> others = new LinkedHashMap<>();
 
     /** {@code id} is what the server calls the app. */
     public MenuCommunity(MenuApp app, String id) {
@@ -47,26 +47,27 @@ public class MenuCommunity extends CommunityApp {
     }
 
     /**
-     * The other patch set people use in this app: its name, and its changed settings as {title, value,
-     * "clash" or ""}, or null when it isn't in the app.
+     * Another patch set people use in this app: its name, and its changed settings as {title, value,
+     * "clash" or ""}, or null when it isn't in the app. Once for each.
      */
     public MenuCommunity looksFor(String name, Function<Context, List<String[]>> changed) {
-        others = name;
-        find = changed;
+        others.put(name, changed);
         return this;
     }
 
     @Override
     public final List<Diagnostics.OtherSet> otherSets(Context context) {
         List<Diagnostics.OtherSet> sets = new ArrayList<>();
-        List<String[]> changed = find == null ? null : find.apply(context);
-        if (changed != null) sets.add(new Diagnostics.OtherSet(others, changed));
+        others.forEach((name, find) -> {
+            List<String[]> changed = find.apply(context);
+            if (changed != null) sets.add(new Diagnostics.OtherSet(name, changed));
+        });
         return sets;
     }
 
     @Override
     public final String noOtherSets() {
-        return others == null ? super.noOtherSets() : Tr.f("Like %s. Nothing about other patches is sent.", others);
+        return others.isEmpty() ? super.noOtherSets() : Tr.f("Like %s. Nothing about other patches is sent.", String.join(", ", others.keySet()));
     }
 
     @Override
@@ -139,7 +140,16 @@ public class MenuCommunity extends CommunityApp {
         }
         List<String[]> rows = rows(shown);
         rows.add(0, new String[]{MenuHome.STYLE, BarMenu.STYLES[style]});
+        String gone = gone();
+        if (gone != null) rows.add(1, new String[]{"Bar right now", gone}); // i18n: skip
         return rows;
+    }
+
+    /** Why the app's own bar shows although ours is on, in English, or null. */
+    private String gone() {
+        String stopped = app.stopped();
+        return stopped != null ? "Stopped: " + stopped // i18n: skip
+                : app.rests() ? "Resting, the app closed unexpectedly with it on" : null; // i18n: skip
     }
 
     /** {title, value} of each, in English. Two with one name say which switch they hang off. */

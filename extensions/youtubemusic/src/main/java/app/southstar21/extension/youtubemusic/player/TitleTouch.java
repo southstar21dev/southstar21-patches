@@ -32,6 +32,11 @@ final class TitleTouch {
         return other;
     }
 
+    /** It has been held long enough already, before it's up. */
+    void hold() {
+        other = true;
+    }
+
     /** The number of the gesture that's on or was last. */
     int gesture() {
         return gesture;

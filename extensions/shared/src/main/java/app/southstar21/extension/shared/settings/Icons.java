@@ -71,6 +71,8 @@ public final class Icons {
         LIST_COVERS,
         /** A round play mark and a name next to it, for the logo. */
         LOGO,
+        /** An arrow down onto a tray, for downloads. */
+        DOWNLOAD,
     }
 
     /** A white glyph on a rounded square filled with a soft gradient of {@code color}. */
@@ -237,6 +239,16 @@ public final class Icons {
                     path.cubicTo(s * 0.36f, s * 0.57f, s * 0.64f, s * 0.57f, s * 0.66f, s * 0.68f);
                     path.close();
                     canvas.drawPath(path, solid);
+                    break;
+                }
+                case DOWNLOAD: {
+                    canvas.drawLine(s * 0.5f, s * 0.22f, s * 0.5f, s * 0.6f, stroke);
+                    path.reset();
+                    path.moveTo(s * 0.34f, s * 0.45f);
+                    path.lineTo(s * 0.5f, s * 0.61f);
+                    path.lineTo(s * 0.66f, s * 0.45f);
+                    canvas.drawPath(path, stroke);
+                    canvas.drawLine(s * 0.27f, s * 0.77f, s * 0.73f, s * 0.77f, stroke);
                     break;
                 }
                 case NO_ADS: {

@@ -102,6 +102,7 @@ public final class PlayerFade {
             said = new Said(state, Math.max(0, position), speed, SystemClock.elapsedRealtime());
             if (fading()) kick();
             PlaybackSpeed.playbackChanged();
+            ClosePlayer.playback(state);
         } catch (Throwable t) {
             Log.e(YouTubeMusicHooks.TAG, "Fade", t);
         }

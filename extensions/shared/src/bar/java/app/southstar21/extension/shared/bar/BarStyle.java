@@ -92,7 +92,8 @@ final class BarStyle {
     static final IntSetting SHRUNK_SIZE = new IntSetting("liquid_glass_shrunk_size",
             "Shrunk size", "The bar's size while shrunk by scrolling.", false,
             50, 100, "%", () -> 83)
-            .help("Scrolling down a feed shrinks the bar out of the way. This sets how small it gets.");
+            .help("Scrolling down a feed shrinks the bar out of the way. This sets how small it gets.")
+            .preview((activity, dark) -> new ScrollDemo(activity, dark, BarStyle.SHRUNK_SIZE));
 
     // endregion
 
@@ -160,6 +161,11 @@ final class BarStyle {
     final boolean frostedEdge;
     /** That blur is only a thin lip. */
     final boolean edgeOnly;
+    /**
+     * The glass bar without its shaders ({@link Performance#LIGHTWEIGHT_GLASS}): one blur and the material over
+     * it, a plain drop, and the page only fades at the screen's edges.
+     */
+    final boolean lightweight;
     /** Changes whenever any value does. */
     final int version;
 
@@ -204,7 +210,7 @@ final class BarStyle {
         refraction = i(BarSettings.REFRACTION) / 100f;
         opacity = i(OPACITY) / 100f;
         // The live bar only: glass standing down (see BarApp#glassYields) becomes the plain solid bar.
-        expressive = b(BarSettings.SOLID) && b(BarSettings.EXPRESSIVE)
+        expressive = b(BarSettings.SOLID) && b(BarSettings.EXPRESSIVE) && BarKit.app().expressive()
                 ? choice(BarSettings.EXPRESSIVE_BAR) + 1 : ExpressiveLayout.NONE;
         expressiveColors = choice(BarSettings.EXPRESSIVE_COLORS);
         Integer seed = overrides != null ? overrides.get(BarSettings.EXPRESSIVE_COLORS.customKey()) : null;
@@ -242,6 +248,7 @@ final class BarStyle {
                 || (overrides == null && BarKit.app().glassYields());
         // The solid bar has none of the glass: its selection is the plain capsule.
         southstar21 = !solid && b(BarSettings.SOUTHSTAR21_STYLE);
+        lightweight = !solid && b(Performance.LIGHTWEIGHT_GLASS);
         glassyPill = !solid && b(BarSettings.GLASSY_PILL);
         glassWhileDragging = !solid && b(BarSettings.GLASS_WHILE_DRAGGING);
         // Not while the glass stands down: what it stands down for has the bottom of the screen then.

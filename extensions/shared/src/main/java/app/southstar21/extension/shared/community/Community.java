@@ -4,6 +4,9 @@ import android.app.Activity;
 
 /** Community and its reports, from outside the package: the menu's rows. */
 public final class Community {
+    /** Where people can say thanks. Only opened from the About page, never offered anywhere else. */
+    public static final String KOFI = "https://ko-fi.com/southstar21dev";
+
     private Community() {
     }
 

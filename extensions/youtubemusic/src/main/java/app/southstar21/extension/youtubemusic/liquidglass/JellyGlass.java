@@ -358,6 +358,7 @@ final class JellyGlass extends Drawable {
         if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.N
                 && container.hasOverlappingRendering()) {
             container.forceHasOverlappingRendering(false);
+            layerless.add(container);
         }
         unclip(container, pad(container));
     }
@@ -388,9 +389,15 @@ final class JellyGlass extends Drawable {
         while (child != page && child.getParent() instanceof ViewGroup) {
             if (left >= 0 && top >= 0 && right <= child.getWidth() && bottom <= child.getHeight()) return;
             ViewGroup parent = (ViewGroup) child.getParent();
-            if (parent.getClipChildren()) parent.setClipChildren(false);
+            if (parent.getClipChildren()) {
+                parent.setClipChildren(false);
+                childrenFree.add(parent);
+            }
             // One with padding (the top row's sides) clips to what's inside it on its own.
-            if (parent.getClipToPadding()) parent.setClipToPadding(false);
+            if (parent.getClipToPadding()) {
+                parent.setClipToPadding(false);
+                paddingFree.add(parent);
+            }
             float dx = child.getLeft() + child.getTranslationX(), dy = child.getTop() + child.getTranslationY();
             left += dx;
             right += dx;
@@ -448,9 +455,15 @@ final class JellyGlass extends Drawable {
                     && v.getWidth() > 0 && v.getHeight() > 0 && isInside(v)
                     && (v == container || showsSomething(v, 0));
             // YouTube Music's own disc (the play button's white one) and ripples: the drop is the button now.
-            if (present && v != container && v.getBackground() != null) v.setBackground(null);
+            if (present && v != container && v.getBackground() != null) {
+                kept(v).background = v.getBackground();
+                v.setBackground(null);
+            }
             // Its own press animation would fight the jelly over the view's scale.
-            if (present && v.getStateListAnimator() != null) v.setStateListAnimator(null);
+            if (present && v.getStateListAnimator() != null) {
+                kept(v).press = v.getStateListAnimator();
+                v.setStateListAnimator(null);
+            }
             float cx = 0f, cy = 0f;
             if (present && v == container) {
                 // The container itself (a switch): its glass fills it.
@@ -507,6 +520,75 @@ final class JellyGlass extends Drawable {
         if (changed && pad(container) > unclipped) unclip(container);
         if (step() || changed) invalidateSelf();
     }
+
+    // region Giving it back
+
+    /** What a button had before its drop took over. */
+    private static final class Kept {
+        Drawable background;
+        android.animation.StateListAnimator press;
+    }
+
+    private final java.util.Map<View, Kept> kept = new java.util.WeakHashMap<>();
+    /** The views that clip or draw through a layer again once the glass has gone. */
+    private final java.util.Set<View> layerless = weakSet(), childrenFree = weakSet(), paddingFree = weakSet();
+
+    private static java.util.Set<View> weakSet() {
+        return java.util.Collections.newSetFromMap(new java.util.WeakHashMap<>());
+    }
+
+    private Kept kept(View view) {
+        Kept own = kept.get(view);
+        if (own == null) kept.put(view, own = new Kept());
+        return own;
+    }
+
+    /** The row as YouTube Music made it. Cheap when there is no glass on it; {@link #apply} puts it back on. */
+    void restore() {
+        ViewGroup c = container;
+        if (c == null) return;
+        release();
+        if (jelly != null) {
+            try {
+                jelly.reset();
+            } catch (Throwable t) {
+                jellyFailed(t);
+            }
+        }
+        animating = false;
+        for (Drop d : drops) {
+            d.scale.snap(1f);
+            d.dx.snap(0f);
+            d.dy.snap(0f);
+            d.press.snap(0f);
+            shape(d);
+            if (d.view != null && d.view != c) set(d.view, 0f, 0f, 1f, 1f);
+            d.view = null;
+            d.present = false;
+        }
+        for (java.util.Map.Entry<View, Kept> e : kept.entrySet()) {
+            View view = e.getKey();
+            if (view == null) continue;
+            // Unless YouTube Music has set another one since.
+            if (view.getBackground() == null) view.setBackground(e.getValue().background);
+            if (view.getStateListAnimator() == null) view.setStateListAnimator(e.getValue().press);
+        }
+        kept.clear();
+        if (c.getBackground() == this) c.setBackground(original);
+        original = null;
+        container = null;
+        for (View view : childrenFree) if (view != null) ((ViewGroup) view).setClipChildren(true);
+        for (View view : paddingFree) if (view != null) ((ViewGroup) view).setClipToPadding(true);
+        for (View view : layerless) if (view != null) view.forceHasOverlappingRendering(true);
+        childrenFree.clear();
+        paddingFree.clear();
+        layerless.clear();
+        unclipped = 0;
+        node = held = null;
+        drawnX = Float.NaN;
+    }
+
+    // endregion
 
     private boolean isInside(View v) {
         if (v == container) return true;

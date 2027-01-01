@@ -7,6 +7,7 @@ import android.util.Log;
 import android.view.View;
 import android.widget.Toast;
 
+import app.southstar21.extension.instagram.IgIds;
 import app.southstar21.extension.shared.settings.SystemColors;
 import java.lang.reflect.Field;
 import java.lang.reflect.Modifier;
@@ -288,8 +289,8 @@ public final class DisableReelsPatch {
 
     private static boolean isReelsPager(View pager) {
         if (reelsPagerId == -1) {
-            reelsPagerId = pager.getResources().getIdentifier(
-                    "clips_viewer_view_pager", "id", "com.instagram.android");
+            reelsPagerId = pager.getResources().getIdentifier("clips_viewer_view_pager", "id",
+                    IgIds.packageOf(pager.getResources()));
         }
         return reelsPagerId != 0 && pager.getId() == reelsPagerId;
     }
@@ -304,11 +305,21 @@ public final class DisableReelsPatch {
      * The Reels tab uses the same pager as the player opened from a message or profile. Only the
      * latter is locked: the tab is where Reels are meant to be scrolled (it's hidden in
      * Navigation buttons instead).
+     * <p>
+     * Told by the name the player gives itself. Where the pager sits doesn't tell: with tabs that
+     * swipe, Instagram opens a reel from the feed, a profile or Explore inside the tab it was
+     * tapped in, so inside the tabs' pager as well, and it was never locked. Without them the Reels
+     * tab isn't in such a pager either, and was locked itself.
      */
     private static boolean inReelsTab(View pager) {
+        for (Object v = pager; v instanceof View; v = ((View) v).getParent()) {
+            Boolean tab = isTabModule(moduleOf(fragmentOf((View) v)));
+            if (tab != null) return tab;
+        }
+        // A player that doesn't say what it is (yet): by where it sits.
         if (tabPagerId == -1) {
-            tabPagerId = pager.getResources().getIdentifier(
-                    "swipeable_tab_view_pager", "id", "com.instagram.android");
+            tabPagerId = pager.getResources().getIdentifier("swipeable_tab_view_pager", "id",
+                    IgIds.packageOf(pager.getResources()));
         }
         if (tabPagerId == 0) return false;
         for (android.view.ViewParent p = pager.getParent(); p instanceof View; p = p.getParent()) {
@@ -391,24 +402,35 @@ public final class DisableReelsPatch {
     /** The player's fragment, which Instagram keeps in a view tag, or null. */
     private static Object fragmentOf(View viewer) {
         if (fragmentTagId == -1) {
-            fragmentTagId = viewer.getResources().getIdentifier(
-                    "fragment_container_view_tag", "id", "com.instagram.android");
+            fragmentTagId = viewer.getResources().getIdentifier("fragment_container_view_tag", "id",
+                    IgIds.packageOf(viewer.getResources()));
         }
         return fragmentTagId == 0 ? null : viewer.getTag(fragmentTagId);
     }
 
-    /**
-     * Whether {@code fragment} is the Reels tab's player. It names itself through getModuleName(),
-     * which isn't obfuscated.
-     */
+    /** Whether {@code fragment} is the Reels tab's player. */
     private static boolean isReelsTab(Object fragment) {
-        if (fragment == null) return false;
+        return Boolean.TRUE.equals(isTabModule(moduleOf(fragment)));
+    }
+
+    /** The name a fragment gives itself through getModuleName(), which isn't obfuscated, or null. */
+    private static String moduleOf(Object fragment) {
+        if (fragment == null) return null;
         try {
             Object module = fragment.getClass().getMethod("getModuleName").invoke(fragment);
-            return "clips_viewer_clips_tab".equals(module);
+            return module instanceof String ? (String) module : null;
         } catch (Throwable t) {
-            return false;
+            return null;
         }
+    }
+
+    /**
+     * Whether a Reels player named {@code module} is the Reels tab's, or null if that isn't a Reels
+     * player's name. Accounts Instagram opens on Reels have the tab under a name of its own.
+     */
+    static Boolean isTabModule(String module) {
+        if (module == null || !module.startsWith("clips_viewer_")) return null;
+        return "clips_viewer_clips_tab".equals(module) || "clips_viewer_homecoming_fyp".equals(module);
     }
 
     /**

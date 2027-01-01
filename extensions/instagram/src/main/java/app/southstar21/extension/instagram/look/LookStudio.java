@@ -144,6 +144,8 @@ final class LookStudio extends StudioBase {
     private final TextView[] fontNames = new TextView[LookSettings.FONT_NAMES.length];
     private final TextView[] fontSamples = new TextView[LookSettings.FONT_NAMES.length];
     private final View[] fontTicks = new View[LookSettings.FONT_NAMES.length];
+    private final View[] emojiTicks = new View[LookSettings.EMOJI_NAMES.length];
+    private final TextView[] emojiSamples = new TextView[LookSettings.EMOJI_NAMES.length];
     private LinearLayout fontCard, looksRow;
     private final List<LookPreview> lookThumbs = new ArrayList<>();
     private final List<FrameLayout> lookCards = new ArrayList<>();
@@ -190,6 +192,7 @@ final class LookStudio extends StudioBase {
         settings.add(LookSettings.POST_CORNERS);
         settings.add(LookSettings.POST_CARDS);
         settings.add(LookSettings.FONT);
+        settings.add(LookSettings.EMOJI);
         settings.add(LookSettings.TEXT_SIZE);
         settings.add(LookSettings.DENSITY);
         settings.add(LookSettings.LARGE_STORIES);
@@ -873,7 +876,7 @@ final class LookStudio extends StudioBase {
         if (s == LookSettings.DARK || s == LookSettings.LIGHT || s == LookSettings.TINT) return BACKGROUND;
         if (s == LookSettings.CORNERS || s == LookSettings.BUTTONS || s == LookSettings.AVATARS
                 || s == LookSettings.POST_CORNERS || s == LookSettings.POST_CARDS) return SHAPES;
-        if (s == LookSettings.FONT || s == LookSettings.TEXT_SIZE) return TYPE;
+        if (s == LookSettings.FONT || s == LookSettings.EMOJI || s == LookSettings.TEXT_SIZE) return TYPE;
         if (s == LookSettings.DENSITY || s == LookSettings.LARGE_STORIES || s == LookSettings.THICK_STORY_BAR
                 || s == LookSettings.HEADER || s == LookSettings.HEADER_CUSTOM) return LAYOUT;
         if (s == LookSettings.GLOW || glowOnly(s)) return GLOW;
@@ -1278,6 +1281,82 @@ final class LookStudio extends StudioBase {
         fontNote.setPadding(dp(20), dp(10), dp(20), dp(4));
         fontCard.addView(fontNote);
         list.addView(fontCard, cardLp(18));
+        // Older Androids can't mix a font for the emoji into another.
+        if (android.os.Build.VERSION.SDK_INT >= 30) emojiSection();
+    }
+
+    /** The phone's emoji or a font file's. */
+    private void emojiSection() {
+        LinearLayout card = card();
+        TextView title = Fluid.text(activity, LookSettings.EMOJI.title, 14, p.sub, Fluid.MEDIUM);
+        title.setPadding(dp(20), dp(12), dp(20), dp(4));
+        card.addView(title);
+        for (int i = 0; i < LookSettings.EMOJI_NAMES.length; i++) {
+            final int index = i;
+            LinearLayout row = new LinearLayout(activity);
+            row.setGravity(Gravity.CENTER_VERTICAL);
+            row.setPaddingRelative(dp(20), dp(11), dp(16), dp(11));
+            row.setMinimumHeight(dp(60));
+            LinearLayout words = new LinearLayout(activity);
+            words.setOrientation(LinearLayout.VERTICAL);
+            words.addView(Fluid.text(activity, LookSettings.EMOJI_NAMES[i], 17, p.text, Typeface.DEFAULT_BOLD));
+            TextView sample = Fluid.text(activity, "", 13, p.sub, Typeface.DEFAULT);
+            sample.setPadding(0, dp(3), 0, 0);
+            words.addView(sample);
+            emojiSamples[i] = sample;
+            row.addView(words, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+            ImageView tick = new ImageView(activity);
+            tick.setImageDrawable(Fluid.icon(activity, Fluid.Icon.CHECK, p.accent, 22));
+            emojiTicks[i] = tick;
+            row.addView(tick, new LinearLayout.LayoutParams(dp(26), dp(26)));
+            row.setClickable(true);
+            row.setOnClickListener(v -> pickEmoji(index));
+            Fluid.press(row, 0.98f, 0.96f);
+            card.addView(row);
+        }
+        TextView note = Fluid.text(activity, android.os.Build.VERSION.SDK_INT >= 31
+                ? "Only you see them. Stickers and emoji that are pictures stay as they are."
+                : "On Android 11 this works together with one of the fonts above, not with Instagram's or "
+                + "your phone's.", 13, p.sub, Typeface.DEFAULT);
+        note.setPadding(dp(20), dp(10), dp(20), dp(4));
+        card.addView(note);
+        rows.put(LookSettings.EMOJI, card);
+        markEmoji();
+        list.addView(card, cardLp(18));
+    }
+
+    private void markEmoji() {
+        int chosen = v(LookSettings.EMOJI);
+        for (int i = 0; i < emojiTicks.length; i++) {
+            if (emojiTicks[i] == null) continue;
+            String file = i == LookSettings.EMOJI_FILE ? LookFonts.pickedEmojiName(activity) : null;
+            emojiSamples[i].setText(i == LookSettings.EMOJI_PHONE ? Tr.t("Follows Android")
+                    : file == null ? ".ttf or .otf" : file);
+            emojiTicks[i].setVisibility(i == chosen ? View.VISIBLE : View.INVISIBLE);
+            View row = (View) emojiTicks[i].getParent();
+            row.setContentDescription(Tr.f("%s emoji", Tr.t(LookSettings.EMOJI_NAMES[i])));
+            row.setSelected(i == chosen);
+        }
+    }
+
+    private void pickEmoji(int index) {
+        if (applying) return;
+        if (index == LookSettings.EMOJI_FILE && (v(LookSettings.EMOJI) == index
+                || LookFonts.pickedEmojiName(activity) == null)) {
+            // A new file: the first one, or another one when a file is already the choice.
+            LookFonts.pickEmoji(activity, () -> {
+                if (closing) return;
+                if (read(LookSettings.EMOJI) == index) {
+                    // Another file for the same choice is no change to apply.
+                    Toast.makeText(activity, Tr.t("The new emoji show from the next start."), Toast.LENGTH_LONG).show();
+                }
+                put(LookSettings.EMOJI, index);
+                markEmoji();
+            });
+            return;
+        }
+        put(LookSettings.EMOJI, index);
+        markEmoji();
     }
 
     private String fontSample(int index) {
@@ -1694,10 +1773,10 @@ final class LookStudio extends StudioBase {
     /** The title's line and the Apply button, from the draft. */
     private void updateStatus() {
         int count = changes();
-        subtitle.setText(count == 0 ? Tr.t("Colors, shapes and type for all of Instagram")
+        Fluid.setWords(subtitle, count == 0 ? Tr.t("Colors, shapes and type for all of Instagram")
                 : Tr.n(count, "1 change not applied yet", "%s changes not applied yet"));
-        if (applying) apply.setText(Tr.t("Applying..."));
-        else apply.setText(count == 0 ? Tr.t("Applied") : Tr.n(count, "Apply 1 change", "Apply %s changes"));
+        if (applying) Fluid.setWords(apply, Tr.t("Applying..."));
+        else Fluid.setWords(apply, count == 0 ? Tr.t("Applied") : Tr.n(count, "Apply 1 change", "Apply %s changes"));
         apply.setContentDescription(Tr.t(count == 0 && !applying ? "Applied, nothing to apply" : null));
         apply.setTextColor(count == 0 ? p.sub : Color.WHITE);
         apply.setBackground(Fluid.pill(count == 0 ? p.idle : p.accent));
@@ -2363,6 +2442,7 @@ final class LookStudio extends StudioBase {
         settingText = false;
         textSizeSlider.setValue(v(LookSettings.TEXT_SIZE));
         markFonts();
+        markEmoji();
         tintSlider.setValue(v(LookSettings.TINT));
         postCornerSlider.setValue(v(LookSettings.POST_CORNERS));
         strengthSlider.setValue(v(LookSettings.GLOW_STRENGTH));

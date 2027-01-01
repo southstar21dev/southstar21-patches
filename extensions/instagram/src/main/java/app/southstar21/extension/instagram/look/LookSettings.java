@@ -113,6 +113,14 @@ public final class LookSettings {
             true, FONT_NAMES, null, FONT_INSTAGRAM)
             .help("Replaces the font in every part of Instagram. Your phone's follows the system font. From a "
                     + "file takes a .ttf or .otf you pick. Text that Instagram draws as a picture stays as it is.");
+    public static final String[] EMOJI_NAMES = {"Your phone's", "From a file"};
+    public static final int EMOJI_PHONE = 0;
+    public static final int EMOJI_FILE = 1;
+    public static final ChoiceSetting EMOJI = new ChoiceSetting("look_emoji", "Emoji", "The style of every emoji.",
+            true, EMOJI_NAMES, null, EMOJI_PHONE)
+            .help("Shows emoji in the style of an emoji font you pick, a .ttf or .otf file. Everyone else still "
+                    + "sees their own. Emoji the font doesn't have stay as your phone draws them, and so do "
+                    + "stickers and emoji that are pictures.");
     public static final IntSetting TEXT_SIZE = new IntSetting("look_text_size", "Text size",
             "Instagram's is 100%.", true, 85, 130, "%", () -> 100)
             .help("Scales the text across Instagram once, as it starts.");
@@ -211,7 +219,7 @@ public final class LookSettings {
          * stories are live hooks, so they are left out: changing only them needs no new table.
          */
         public String key() {
-            return "v5-" + style + "-" + Integer.toHexString(accent) + "-" + dark + "-" + light + "-" + tint + "-"
+            return "v6-" + style + "-" + Integer.toHexString(accent) + "-" + dark + "-" + light + "-" + tint + "-"
                     + (rings ? 1 : 0) + (bubbles ? 1 : 0) + (badges ? 1 : 0) + (heart ? 1 : 0) + (icons ? 1 : 0) + "-"
                     + corners + "-" + ringWidth + "-" + buttons + "-" + (thickStoryBar ? 1 : 0);
         }
@@ -261,6 +269,10 @@ public final class LookSettings {
 
     public static int font() {
         return Yields.yields(Yields.Part.FONT) ? FONT_INSTAGRAM : FONT.get();
+    }
+
+    public static int emoji() {
+        return Yields.yields(Yields.Part.EMOJI) || !EmojiFont.worksWith(font()) ? EMOJI_PHONE : EMOJI.get();
     }
 
     public static int header() {

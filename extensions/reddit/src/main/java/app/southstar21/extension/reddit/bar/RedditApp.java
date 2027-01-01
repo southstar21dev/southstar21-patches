@@ -4,18 +4,23 @@ import android.app.Activity;
 import android.content.Context;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 
 import app.southstar21.extension.reddit.BuildConfig;
 import app.southstar21.extension.reddit.compat.Compatibility;
 import app.southstar21.extension.shared.bar.BarApp;
+import app.southstar21.extension.shared.bar.BarSide;
 import app.southstar21.extension.shared.bar.BarTab;
+import app.southstar21.extension.shared.bar.Setting;
 import app.southstar21.extension.shared.community.CommunityApp;
 import app.southstar21.extension.shared.menu.MenuApp;
 import app.southstar21.extension.shared.menu.MenuCommunity;
 import app.southstar21.extension.shared.menu.MenuRow;
 import app.southstar21.extension.shared.menu.Overlap;
+import app.southstar21.extension.shared.menu.Partner;
 import app.southstar21.extension.shared.menu.PatchesMenu;
+import app.southstar21.extension.shared.settings.Tr;
 
 /** Reddit, as the bar kit and the settings menu know it. */
 public final class RedditApp extends BarApp {
@@ -23,7 +28,18 @@ public final class RedditApp extends BarApp {
     public static final MenuApp MENU = new MenuApp(INSTANCE, BuildConfig.PATCHES_VERSION) {
         @Override
         protected CommunityApp community() {
-            return new MenuCommunity(this, "reddit").looksFor("Morphe Patches", Compatibility::changed); // i18n: skip
+            return new MenuCommunity(this, "reddit").looksFor("Morphe Patches", Compatibility::morpheChanged) // i18n: skip
+                    .looksFor("bin0culars", Compatibility::binocularsChanged); // i18n: skip
+        }
+
+        @Override
+        public String stopped() {
+            return BarHooks.gaveUp();
+        }
+
+        @Override
+        public boolean rests() {
+            return CrashGuard.line() != null;
         }
 
         @Override
@@ -32,8 +48,17 @@ public final class RedditApp extends BarApp {
         }
 
         @Override
-        public String checkedWith() {
-            return Compatibility.CHECKED_WITH;
+        public List<Partner> partners() {
+            return Arrays.asList(Partner.of(Partner.MORPHE)
+                            .installed(Compatibility::morpheInstalled)
+                            .opens(Compatibility::openMorphe),
+                    Partner.of(Partner.BINOCULARS)
+                            .installed(Compatibility::binocularsInstalled));
+        }
+
+        @Override
+        public String patchSets() {
+            return Compatibility.APP;
         }
 
         @Override
@@ -66,6 +91,21 @@ public final class RedditApp extends BarApp {
     @Override
     public List<BarTab> previewTabs(Activity activity) {
         return TabIcons.preview(activity);
+    }
+
+    @Override
+    public List<Setting> ownBehavior() {
+        List<Setting> own = new ArrayList<>();
+        if (SearchButton.isIncluded()) own.add(SearchButton.ON);
+        if (PageSide.isIncluded()) own.add(PageSide.ON);
+        own.add(SidebarOpener.HOLD_HOME);
+        own.add(Avatar.PLAIN);
+        return own;
+    }
+
+    @Override
+    public BarSide previewSide(Activity activity) {
+        return SearchButton.isIncluded() && SearchButton.ON.get() ? SearchButton.side(activity) : null;
     }
 
     /** Reddit has a theme setting of its own: the color of its bar tells. */

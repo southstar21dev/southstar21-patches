@@ -78,7 +78,12 @@ final class AlbumArt {
             scaleCover(open, song, glass);
             SpinningCover.apply(activity, root, cover, thumbnail, open, thumbnail != null && drawnByOthers(thumbnail),
                     relayout);
-
+            CoverLight.apply(activity, root, cover, thumbnail, song && playerAlpha > 0f,
+                    Math.max(0f, 2f * open - 1f) * (1f - FullScreenArt.amount(scrimRef.get())));
+            CoverQuality.apply(root, cover, song && playerAlpha > 0f ? Math.max(0f, 2f * open - 1f) : 0f);
+            ButtonGround.apply(PlayerTweaksPatch.actionBar.get(), open > 0f);
+            ActionGap.apply(PlayerTweaksPatch.actionBar.get(), open);
+            SongCounts.apply(root, open);
             boolean changed = false;
             if (relayout) {
                 // YouTube Music's own mini player: the space for the art follows its size, or
@@ -91,6 +96,7 @@ final class AlbumArt {
                 QueueCovers.apply(root);
                 SaveButton.apply(root);
                 PlaybackSpeed.apply(activity, root);
+                TitleHold.apply(root);
             }
             return changed;
         } catch (Throwable t) {
@@ -206,6 +212,21 @@ final class AlbumArt {
 
     private static int clamp(int index, int length) {
         return index < 0 || index >= length ? (length > 1 ? 1 : 0) : index;
+    }
+
+    /**
+     * For a view of the full player whose height was just changed. YouTube Music places the title, the
+     * buttons and the seek bar by the heights they had before the layout it's in, so it takes a second
+     * one to follow; a paused player wouldn't get one.
+     */
+    static void layOutAgain(View view) {
+        view.addOnLayoutChangeListener(new View.OnLayoutChangeListener() {
+            @Override
+            public void onLayoutChange(View v, int l, int t, int r, int b, int ol, int ot, int or, int ob) {
+                v.removeOnLayoutChangeListener(this);
+                v.post(v::requestLayout);
+            }
+        });
     }
 
     static View find(View root, int id) {

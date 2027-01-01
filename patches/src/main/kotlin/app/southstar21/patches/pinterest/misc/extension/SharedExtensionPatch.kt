@@ -26,6 +26,7 @@ import app.southstar21.patches.pinterest.shared.ScrollSlideFingerprint
 import app.southstar21.patches.pinterest.shared.SettingsPageViewCreatedFingerprint
 import app.southstar21.patches.pinterest.shared.hasString
 import app.southstar21.patches.pinterest.shared.placesBoardBanner
+import com.android.tools.smali.dexlib2.AccessFlags
 import com.android.tools.smali.dexlib2.Opcode
 import com.android.tools.smali.dexlib2.iface.Method
 import com.android.tools.smali.dexlib2.iface.instruction.FiveRegisterInstruction
@@ -37,6 +38,8 @@ import com.android.tools.smali.dexlib2.iface.reference.FieldReference
 import com.android.tools.smali.dexlib2.iface.reference.MethodReference
 
 private const val HOOKS_CLASS = "Lapp/southstar21/extension/pinterest/PinterestHooks;"
+private const val RECYCLER_VIEW = "Landroidx/recyclerview/widget/RecyclerView;"
+private const val STAGGERED_GRID = "Landroidx/recyclerview/widget/StaggeredGridLayoutManager;"
 
 /**
  * Bundles the Pinterest extension (extensions/pinterest) into the app and calls it from the main
@@ -142,6 +145,28 @@ val pinterestSharedExtensionPatch = bytecodePatch {
                     "v${call.registerG} }, $HOOKS_CLASS->setListPadding(Landroid/view/View;IIII)V",
             )
         }
+
+        // Moves a list's rows as its own layout manager does, which the grid's also notes down for each column.
+        // Nothing hears of it as a scroll.
+        val list = classDefBy(RECYCLER_VIEW)
+        val manager = classDefBy(STAGGERED_GRID).superclass ?: throw PatchException("The grid's layout manager has no base")
+        val offset = classDefBy(manager).methods.singleOrNull { method ->
+            method.returnType == "V" && method.parameterTypes.map { it.toString() } == listOf("I") &&
+                method.implementation?.instructions?.any { it.calls("offsetTopAndBottom") } == true
+        } ?: throw PatchException("A layout manager doesn't move its rows in one place")
+        val field = list.fields.singleOrNull { it.type == manager && !AccessFlags.STATIC.isSet(it.accessFlags) }
+            ?: throw PatchException("A list doesn't keep its layout manager in one place")
+        mutableClassDefBy(HOOKS_CLASS).methods.single { it.name == "offsetRows" }.addInstructionsWithLabels(
+            0,
+            """
+                check-cast p0, $RECYCLER_VIEW
+                iget-object p0, p0, $RECYCLER_VIEW->${field.name}:$manager
+                if-eqz p0, :none
+                invoke-virtual { p0, p1 }, $manager->${offset.name}(I)V
+                :none
+                return-void
+            """,
+        )
 
         PageViewCreatedFingerprint.method.addInstruction(
             0,

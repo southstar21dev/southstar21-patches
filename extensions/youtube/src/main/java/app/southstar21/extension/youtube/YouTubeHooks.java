@@ -2,10 +2,14 @@ package app.southstar21.extension.youtube;
 
 import android.app.Activity;
 import android.content.Intent;
+import android.os.Handler;
+import android.os.Looper;
 import android.util.Log;
 
 import app.southstar21.extension.shared.bar.BarKit;
+import app.southstar21.extension.shared.bar.Performance;
 import app.southstar21.extension.shared.community.ThemeLinks;
+import app.southstar21.extension.shared.compat.MorpheExport;
 import app.southstar21.extension.shared.menu.PatchesMenu;
 import app.southstar21.extension.youtube.bar.NavigationBarPatch;
 
@@ -29,6 +33,14 @@ public final class YouTubeHooks {
     public static void onMainActivityCreate(Activity activity) {
         start("Settings", () -> BarKit.init(activity, YouTubeApp.INSTANCE));
         start("Navigation bar", () -> NavigationBarPatch.decide(activity));
+        // The bar is watched for from the start: on a slow phone YouTube draws its own for seconds before
+        // the window is told of the focus, and one made anew for a theme, which keeps its window, isn't
+        // told at all. Later, as there are no views yet.
+        new Handler(Looper.getMainLooper()).post(() -> {
+            if (!activity.isFinishing() && !activity.isDestroyed() && activity.getWindow().peekDecorView() != null) {
+                start("Navigation bar", () -> NavigationBarPatch.onMainActivityReady(activity));
+            }
+        });
     }
 
     /** Called when the main screen gets or loses focus: its views are there by then. */
@@ -38,6 +50,9 @@ public final class YouTubeHooks {
         if (welcomed) return;
         welcomed = true;
         start("Settings menu", () -> PatchesMenu.afterRestart(activity, YouTubeApp.MENU));
+        start("Settings export", () -> MorpheExport.start( // i18n: skip
+                "app.morphe.extension.youtube.settings.Settings", MorpheExport.SETTINGS,
+                YouTubeApp.INSTANCE.settings(activity.getApplicationContext()), Performance.types()));
     }
 
     /**

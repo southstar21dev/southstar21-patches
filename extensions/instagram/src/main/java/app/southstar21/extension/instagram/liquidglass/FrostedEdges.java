@@ -63,6 +63,7 @@ final class FrostedEdges implements ViewTreeObserver.OnPreDrawListener {
     private long lastScan;
     private int forced = 3;
     private boolean wasShown;
+    private final FrameHold hold = new FrameHold();
 
     private FrostedEdges(Activity activity) {
         this.activity = activity;
@@ -116,7 +117,7 @@ final class FrostedEdges implements ViewTreeObserver.OnPreDrawListener {
                 stopWatching();
                 return true;
             }
-            return !frame();
+            return !hold.hold(frame(), android.view.animation.AnimationUtils.currentAnimationTimeMillis());
         } catch (Throwable t) {
             stop(t);
             stopWatching();
@@ -177,7 +178,7 @@ final class FrostedEdges implements ViewTreeObserver.OnPreDrawListener {
                 && bar.getParent() instanceof FrameLayout && LiquidGlassNavBarPatch.barActive()
                 && LiquidGlassNavBarPatch.SOLID.get() && LiquidGlassNavBarPatch.EXTEND_CONTENT.get()
                 // Pages end above the docked bar.
-                && !NavbarStyle.get().docked();
+                && !NavbarStyle.get().docked() && bar.getRotation() == 0f;
         if (!want) {
             if (bottom != null && bottom.getVisibility() != View.GONE) bottom.setVisibility(View.GONE);
             return false;

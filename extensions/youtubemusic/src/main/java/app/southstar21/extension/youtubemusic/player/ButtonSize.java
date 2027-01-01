@@ -30,7 +30,7 @@ final class ButtonSize {
     static void apply(View root) {
         float scale = scale();
         if (scale == 1f && sized.isEmpty()) return;
-        boolean glass = LiquidGlassNavBarPatch.active();
+        boolean glass = LiquidGlassNavBarPatch.glassPlayer();
         View row = AlbumArt.find(root, PlayerTweaksPatch.controlsId);
         if (!(row instanceof ViewGroup)) return;
         ViewGroup buttons = (ViewGroup) row;

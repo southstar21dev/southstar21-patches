@@ -28,6 +28,8 @@ final class ExpressiveLayout {
     float foldedMost;
     /** The bar's own ends. */
     float left, right;
+    /** What the docked bar leaves free of tabs at its right end, in px (set before {@link #set}). */
+    float dockedRoom;
     /** Per tab: its slot or tile, its icon's center, how much of it shows and how selected it is. */
     float[] tabLeft = new float[0], tabRight = new float[0], icon = new float[0], alpha = new float[0],
             on = new float[0];
@@ -263,7 +265,7 @@ final class ExpressiveLayout {
         left = center - available / 2f;
         right = center + available / 2f;
         float ends = tabInsetDp(DOCKED) * density;
-        float slot = (available - 2 * ends) / count;
+        float slot = (available - dockedRoom - 2 * ends) / count;
         for (int i = 0; i < count; i++) {
             tabLeft[i] = left + ends + slot * i;
             tabRight[i] = tabLeft[i] + slot;

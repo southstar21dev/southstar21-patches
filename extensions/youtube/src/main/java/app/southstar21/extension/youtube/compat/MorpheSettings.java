@@ -1,5 +1,7 @@
 package app.southstar21.extension.youtube.compat;
 
+import android.app.Activity;
+import android.content.Context;
 import android.util.Log;
 
 import java.lang.reflect.Method;
@@ -45,6 +47,20 @@ final class MorpheSettings {
         }
     }
 
+    /** Opens their settings screen, as their own button does; false when it couldn't. */
+    static boolean open(Activity activity) {
+        try {
+            Method open = Class.forName("app.morphe.extension.youtube.settings.YouTubeActivityHook")
+                    .getDeclaredMethod("openSettings", Context.class, String.class);
+            open.setAccessible(true);
+            open.invoke(null, activity, null);
+            return true;
+        } catch (Throwable t) {
+            Log.w(YouTubeHooks.TAG, "Morphe Patches' settings couldn't be opened", t);
+            return false;
+        }
+    }
+
     private static Object find(String key) throws Exception {
         look();
         return fromPath == null ? null : fromPath.invoke(null, key);
@@ -60,6 +76,8 @@ final class MorpheSettings {
             get = setting.getMethod("get");
             save = setting.getMethod("save", Object.class);
             fromPath = setting.getMethod("getSettingFromPath", String.class);
+        } catch (ClassNotFoundException notThere) {
+            // No Morphe Patches in this app, which is fine.
         } catch (Throwable t) {
             Log.w(YouTubeHooks.TAG, "Morphe Patches' settings can't be read", t);
         }

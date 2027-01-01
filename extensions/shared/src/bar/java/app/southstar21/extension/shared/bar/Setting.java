@@ -1,5 +1,8 @@
 package app.southstar21.extension.shared.bar;
 
+import android.app.Activity;
+import android.view.View;
+
 /**
  * A value of the bar that the user can change, for the app's menu, kept in its preferences
  * ({@link BarApp#settings}).
@@ -46,6 +49,26 @@ public abstract class Setting {
     public <T extends Setting> T help(String text) {
         this.help = text;
         return (T) this;
+    }
+
+    /** Makes the moving picture of a setting. */
+    public interface Preview {
+        View of(Activity activity, boolean dark);
+    }
+
+    /** What the "?" sheet acts the setting out with, an {@link OptionDemo} say, or null for words only. */
+    public Preview preview;
+
+    /** Adds a moving picture to the setting's "?" sheet. Without {@link #help} the sheet has the summary under it. */
+    @SuppressWarnings("unchecked")
+    public <T extends Setting> T preview(Preview preview) {
+        this.preview = preview;
+        return (T) this;
+    }
+
+    /** What the "?" sheet says, or null for a setting without a "?". */
+    public String explained() {
+        return help != null && !help.isEmpty() ? help : preview != null ? summary : null;
     }
 
     /** A caution shown on the setting's row while {@link #cautionWhen} holds, or null for none. */

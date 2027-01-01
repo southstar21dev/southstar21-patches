@@ -22,7 +22,7 @@ public final class TestPreferences implements SharedPreferences {
     static class TestApp extends BarApp {
         final char letter;
         final String name;
-        boolean yields;
+        boolean yields, expressive = true;
 
         TestApp(char letter, String name) {
             this.letter = letter;
@@ -45,6 +45,11 @@ public final class TestPreferences implements SharedPreferences {
         }
 
         @Override
+        public boolean expressive() {
+            return expressive;
+        }
+
+        @Override
         public boolean glassYields() {
             return yields;
         }
@@ -53,6 +58,10 @@ public final class TestPreferences implements SharedPreferences {
     /** Fresh, empty preferences for the kit, in a Reddit of its own. */
     public static TestPreferences install() {
         return install(new TestApp('R', "Reddit"));
+    }
+
+    static TestPreferences empty() {
+        return new TestPreferences();
     }
 
     static TestPreferences install(BarApp app) {

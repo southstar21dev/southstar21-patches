@@ -6,6 +6,7 @@ import android.content.SharedPreferences;
 import android.graphics.RectF;
 import android.os.Handler;
 import android.os.Looper;
+import android.os.SystemClock;
 
 import java.util.Collections;
 import java.util.List;
@@ -13,6 +14,7 @@ import java.util.Map;
 
 import app.southstar21.extension.shared.bar.BarTab;
 import app.southstar21.extension.shared.bar.FloatingBar;
+import app.southstar21.extension.x.compat.PikoTabs;
 
 /**
  * Our bar in one of X's activities. X takes the place it stands in away with every page that has no bar and makes
@@ -79,7 +81,7 @@ final class LiveBar implements FloatingBar.Listener {
             tabs = looks.of(now.tabs);
             bar.setTabs(tabs);
         }
-        for (XTab tab : now.tabs) if (tab.tab.equals(now.selected)) bar.select(tab.id);
+        selectOpen();
         if (recolored) {
             bar.refresh();
             PostButton.dress(activity);
@@ -87,6 +89,18 @@ final class LiveBar implements FloatingBar.Listener {
         if (place != null) place.strip.show(now.above);
         button();
         follow();
+    }
+
+    /** X has other pages over its tab than before. */
+    void openTab() {
+        if (state != null && bar != null) hook("Showing the open tab", this::selectOpen);
+    }
+
+    /** The shortcut that is open over X's tab, or else that tab. */
+    private void selectOpen() {
+        int open = NavBar.PAGES.open(looks.shortcuts());
+        if (open >= 0) bar.select(state.tabs.get(open).id);
+        else for (XTab tab : state.tabs) if (tab.tab.equals(state.selected)) bar.select(tab.id);
     }
 
     /** Other badges on the tabs that are there. */
@@ -100,6 +114,7 @@ final class LiveBar implements FloatingBar.Listener {
         MAIN.removeCallbacks(dress);
         backdrop.leave();
         follower.leave();
+        ReplyBox.whole();
         if (bar != null) bar.detach();
     }
 
@@ -119,6 +134,7 @@ final class LiveBar implements FloatingBar.Listener {
             backdrop.leave();
             // A page without a bar has its button where X puts it.
             follower.leave();
+            ReplyBox.whole();
         });
     }
 
@@ -131,6 +147,7 @@ final class LiveBar implements FloatingBar.Listener {
             backdrop.beforeFrame(own, here.moved);
             if (takesButton()) follower.follow(here, bar.side(buttonAt), buttonAt);
             else follower.leave();
+            ReplyBox.follow(here, bar);
         } catch (Throwable t) {
             NavBar.stopped("Following the page", t);
         }
@@ -165,6 +182,7 @@ final class LiveBar implements FloatingBar.Listener {
 
     private void readSettings() {
         buttonWanted = PostButton.IN_BAR.get();
+        ReplyBox.readSettings();
         button();
         follow();
         // Shrunk for a setting that may be off now.
@@ -177,8 +195,18 @@ final class LiveBar implements FloatingBar.Listener {
     public void onTab(BarTab tab) {
         hook("Opening a tab", () -> {
             XTab of = find(tab);
-            if (of != null) state.click.invoke(of.tab);
+            if (of == null) return;
+            NavBar.PAGES.tapped(PikoTabs.icon(of.tab), SystemClock.uptimeMillis());
+            state.click.invoke(of.tab);
         });
+    }
+
+    /** The open tab goes back to its start, as X has it. A shortcut's page would only open over itself once more. */
+    @Override
+    public void onReselect(BarTab tab) {
+        XTab of = find(tab);
+        Object shortcut = of == null ? null : PikoTabs.icon(of.tab);
+        if (shortcut == null || !NavBar.PAGES.onTop(shortcut)) onTab(tab);
     }
 
     @Override

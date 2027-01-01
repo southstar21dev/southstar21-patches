@@ -35,6 +35,9 @@ public final class FontPick extends Fragment {
     private static final String FRAGMENT_TAG = "southstar21_look_font_pick";
     private static final int REQUEST = 0x4c46;
     private static final long MAX_BYTES = 20L * 1024 * 1024;
+    /** Emoji fonts hold pictures, so they are larger. */
+    private static final long MAX_EMOJI_BYTES = 80L * 1024 * 1024;
+    private static final String EMOJI = "emoji";
     private static final Handler MAIN = new Handler(Looper.getMainLooper());
 
     /** The studio's callback and the activity it lives in, while a request is open. */
@@ -47,7 +50,8 @@ public final class FontPick extends Fragment {
     public FontPick() {
     }
 
-    static void start(Activity activity, Runnable onPicked) {
+    /** Asks for a font for text, or with [emoji] for one that has emoji. */
+    static void start(Activity activity, boolean emoji, Runnable onPicked) {
         try {
             FragmentManager fm = activity.getFragmentManager();
             Fragment old = fm.findFragmentByTag(FRAGMENT_TAG);
@@ -58,7 +62,12 @@ public final class FontPick extends Fragment {
             FragmentTransaction tx = fm.beginTransaction();
             // One left over from a request a restarted process can't answer any more.
             if (old != null) tx.remove(old);
-            tx.add(new FontPick(), FRAGMENT_TAG).commitAllowingStateLoss();
+            FontPick pick = new FontPick();
+            // Kept with the fragment, so the answer is known for what it is after a restart too.
+            android.os.Bundle args = new android.os.Bundle();
+            args.putBoolean(EMOJI, emoji);
+            pick.setArguments(args);
+            tx.add(pick, FRAGMENT_TAG).commitAllowingStateLoss();
         } catch (Throwable t) {
             asking = false;
             Log.w(TAG, "Fonts: the file picker could not start: " + t);
@@ -92,6 +101,7 @@ public final class FontPick extends Fragment {
         Uri uri = resultCode == Activity.RESULT_OK && data != null ? data.getData() : null;
         Runnable done = pending;
         Activity asker = owner == null ? null : owner.get();
+        boolean emoji = getArguments() != null && getArguments().getBoolean(EMOJI);
         pending = null;
         owner = null;
         remove();
@@ -100,31 +110,34 @@ public final class FontPick extends Fragment {
         Background.runLong(() -> {
             int answer;
             try {
-                answer = save(context, uri);
+                answer = save(context, uri, emoji);
             } catch (Throwable e) {
                 Log.w(TAG, "Fonts: copying the picked file failed: " + e);
                 answer = 2;
             }
             final int result = answer;
-            MAIN.post(() -> finish(context, result, done, asker));
+            MAIN.post(() -> finish(context, result, emoji, done, asker));
         });
     }
 
-    private static void finish(Context context, int result, Runnable done, Activity asker) {
+    private static void finish(Context context, int result, boolean emoji, Runnable done, Activity asker) {
         Background.assertMain("FontPick.finish");
         try {
             if (result != 0) {
                 Toast.makeText(context, Tr.t(result == 1 ? "That file is not a font Android can use."
-                        : result == 3 ? "That file is over 20 MB, more than Look takes for a font."
+                        : result == 3 ? emoji ? "That file is over 80 MB, more than Look takes for an emoji font."
+                        : "That file is over 20 MB, more than Look takes for a font."
+                        : result == 4 ? "That font has no emoji Android can use."
                         : "Could not read that file."), Toast.LENGTH_LONG).show();
                 return;
             }
-            LookFonts.forgetPicked();
+            if (!emoji) LookFonts.forgetPicked();
             if (done != null && asker != null && !asker.isFinishing() && !asker.isDestroyed()) {
                 done.run();
             } else {
                 // The studio that asked is gone: the picked file becomes the font for the next start.
-                LookSettings.FONT.set(LookSettings.FONT_FILE);
+                if (emoji) LookSettings.EMOJI.set(LookSettings.EMOJI_FILE);
+                else LookSettings.FONT.set(LookSettings.FONT_FILE);
             }
         } catch (Throwable t) {
             Log.w(TAG, "Fonts: the picked file could not be used: " + t);
@@ -143,10 +156,11 @@ public final class FontPick extends Fragment {
 
     /**
      * Copies the file into the app's files folder and checks Android accepts it as a font. Blocks.
-     * 0 when it is saved, 1 when it is not a font Android can use, 3 when it is too large.
+     * 0 when it is saved, 1 when it is not a font Android can use, 3 when it is too large, 4 when it
+     * was asked for emoji and has none.
      */
-    private static int save(Context context, Uri uri) throws IOException {
-        File target = FontBuild.pickedFile(context);
+    private static int save(Context context, Uri uri, boolean emoji) throws IOException {
+        File target = emoji ? EmojiFont.file(context) : FontBuild.pickedFile(context);
         File tmp = File.createTempFile(target.getName(), ".part", target.getParentFile());
         try {
             try (InputStream in = context.getContentResolver().openInputStream(uri);
@@ -157,7 +171,7 @@ public final class FontPick extends Fragment {
                 int n;
                 while ((n = in.read(buf)) > 0) {
                     total += n;
-                    if (total > MAX_BYTES) return 3;
+                    if (total > (emoji ? MAX_EMOJI_BYTES : MAX_BYTES)) return 3;
                     out.write(buf, 0, n);
                 }
                 out.getFD().sync();
@@ -167,6 +181,12 @@ public final class FontPick extends Fragment {
                 new android.graphics.fonts.Font.Builder(tmp).build();
             } catch (Throwable t) {
                 return 1;
+            }
+            if (emoji) {
+                if (!EmojiFont.hasEmoji(tmp)) return 4;
+                if (!tmp.renameTo(target)) return 2;
+                FontFetch.writeSynced(EmojiFont.nameFile(context), displayName(context, uri).getBytes("UTF-8"));
+                return 0;
             }
             if (!tmp.renameTo(target)) return 1;
             // The old font's copy with Instagram's line height goes with it, and the new one's is

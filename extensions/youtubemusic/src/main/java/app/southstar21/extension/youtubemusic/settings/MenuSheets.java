@@ -9,6 +9,7 @@ import android.view.ViewGroup;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 
+import app.southstar21.extension.shared.settings.Dims;
 import app.southstar21.extension.shared.settings.BottomSheet;
 import app.southstar21.extension.shared.settings.Fluid;
 import app.southstar21.extension.shared.settings.Tr;
@@ -89,8 +90,7 @@ final class MenuSheets {
 
     /** {@link #languageLabel} with the flag of the language it shows, for the Language row. */
     String languageLabelWithFlag(String choice) {
-        String flag = Tr.flag(languageCode(choice));
-        return flag.isEmpty() ? languageLabel(choice) : flag + "  " + languageLabel(choice);
+        return Dims.withFlag(languageCode(choice), languageLabel(choice));
     }
 
     /**

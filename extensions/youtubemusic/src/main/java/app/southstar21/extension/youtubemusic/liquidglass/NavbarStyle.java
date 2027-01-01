@@ -4,6 +4,7 @@ import android.graphics.Color;
 
 import java.util.Map;
 
+import app.southstar21.extension.shared.bar.BarLook;
 import app.southstar21.extension.youtubemusic.settings.Settings;
 
 /**
@@ -54,6 +55,8 @@ final class NavbarStyle {
     /** The glass bar above the docked player, and its progress ring ({@link GlassLook#RING_RED} and so on). */
     final int songHeightDp;
     final int ring;
+    /** The solid or Expressive bar's colors and sizes while one of those is the style ({@link KitBar}), else null. */
+    final BarLook flat;
     /** Null for the settings menu's choice; a draft has its own. */
     private final Boolean lightweightOverride;
 
@@ -90,6 +93,45 @@ final class NavbarStyle {
         ring = look.get(GlassLook.RING);
         Integer light = look.get(GlassLook.LIGHTWEIGHT);
         lightweightOverride = light == null ? null : light != 0;
+        flat = null;
+    }
+
+    /** The song bar at the size the bar is designed for. */
+    private static final int FLAT_SONG_HEIGHT_DP = 56;
+
+    /** With the solid or an Expressive bar: its sizes, and nothing of the glass. */
+    private NavbarStyle(BarLook flat, Map<String, Integer> look) {
+        this.flat = flat;
+        blurDp = look.get(GlassLook.BLUR);
+        refraction = vibrancy = edgeClarity = shadow = selectionShade = edgeColors = 0f;
+        opacity = 1f;
+        roundness = flat.round;
+        bottomBlur = flat.frostedEdge;
+        edgeOnly = flat.edgeOnly;
+        heightDp = flat.heightDp;
+        bottomGapDp = flat.gapDp;
+        sideMarginDp = tabInsetDp = 12;
+        selectionWidthDp = selectionInsetDp = 0;
+        dropScale = 1f;
+        southstar21 = false;
+        haptics = false;
+        songHeightDp = songHeight(flat.size);
+        ring = look.get(GlassLook.RING);
+        lightweightOverride = true;
+    }
+
+    /** The narrowest song bar beside a solid or Expressive bar, where the screen has room for it. */
+    private static final int FLAT_SONG_WIDTH_DP = 344, FLAT_SONG_SIDE_DP = 12;
+
+    /** How far that song bar goes past each end of the bar's row, {@code row} px wide, on a screen of {@code screen} px. */
+    static int songPast(int row, int screen, float density) {
+        int wanted = Math.min(Math.round(FLAT_SONG_WIDTH_DP * density), screen - 2 * Math.round(FLAT_SONG_SIDE_DP * density));
+        return Math.max(0, (wanted - row) / 2);
+    }
+
+    /** Never lower than its 48dp buttons, whatever {@code size} (1 as designed) the bar has. */
+    static int songHeight(float size) {
+        return Math.max(48, Math.round(FLAT_SONG_HEIGHT_DP * size));
     }
 
     /** A look that isn't the stored one: a draft's or a picture's. */
@@ -103,18 +145,33 @@ final class NavbarStyle {
     static NavbarStyle get() {
         NavbarStyle style = current;
         if (style == null) {
-            style = new NavbarStyle(GlassLook.stored(), false);
+            style = make(false);
             // Not kept while the preferences can't be read yet: the defaults would stick.
             if (Settings.preferences() != null) current = style;
         }
         return style;
     }
 
+    private static NavbarStyle make(boolean miniPlayer) {
+        BarLook flat = KitBar.look();
+        return flat != null ? new NavbarStyle(flat, GlassLook.stored()) : new NavbarStyle(GlassLook.stored(), miniPlayer);
+    }
+
+    /** The solid or Expressive bar's look while one of those is the style, else null: everything is glass then. */
+    static BarLook flat() {
+        return get().flat;
+    }
+
+    /** Whether Jelly mode may move the glass: there has to be some. */
+    static boolean jelly() {
+        return Settings.jellyMode() && flat() == null;
+    }
+
     /** The mini player's glass: the bar's, on the mini player card. */
     static NavbarStyle miniPlayer() {
         NavbarStyle style = miniPlayer;
         if (style == null) {
-            style = new NavbarStyle(GlassLook.stored(), true);
+            style = make(true);
             if (Settings.preferences() != null) miniPlayer = style;
         }
         return style;

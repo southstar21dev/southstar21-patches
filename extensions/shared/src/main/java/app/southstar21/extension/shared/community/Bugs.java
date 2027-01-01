@@ -188,14 +188,9 @@ final class Bugs {
         return sending;
     }
 
-    /**
-     * A path for the install's own reports. Its id goes in {@link Api#INSTALL_HEADER}, never in
-     * the URL, once the server has said it reads it there; until then in the query too, as before.
-     */
+    /** A call about the install's own reports. Its id goes in {@link Api#INSTALL_HEADER}, never in the URL. */
     private static Object own(String method, String path) throws Api.Failure {
-        String install = Api.install();
-        if (!Api.installHeaderRead()) path += (path.contains("?") ? "&" : "?") + "install=" + Api.q(install);
-        return Json.plain(Api.call(method, path, null, true, install));
+        return Json.plain(Api.call(method, path, null, true, Api.install()));
     }
 
     /** Your reports, newest first: this install's, and your account's if you're signed in. */
@@ -209,7 +204,6 @@ final class Bugs {
 
     private static List<Report> listNow() throws Api.Failure {
         Map<String, Object> o = Json.map(own("GET", "/api/community/bugs" + ofThisApp(null)));
-        if (Json.yes(o, "installHeader")) Api.markInstallHeaderRead();
         return reports(o.get("items"));
     }
 

@@ -6,6 +6,7 @@ import static app.southstar21.extension.shared.liquidglass.Melt.smooth;
 
 import android.annotation.SuppressLint;
 import android.content.Context;
+import android.os.Build;
 import android.graphics.Canvas;
 import android.graphics.LinearGradient;
 import android.graphics.Matrix;
@@ -23,7 +24,6 @@ import app.southstar21.extension.shared.liquidglass.Goo;
 import app.southstar21.extension.shared.liquidglass.GooPath;
 import app.southstar21.extension.shared.liquidglass.Jelly;
 import app.southstar21.extension.shared.liquidglass.Melt;
-import app.southstar21.extension.youtubemusic.settings.Settings;
 
 /**
  * The player's three buttons in Jelly mode, while they are pressed or melt together as the player
@@ -101,7 +101,7 @@ final class ButtonJelly {
     boolean page(float progress, ViewGroup row, Context context) {
         boolean ends = progress <= 0.02f || progress >= 0.999f;
         if (ends || page <= 0.02f || page >= 0.999f) {
-            opens = Jelly.allowed(context, Settings.jellyMode());
+            opens = Jelly.allowed(context, NavbarStyle.jelly());
         }
         // Down with Jelly mode still off, or resting: ready as one drop after all.
         if (opens && page <= 0.02f && !ends && !melt.waiting()) melt.page(0f, false, true, false);
@@ -116,7 +116,7 @@ final class ButtonJelly {
 
     /** A button is pressed; false if it's to move as without Jelly mode. */
     boolean press(JellyGlass.Drop drop, ViewGroup row) {
-        if (!drops[ButtonMelt.PLAY].present || !Jelly.allowed(row.getContext(), Settings.jellyMode())) return false;
+        if (!drops[ButtonMelt.PLAY].present || !Jelly.allowed(row.getContext(), NavbarStyle.jelly())) return false;
         for (int i = 0; i < 3; i++) {
             if (drops[i] != drop) continue;
             place();
@@ -166,7 +166,10 @@ final class ButtonJelly {
             // Moved inside the view, which is scaled itself.
             int x = Math.round(-melt.x[i] / size), y = Math.round(-melt.y[i] / size);
             if (v.getScrollX() != x || v.getScrollY() != y) v.scrollTo(x, y);
-            if (v.getTransitionAlpha() != melt.alpha[i]) v.setTransitionAlpha(melt.alpha[i]);
+            // Public from Android 10, which Jelly mode needs anyway (see Jelly.supported).
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q && v.getTransitionAlpha() != melt.alpha[i]) {
+                v.setTransitionAlpha(melt.alpha[i]);
+            }
             light(v, melt.sx[i], melt.sy[i]);
         }
         return moving;
@@ -201,7 +204,7 @@ final class ButtonJelly {
             View v = d.view;
             if (v == null) continue;
             v.scrollTo(0, 0);
-            v.setTransitionAlpha(1f);
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) v.setTransitionAlpha(1f);
             light(v, 1f, 1f);
         }
         if (node != null) node.discardDisplayList();

@@ -109,17 +109,23 @@ public class CompatibilityTest {
 
     @Test
     public void theirSettingsAreFoundForTheClashes() {
-        assertFalse(clash("reels_behind").theirsOn());
         assertFalse(clash("classic_layout").theirsOn());
         assertFalse(clash("reel_space").theirsOn());
-        hush.putRaw("hushgram_glass_tab_bar_reels_behind", true);
         hush.putRaw("hushgram_reel_tab_bar_gap", 8);
-        assertTrue(clash("reels_behind").theirsOn());
         assertTrue(clash("reel_space").theirsOn());
-        // With the Classic layout reels never run behind the bar.
         hush.putRaw("hushgram_tab_bar_layout", "CLASSIC");
         assertTrue(clash("classic_layout").theirsOn());
-        assertFalse(clash("reels_behind").theirsOn());
+    }
+
+    /** Both lift the reels then, and settle it between them (see SharedLift): nothing to turn off. */
+    @Test
+    public void hushGramsLiftIsKnownAndNoClash() {
+        assertFalse(Compatibility.hushGramLiftsReels());
+        hush.putRaw("hushgram_glass_tab_bar_reels_behind", true);
+        assertTrue(Compatibility.hushGramLiftsReels());
+        for (Compatibility.Clash clash : Compatibility.clashes(Compatibility.Source.HUSHGRAM)) assertFalse(clash.id, clash.theirsOn());
+        hush.putRaw("hushgram_paused", true);
+        assertFalse(Compatibility.hushGramLiftsReels());
     }
 
     private static Compatibility.Clash clash(String id) {
@@ -145,5 +151,13 @@ public class CompatibilityTest {
             for (Yields.Yield y : Yields.known(source)) assertTrue(y.id, topics.remove("yield:" + y.id));
         }
         assertEquals("topics nothing uses", new HashSet<>(), topics);
+    }
+
+    /** Only releases someone ran both on: a new target version isn't one until it's written down. */
+    @Test
+    public void thePageNamesTheReleasesTestedOn() {
+        assertEquals("Tested with HushGram 0.0.27 on Instagram 460.", Compatibility.Source.HUSHGRAM.tested());
+        assertEquals("Tested with Piko 3.13.0 and 3.14.0-dev.3 on Instagram 460.", Compatibility.Source.PIKO.tested());
+        assertEquals("458 and 460", Compatibility.noteText("%1$s and %2$s"));
     }
 }

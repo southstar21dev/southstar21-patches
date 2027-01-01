@@ -137,6 +137,8 @@ public final class PinterestBar {
         if (row == null) return tabs;
         for (int i = 0; i < row.getChildCount(); i++) {
             View child = row.getChildAt(i);
+            // One that's gone was hidden by another patch bundle: it isn't in Pinterest's bar either.
+            if (child.getVisibility() == View.GONE) continue;
             // Every tab has a click listener (the bar itself), spacers don't.
             if (child.hasOnClickListeners()) tabs.add(new Tab(kindOf(child), child, i));
         }

@@ -72,6 +72,9 @@ final class AboutPage {
         }
         card.addView(menu.home.homeDivider(false));
         card.addView(menu.home.actionRow("copy", "Copy the versions", "To paste in a bug report", () -> copy(activity)));
+        card.addView(menu.home.homeDivider(false));
+        card.addView(menu.home.actionRow("cup", "Support the patches",
+                "Free for everyone. Say thanks with a coffee on Ko-fi.", () -> browse(activity, Community.KOFI)));
         list.addView(card);
         list.addView(menu.footnote(Tr.f(reports != null
                 ? "Not made by %1$s, nor connected to it. Your settings stay on this phone, except what you share in "

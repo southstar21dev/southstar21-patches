@@ -1,0 +1,4 @@
+# Optional hooks expected on X 12.54.2-prod.01 (version code 312542001): one `<patch>/<hook>: ok|missing` per line.
+# Checked by .github/scripts/check_hooks.sh in the verify workflow.
+# Every other hook of the X patches stops the patch run when it doesn't match.
+Liquid Glass navigation bar/reply box: ok

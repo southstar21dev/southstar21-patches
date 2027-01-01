@@ -404,7 +404,7 @@ public final class MascotPatch {
             if (tabBarId == 0) return BAR_UNKNOWN;
         }
         View bar = activity.findViewById(tabBarId);
-        if (bar == null) return BAR_UNKNOWN;
+        if (bar == null || bar.getRotation() != 0f) return BAR_UNKNOWN;
         if (!bar.isShown() || bar.getWidth() == 0 || bar.getHeight() == 0 || bar.getAlpha() <= 0.05f) return BAR_HIDDEN;
         // Mostly inside the window, as the mascot's own watcher has it: not slid off to the camera.
         View decor = activity.getWindow().getDecorView();

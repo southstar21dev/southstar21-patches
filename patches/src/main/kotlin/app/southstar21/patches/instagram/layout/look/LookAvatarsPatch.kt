@@ -36,14 +36,16 @@ private const val CIRCULAR_IMAGE_VIEW = "Lcom/instagram/common/ui/widget/imagevi
 private const val GRADIENT_SPINNER = "Lcom/instagram/ui/widget/gradientspinner/GradientSpinner;"
 
 /** The avatar's border, and its bitmap drawable (round profile pictures from the image pipeline). */
-private val AVATAR_DRAWABLES = listOf("LX/01pT;", "LX/00Q6;")
+private const val AVATAR_BORDER = "LX/01pT;"
+private const val AVATAR_PICTURE = "LX/00Q6;"
 
 /**
  * Pictures drawn with drawCircle: the picture drawable of Instagram's facepiles (the two pictures of
  * a collab post's header, mutual friends: picture, border and the gap around it), and the image
  * pipeline's circle rounding (the profile tab's picture).
  */
-private val CIRCLE_DRAWABLES = listOf("LX/07ya;", "LX/00Q9;")
+private const val FACEPILE_PICTURE = "LX/07ya;"
+private const val CIRCLE_ROUNDING = "LX/00Q9;"
 
 /**
  * The feed post header's picture without a story ring is a plain image under a mask drawable that
@@ -95,7 +97,7 @@ private const val BUTTON_STYLE = "LX/072g;"
 
 /** Follow buttons that are Views of their own and set their background's corner radius in code. */
 private const val FOLLOW_BUTTON_BASE = "Lcom/instagram/user/follow/FollowButtonBase;"
-private val FOLLOW_BUTTONS = listOf("Lcom/instagram/user/follow/redesign/ui/IgdsFollowButton;")
+private const val IGDS_FOLLOW_BUTTON = "Lcom/instagram/user/follow/redesign/ui/IgdsFollowButton;"
 private const val GRADIENT_DRAWABLE = "Landroid/graphics/drawable/GradientDrawable;"
 
 private const val CANVAS = "Landroid/graphics/Canvas;"
@@ -434,10 +436,8 @@ private class ClipHelper(val owner: String, name: String, val sized: Boolean, va
     val copy = "$owner->$copyName$signature"
 }
 
-private val CLIP_HELPERS = listOf(
-    ClipHelper("LX/0C2C;", "A0d", sized = true, copyName = "lookPictureClip"),
-    ClipHelper("LX/0BTa;", "A0c", sized = false, copyName = "lookPicturePlainClip"),
-)
+private val SIZED_CLIP = ClipHelper("LX/0C2C;", "A0d", sized = true, copyName = "lookPictureClip")
+private val PLAIN_CLIP = ClipHelper("LX/0BTa;", "A0c", sized = false, copyName = "lookPicturePlainClip")
 
 /** How many steps (a size, a click, a border) may be added to a clipped modifier before the picture takes it. */
 private const val PICTURE_WITHIN = 3
@@ -519,8 +519,6 @@ private fun reachesPicture(list: List<Instruction>, addresses: IntArray, call: I
  * Points calls of the circle clip helpers at their picture copies where the clipped modifier goes
  * into a call that takes an image URL. Returns how many calls were changed.
  */
-private fun BytecodePatchContext.hookPictureClips(): Int = CLIP_HELPERS.sumOf { hookPictureClips(it) }
-
 private fun BytecodePatchContext.hookPictureClips(helper: ClipHelper): Int {
     val targets = mutableListOf<Pair<String, String>>()
     classDefForEach { cls ->
@@ -573,7 +571,7 @@ private fun staticCall(ins: Instruction, to: String): String = when (ins) {
 /**
  * The image pipeline's round picture drawable, found by what it does: the one Drawable that
  * paints a bitmap (a BitmapShader) through Canvas.drawOval. Its obfuscated name changes with every
- * Instagram build; the names in [AVATAR_DRAWABLES] are kept for when this finds none or several.
+ * Instagram build; [AVATAR_PICTURE] is kept for when this finds none or several.
  */
 private fun BytecodePatchContext.roundPictureDrawables(): Set<String> {
     val found = mutableSetOf<String>()
@@ -602,6 +600,33 @@ private fun BytecodePatchContext.redirectIn(
     to: String,
 ): Int = mutableClassDefBy(type).methods.sumOf { it.redirect(owner, name, to) }
 
+private fun BytecodePatchContext.redirectCorner(type: String): Int = redirectIn(
+    type,
+    GRADIENT_DRAWABLE,
+    "setCornerRadius",
+    BUTTON_CORNER_RADIUS,
+)
+
+/**
+ * Hooks every button style; fails when one draws a background some other way, with the rest hooked.
+ * A style that is only text has an empty draw method.
+ */
+private fun BytecodePatchContext.hookButtonStyles(): Int {
+    var count = 0
+    val left = mutableListOf<String>()
+    for (style in withSubclasses(BUTTON_STYLE) - BUTTON_STYLE) {
+        val n = redirectIn(style, CANVAS, "drawRoundRect", BUTTON_ROUND_RECT)
+        count += n
+        val draws = mutableClassDefBy(style).methods.any { m ->
+            m.parameterTypes.map { it.toString() } == listOf(CANVAS) &&
+                (m.implementation?.instructions?.count() ?: 0) > 1
+        }
+        if (n == 0 && draws) left += style
+    }
+    if (left.isNotEmpty()) throw PatchException("$count call(s) redirected, none in ${left.sorted().joinToString(" ")}")
+    return count
+}
+
 /**
  * Look's avatars and buttons. Rounded square profile pictures: Instagram's round avatar view
  * clips to an oval outline and draws its picture, border and the story ring as ovals and arcs,
@@ -609,7 +634,8 @@ private fun BytecodePatchContext.redirectIn(
  * handed to AvatarShapes, which hands it straight back unless Profile pictures is set to Rounded
  * square. Buttons: Instagram's text buttons draw their background in code with a rounded
  * rectangle, handed to Shapes.buttonRoundRect, which changes it with Corners and Buttons.
- * Each part is optional, so a build where one doesn't match keeps the rest.
+ * Each part is optional, so a build where one doesn't match keeps the rest, and is reported on its
+ * own, so the check of a new build names the one that's gone.
  */
 internal val lookAvatarsPatch = bytecodePatch {
     dependsOn(sharedExtensionPatch)
@@ -620,31 +646,24 @@ internal val lookAvatarsPatch = bytecodePatch {
                 redirectIn(CIRCULAR_IMAGE_VIEW, "Landroid/view/View;", "setOutlineProvider", SET_OUTLINE)
             },
             "avatar border" to { redirectIn(CIRCULAR_IMAGE_VIEW, CANVAS, "drawOval", DRAW_OVAL) },
-            "avatar drawables" to {
-                (roundPictureDrawables() + AVATAR_DRAWABLES).sumOf {
-                    try {
-                        redirectIn(it, CANVAS, "drawOval", DRAW_OVAL)
-                    } catch (e: Exception) {
-                        0
-                    }
-                }
+            "avatar border drawable" to { redirectIn(AVATAR_BORDER, CANVAS, "drawOval", DRAW_OVAL) },
+            "avatar picture drawable" to {
+                roundPictureDrawables().ifEmpty { setOf(AVATAR_PICTURE) }
+                    .sumOf { redirectIn(it, CANVAS, "drawOval", DRAW_OVAL) }
             },
-            "circle pictures" to { CIRCLE_DRAWABLES.sumOf { redirectIn(it, CANVAS, "drawCircle", DRAW_CIRCLE) } },
+            "facepile pictures" to { redirectIn(FACEPILE_PICTURE, CANVAS, "drawCircle", DRAW_CIRCLE) },
+            "circle rounding" to { redirectIn(CIRCLE_ROUNDING, CANVAS, "drawCircle", DRAW_CIRCLE) },
             "feed header mask" to { hookHeaderMask() },
             "compose picture shape" to { addPictureShape() },
             "compose pictures" to { hookComposePictures() },
             "compose picture styles" to { hookPictureStyleShapes() },
-            "compose picture clips" to { hookPictureClips() },
+            "compose picture sized clips" to { hookPictureClips(SIZED_CLIP) },
+            "compose picture plain clips" to { hookPictureClips(PLAIN_CLIP) },
             "story ring" to { redirectIn(GRADIENT_SPINNER, CANVAS, "drawArc", DRAW_ARC) },
-            "button styles" to {
-                val styles = withSubclasses(BUTTON_STYLE) - BUTTON_STYLE
-                styles.sumOf { redirectIn(it, CANVAS, "drawRoundRect", BUTTON_ROUND_RECT) }
-            },
-            "follow buttons" to {
-                (withSubclasses(FOLLOW_BUTTON_BASE) + FOLLOW_BUTTONS + CHAINING_BUTTON).sumOf {
-                    redirectIn(it, GRADIENT_DRAWABLE, "setCornerRadius", BUTTON_CORNER_RADIUS)
-                }
-            },
+            "button styles" to { hookButtonStyles() },
+            "follow buttons" to { withSubclasses(FOLLOW_BUTTON_BASE).sumOf { redirectCorner(it) } },
+            "new follow button" to { redirectCorner(IGDS_FOLLOW_BUTTON) },
+            "discover people button" to { redirectCorner(CHAINING_BUTTON) },
         )
         for ((name, run) in parts) {
             optionalHook(LOOK_PATCH, name) {

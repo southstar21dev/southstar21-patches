@@ -1,5 +1,6 @@
 package app.southstar21.extension.youtubemusic.compat;
 
+import android.app.Activity;
 import android.content.Context;
 import android.content.SharedPreferences;
 import android.content.res.Resources;
@@ -116,6 +117,33 @@ final class MorpheSettings {
         try {
             return prefs != null && prefs.edit().remove(key).commit();
         } catch (Throwable t) {
+            return false;
+        }
+    }
+
+    /** Switches their setting {@code key} on, through their own setting object where it can. */
+    static void turnOn(String key) {
+        try {
+            Object setting = find(key);
+            if (setting != null) {
+                settingClass.getMethod("save", Object.class).invoke(setting, true);
+                return;
+            }
+        } catch (Throwable ignored) {
+            // Falls back to the preferences.
+        }
+        SharedPreferences prefs = preferences();
+        if (prefs != null) prefs.edit().putBoolean(key, true).apply();
+    }
+
+    /** Opens their settings screen, as their own button does; false when it couldn't. */
+    static boolean open(Activity activity) {
+        try {
+            Class.forName("app.morphe.extension.music.settings.MusicActivityHook")
+                    .getMethod("openSettings", Context.class).invoke(null, activity);
+            return true;
+        } catch (Throwable t) {
+            Log.w(YouTubeMusicHooks.TAG, "Morphe Patches' settings couldn't be opened", t);
             return false;
         }
     }

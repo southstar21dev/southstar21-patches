@@ -38,12 +38,23 @@ public final class Background {
 
     /** Short work, at most three at a time, in the order it was handed in. */
     public static void run(Runnable work) {
-        SHORT.execute(work);
+        SHORT.execute(guarded(work));
     }
 
     /** Work that can take long, or must start at once: it always gets a thread of its own. */
     public static void runLong(Runnable work) {
-        LONG.execute(work);
+        LONG.execute(guarded(work));
+    }
+
+    /** An error in {@code work} ends that work, not the app. */
+    static Runnable guarded(Runnable work) {
+        return () -> {
+            try {
+                work.run();
+            } catch (Throwable t) {
+                Errors.caught("Background work", t); // i18n: skip
+            }
+        };
     }
 
     /** Runs [work] on the main thread, after whatever is queued there already. */

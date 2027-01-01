@@ -24,7 +24,6 @@ public class StoredReportsTest {
         assertEquals("community_added", constant(Api.class, "KEY_ADDED"));
         assertEquals("community_account_asked", constant(Api.class, "KEY_ASKED"));
         assertEquals("community_install", constant(Api.class, "KEY_INSTALL"));
-        assertEquals("community_install_header", constant(Api.class, "KEY_INSTALL_HEADER"));
         assertEquals("community_consent", constant(Api.class, "KEY_CONSENT"));
         assertEquals("community_agreed_version", constant(Api.class, "KEY_AGREED"));
         assertEquals("community_agreed_at", constant(Api.class, "KEY_AGREED_AT"));
@@ -37,6 +36,18 @@ public class StoredReportsTest {
         assertEquals("X-Install", constant(Api.class, "INSTALL_HEADER"));
         assertEquals(4, Bugs.MAX_SHOTS);
         assertEquals(10L * 1024 * 1024, Bugs.MAX_SHOT_BYTES);
+    }
+
+    /** URLs are kept in logs. The install's id goes in a header or a body, wherever it's sent. */
+    @Test
+    public void theInstallsIdIsNeverInAUrl() throws Exception {
+        java.nio.file.Path dir = java.nio.file.Paths.get("../shared/src/main/java/app/southstar21/extension/shared/community");
+        try (java.util.stream.Stream<java.nio.file.Path> files = java.nio.file.Files.list(dir)) {
+            for (java.nio.file.Path file : (Iterable<java.nio.file.Path>) files::iterator) {
+                String code = new String(java.nio.file.Files.readAllBytes(file), java.nio.charset.StandardCharsets.UTF_8);
+                assertFalse(file.toString(), code.contains("install="));
+            }
+        }
     }
 
     @Test

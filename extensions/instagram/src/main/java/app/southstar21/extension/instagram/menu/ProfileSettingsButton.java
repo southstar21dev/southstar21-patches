@@ -11,6 +11,7 @@ import android.view.ViewGroup;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 import app.southstar21.extension.shared.settings.Dims;
+import app.southstar21.extension.instagram.IgIds;
 import app.southstar21.extension.instagram.menu.ProfileSettingsButton;
 import app.southstar21.extension.instagram.menu.SettingsMenu;
 import app.southstar21.extension.instagram.menu.WhatsNew;
@@ -39,21 +40,29 @@ public final class ProfileSettingsButton extends View {
         setOnClickListener(v -> SettingsMenu.show(activity, this));
     }
 
+    /** Whether the button is to be left out, as the menu has it now. */
+    public static boolean hidden() {
+        return CombinedEntry.hidesProfileButton();
+    }
+
     /**
      * Adds the button to the profile top bar if it's showing and doesn't have it yet.
      * Cheap enough to call repeatedly: Instagram rebuilds that bar on some refreshes.
      */
     public static void ensureInstalled(Activity activity) {
         Resources res = activity.getResources();
-        int buttonsId = res.getIdentifier("right_action_bar_buttons", "id", "com.instagram.android");
+        int buttonsId = IgIds.find(activity, "right_action_bar_buttons");
         if (buttonsId == 0) return;
         View found = activity.findViewById(buttonsId);
         if (!(found instanceof LinearLayout)) return;
         LinearLayout buttons = (LinearLayout) found;
+        boolean hidden = CombinedEntry.hidesProfileButton();
         for (int i = 0; i < buttons.getChildCount(); i++) {
-            if (buttons.getChildAt(i) instanceof ProfileSettingsButton) return;
+            if (!(buttons.getChildAt(i) instanceof ProfileSettingsButton)) continue;
+            if (hidden) buttons.removeViewAt(i);
+            return;
         }
-        if (buttons.getChildCount() == 0) return;
+        if (hidden || buttons.getChildCount() == 0) return;
 
         // Same size as Instagram's own buttons in this bar. Their layout params can be
         // match_parent/weighted, so use the measured width.
@@ -69,7 +78,7 @@ public final class ProfileSettingsButton extends View {
     private static int iconColor(Activity activity) {
         int look = app.southstar21.extension.instagram.look.TopBarIcons.color(activity);
         if (look != 0) return look;
-        int titleId = activity.getResources().getIdentifier("action_bar_title", "id", "com.instagram.android");
+        int titleId = IgIds.find(activity, "action_bar_title");
         View title = titleId == 0 ? null : activity.findViewById(titleId);
         if (title instanceof TextView) return ((TextView) title).getCurrentTextColor();
         int mode = activity.getResources().getConfiguration().uiMode

@@ -27,6 +27,7 @@ import app.southstar21.extension.shared.bar.BarMenu;
 import app.southstar21.extension.shared.bar.ExpressiveColors;
 import app.southstar21.extension.shared.bar.IntSetting;
 import app.southstar21.extension.shared.bar.Logo;
+import app.southstar21.extension.shared.bar.Performance;
 import app.southstar21.extension.shared.bar.Setting;
 import app.southstar21.extension.shared.community.CommunityApp;
 import app.southstar21.extension.shared.community.CommunityPatch;
@@ -36,6 +37,7 @@ import app.southstar21.extension.shared.settings.BottomSheet;
 import app.southstar21.extension.shared.settings.ColorMath;
 import app.southstar21.extension.shared.settings.Dims;
 import app.southstar21.extension.shared.settings.Fluid;
+import app.southstar21.extension.shared.settings.HeroView;
 import app.southstar21.extension.shared.settings.Motion;
 import app.southstar21.extension.shared.settings.RestartSplash;
 import java.util.ArrayDeque;
@@ -132,6 +134,10 @@ public final class PatchesMenu {
         View build();
     }
 
+    static {
+        HeroView.lighterMenu(Performance.LIGHTER_MENU::get);
+    }
+
     // region For the app
 
     /** Opens the menu, out of the middle of the screen. */
@@ -173,6 +179,16 @@ public final class PatchesMenu {
 
     /** Opens the menu on the page of the theme {@code id}, for a link to it. */
     public static void openTheme(Activity activity, MenuApp app, String id) {
+        PatchesMenu leaving = current != null ? current.get() : null;
+        if (leaving != null && leaving.activity == activity && leaving.closing && !leaving.gone) {
+            // Just on its way out: the theme shows in the next one. Posted, as a dialog says it's gone a little later.
+            Runnable first = leaving.afterClose;
+            leaving.afterClose = () -> {
+                if (first != null) first.run();
+                activity.getWindow().getDecorView().post(() -> openTheme(activity, app, id));
+            };
+            return;
+        }
         open(activity, app);
         PatchesMenu menu = current != null ? current.get() : null;
         if (menu != null) menu.showTheme(new android.os.Handler(android.os.Looper.getMainLooper()), id, 25);
@@ -224,7 +240,7 @@ public final class PatchesMenu {
     /** Closed, or never shown: a tap on the button may open a new menu. */
     private boolean gone;
 
-    private PatchesMenu(Activity activity, MenuApp app) {
+    PatchesMenu(Activity activity, MenuApp app) {
         this.activity = activity;
         this.app = app;
         // The phone's, the app's or the picked language, read again each time the menu opens.
@@ -592,6 +608,14 @@ public final class PatchesMenu {
         if (scrim != null && scrim.getVisibility() != View.VISIBLE) scrim.setVisibility(View.VISIBLE);
     }
 
+    private Runnable afterClose;
+
+    /** Closes the menu, then runs {@code then} in the app, e.g. to open another set's settings. */
+    void closeThen(Runnable then) {
+        afterClose = then;
+        close();
+    }
+
     /** Shrinks the menu back into its button, the app coming back with it, then closes it. */
     void close() {
         if (closing) return;
@@ -601,6 +625,7 @@ public final class PatchesMenu {
         long duration = Math.max(200, Math.round(440 * Math.min(1f, openProgress)));
         refreshBackdrop(() -> animateOpen(0f, duration, () -> {
             if (dialog.isShowing()) dialog.dismiss();
+            if (afterClose != null) afterClose.run();
         }));
     }
 
@@ -653,12 +678,28 @@ public final class PatchesMenu {
 
     // region Navigation
 
+    /**
+     * A page that can't be built never closes the app: null, and the one there stays. Nothing is under the first
+     * one, so its error goes on to {@link #openSafely}.
+     */
+    private View built(Page page) {
+        try {
+            return page.build();
+        } catch (RuntimeException | LinkageError t) {
+            if (pages.getChildCount() == 0) throw t;
+            Log.e(TAG, "A settings page failed", t);
+            pendingReveal = null;
+            return null;
+        }
+    }
+
     /** Slides {@code page} in over the one on top. */
     void push(Page page, boolean animate) {
         if (animating) return;
         View previous = pages.getChildCount() > 0 ? pages.getChildAt(pages.getChildCount() - 1) : null;
         if (animate) BarMenu.pageSlides(PUSH_MS);
-        View view = page.build();
+        View view = built(page);
+        if (view == null) return;
         stack.push(page);
         pages.addView(view);
         updateBackCallback();
@@ -713,13 +754,15 @@ public final class PatchesMenu {
         Page under = stack.peek();
         int index = pages.indexOfChild(below);
         BarMenu.pageSlides(PUSH_MS);
-        View fresh = under.build();
+        View again = built(under), fresh = again != null ? again : below;
         fresh.setTranslationX(below.getTranslationX());
         fresh.setAlpha(below.getAlpha());
         fresh.setVisibility(View.VISIBLE);
-        pages.removeView(below);
-        pages.addView(fresh, index);
-        restoreScroll(below, fresh);
+        if (fresh != below) {
+            pages.removeView(below);
+            pages.addView(fresh, index);
+            restoreScroll(below, fresh);
+        }
         updateBackCallback();
 
         float width = pages.getWidth();
@@ -749,7 +792,8 @@ public final class PatchesMenu {
         View old = pages.getChildAt(pages.getChildCount() - 1);
         // Going back (Undo tapped as a page slides away): the page on top is the one under it.
         if (old == leaving && pages.getChildCount() >= 2) old = pages.getChildAt(pages.getChildCount() - 2);
-        View fresh = page.build();
+        View fresh = built(page);
+        if (fresh == null) return;
         int index = pages.indexOfChild(old);
         pages.removeView(old);
         pages.addView(fresh, index);
@@ -896,6 +940,15 @@ public final class PatchesMenu {
         backTop.setClipToOutline(true);
     }
 
+    private float backRadius;
+    /** The dragged page's rounded corners, one outline for every move of the finger. */
+    private final android.view.ViewOutlineProvider backOutline = new android.view.ViewOutlineProvider() {
+        @Override
+        public void getOutline(View view, android.graphics.Outline outline) {
+            outline.setRoundRect(0, 0, view.getWidth(), view.getHeight(), backRadius);
+        }
+    };
+
     /** The page shrinks a little (never grows) and moves with the finger, rounding its corners. */
     private void dragBack(float progress, boolean fromRight) {
         if (backTop == null) return;
@@ -905,13 +958,9 @@ public final class PatchesMenu {
         backTop.setScaleX(scale);
         backTop.setScaleY(scale);
         backTop.setTranslationX((fromRight ? -1 : 1) * dp(40) * eased);
-        float radius = dp(28) * eased;
-        backTop.setOutlineProvider(new android.view.ViewOutlineProvider() {
-            @Override
-            public void getOutline(View view, android.graphics.Outline outline) {
-                outline.setRoundRect(0, 0, view.getWidth(), view.getHeight(), radius);
-            }
-        });
+        backRadius = dp(28) * eased;
+        if (backTop.getOutlineProvider() != backOutline) backTop.setOutlineProvider(backOutline);
+        else backTop.invalidateOutline();
         backBelow.setTranslationX(-slide() * width * 0.3f * (1f - eased * 0.6f));
         backBelow.setAlpha(0.6f + 0.25f * eased);
     }
@@ -990,6 +1039,8 @@ public final class PatchesMenu {
         final Fluid.Glass band;
         final FrameLayout bar;
         final int extraDp;
+        /** Over the page's end, where the phone's three buttons lie on it: words showed through between them. */
+        private final GradientDrawable underButtons = new GradientDrawable();
 
         Shell(ScrollView scroll, Fluid.Glass band, FrameLayout bar, int extraDp) {
             super(activity);
@@ -1003,8 +1054,27 @@ public final class PatchesMenu {
             ((FrameLayout.LayoutParams) bar.getLayoutParams()).topMargin = t + dp(4);
             band.getLayoutParams().height = t + dp(BAR_DP + 28 + extraDp);
             scroll.setPadding(0, t + dp(BAR_DP + extraDp), 0, bottom);
+            buttons = buttonsHeight(bottom, density);
+            int clear = pal().bg & 0x00FFFFFF;
+            // Solid enough by the buttons' middle, and no line where it begins.
+            if (buttons > 0) underButtons.setColors(new int[]{clear, clear | 0xD9000000, clear | 0xF2000000});
             requestLayout();
         }
+
+        private int buttons;
+
+        @Override
+        protected void dispatchDraw(android.graphics.Canvas canvas) {
+            super.dispatchDraw(canvas);
+            if (buttons == 0) return;
+            underButtons.setBounds(0, getHeight() - buttons - dp(20), getWidth(), getHeight());
+            underButtons.draw(canvas);
+        }
+    }
+
+    /** The height of the phone's buttons at the bottom, 0 with gestures: their thin line hides nothing. */
+    static int buttonsHeight(int bottomInset, float density) {
+        return bottomInset >= Dims.dp(density, 40) ? bottomInset : 0;
     }
 
     /**
@@ -1298,7 +1368,7 @@ public final class PatchesMenu {
             // wide as its content, and only the name gives way when that's too wide.
             titleRow.addView(name, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT,
                     ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
-            if (!TextUtils.isEmpty(setting.help) && !(setting instanceof IntSetting)) {
+            if (!TextUtils.isEmpty(setting.explained()) && !(setting instanceof IntSetting)) {
                 titleRow.addView(helpButton(title, setting));
             }
             // Last, so the "?" sits right by the name; the dot keeps its room even while hidden.
@@ -1392,9 +1462,13 @@ public final class PatchesMenu {
         for (View dot : list) Fluid.showDot(dot, changed);
     }
 
+    /** Marks a "?", which works on a greyed out row too. */
+    private static final String HELP_TAG = "setting_help";
+
     /** A thin "?" after a setting's name that opens what it does. */
     View helpButton(String title, Setting setting) {
         ImageView help = new ImageView(activity);
+        help.setTag(HELP_TAG);
         help.setImageDrawable(MenuIcons.line("help", pal().sub, density, 18));
         help.setScaleType(ImageView.ScaleType.CENTER);
         help.setContentDescription(Tr.f("What %s does", Tr.t(title)));
@@ -1481,6 +1555,8 @@ public final class PatchesMenu {
     }
 
     static void setEnabledRecursive(View view, boolean enabled) {
+        // What an option does is worth reading before it can be used.
+        if (HELP_TAG.equals(view.getTag())) return;
         view.setEnabled(enabled);
         if (view instanceof ViewGroup) {
             ViewGroup group = (ViewGroup) view;

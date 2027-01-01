@@ -31,6 +31,16 @@ final class ExpressiveLayout {
             on = new float[0];
     /** As {@link #on}, but past 0 and 1 while its spring is: how far the tab has opened. */
     private float[] open = new float[0];
+    /** The tab the folded bar keeps while none of its tabs is open, as Search is beside it, or -1 (set before {@link #set}). */
+    int kept = -1;
+    /** How much of each tab a fold leaves: the open one, or the kept one. */
+    private float[] stays = new float[0];
+
+    /** How much of tab {@code i} a fold leaves, 0 to 1. */
+    float stays(int i) {
+        return stays[i];
+    }
+
     /** The toolbar's shape: its center, and which tabs it is between. */
     float mark, position;
     float fold, press;
@@ -107,15 +117,21 @@ final class ExpressiveLayout {
             alpha = new float[count];
             on = new float[count];
             open = new float[count];
+            stays = new float[count];
         }
         // A spring past the last tab still has that tab selected.
         float at = Math.max(0f, Math.min(count - 1, position));
         this.position = position;
+        float sum = 0f;
         for (int i = 0; i < count; i++) {
             open[i] = (opened != null ? opened[i] : Math.max(0f, 1f - Math.abs(at - i))) * selected;
             on[i] = Math.max(0f, Math.min(1f, open[i]));
+            sum += on[i];
+        }
+        for (int i = 0; i < count; i++) {
+            stays[i] = i == kept ? Math.max(on[i], 1f - Math.min(1f, sum)) : on[i];
             // The rest are gone halfway through, before the bar closes over them.
-            alpha[i] = lerp(1f, on[i], Math.min(1f, fold * 2f));
+            alpha[i] = lerp(1f, stays[i], Math.min(1f, fold * 2f));
         }
         switch (kind) {
             case TOOLBAR:
@@ -162,7 +178,7 @@ final class ExpressiveLayout {
             // A held tile pushes into the ones beside it; the bar stays as wide as it was.
             if (squeeze && i == pressed) w += TILE_PRESS_DP * press;
             else if (squeeze && Math.abs(i - pressed) == 1) w -= TILE_PRESS_DP * press / neighbours;
-            w = lerp(w, FOLDED_TILE_DP * on[i], fold) * unit;
+            w = lerp(w, FOLDED_TILE_DP * stays[i], fold) * unit;
             tabRight[i] = w;
             total += w;
         }
@@ -180,7 +196,7 @@ final class ExpressiveLayout {
         float closed = namedTab(count, available, longestName, spread, density);
         float total = 2 * NAMED_PAD_DP * density;
         for (int i = 0; i < count; i++) {
-            float w = lerp(closed * (1f - fold), names[i] + NAMED_OPEN_DP * density, open[i]);
+            float w = lerp(closed * (1f - fold * (1f - (stays[i] - on[i]))), names[i] + NAMED_OPEN_DP * density, open[i]);
             tabRight[i] = w;
             total += w;
         }
@@ -217,8 +233,8 @@ final class ExpressiveLayout {
             float half = lerp(slot, w, split) / 2f;
             tabLeft[i] = icon[i] - half;
             tabRight[i] = icon[i] + half;
-            at += icon[i] * on[i];
-            sum += on[i];
+            at += icon[i] * stays[i];
+            sum += stays[i];
         }
         float shape = GLOW_SHAPE_DP * density;
         float middle = sum > 0.01f ? at / sum : center;

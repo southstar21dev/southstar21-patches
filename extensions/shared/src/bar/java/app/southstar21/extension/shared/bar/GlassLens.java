@@ -30,7 +30,10 @@ import android.view.ViewGroup;
 import app.southstar21.extension.shared.liquidglass.GlassShaders;
 import app.southstar21.extension.shared.liquidglass.GlassTouchRouter;
 import app.southstar21.extension.shared.liquidglass.GlassyCapsule;
+import app.southstar21.extension.shared.liquidglass.PageEdges;
+import app.southstar21.extension.shared.liquidglass.Selection;
 import app.southstar21.extension.shared.liquidglass.Siblings;
+import app.southstar21.extension.shared.liquidglass.SideBar;
 import app.southstar21.extension.shared.liquidglass.Spring;
 import app.southstar21.extension.shared.liquidglass.SurfaceSnapshots;
 import app.southstar21.extension.shared.settings.ColorMath;
@@ -315,6 +318,9 @@ final class GlassLens extends View implements GlassTouchRouter.Lens {
         return expressiveBar;
     }
 
+    /** At the bar's right end, px: not the bar's to touch (see {@link FloatingBar#setRoom}). */
+    int room;
+
     /** The tab bar this lens is over. */
     View barView() {
         return bar;
@@ -365,9 +371,8 @@ final class GlassLens extends View implements GlassTouchRouter.Lens {
         boolean before = side.pressed();
         if (action == MotionEvent.ACTION_DOWN) {
             bar.getLocationOnScreen(sideAt);
-            side.press(bar.isShown() && side.contains(event.getRawX() - sideAt[0], event.getRawY() - sideAt[1]));
-        } else if (before && (action != MotionEvent.ACTION_MOVE
-                || !side.contains(event.getRawX() - sideAt[0], event.getRawY() - sideAt[1]))) {
+            side.press(bar.isShown() && onSide(event));
+        } else if (before && (action != MotionEvent.ACTION_MOVE || !onSide(event))) {
             side.press(false);
         }
         if (side.pressed() != before) bar.postInvalidateOnAnimation();
@@ -375,10 +380,15 @@ final class GlassLens extends View implements GlassTouchRouter.Lens {
 
     private final int[] sideAt = new int[2];
 
+    private boolean onSide(MotionEvent event) {
+        return side.contains(along(event.getRawX(), event.getRawY(), sideAt), across(event.getRawX(), event.getRawY(), sideAt));
+    }
+
     private boolean onTouchEventNow(MotionEvent event) {
         if (event.getActionMasked() == MotionEvent.ACTION_DOWN) {
             updatePill();
-            claimedDown = pill.contains(event.getX(), event.getY());
+            claimedDown = pill.contains(event.getX(), event.getY())
+                    && (room == 0 || event.getX() < getWidth() - room);
         }
         return false;
     }
@@ -402,6 +412,10 @@ final class GlassLens extends View implements GlassTouchRouter.Lens {
         dragTarget = null;
         pressedTab = tabAt(localX);
         returnAt = 0;
+        if (buttonsOnly()) {
+            pressButton(pressedTab, true);
+            return;
+        }
         press.target = 1f;
         foldedPress = folded();
         if (foldedPress && expressive == ExpressiveLayout.NONE) {
@@ -446,6 +460,7 @@ final class GlassLens extends View implements GlassTouchRouter.Lens {
     }
 
     private boolean shouldStartDragNow(float downLocalX, float localX) {
+        if (buttonsOnly()) return !onButton(pressedTab, localX);
         if (foldedPress && expressive == ExpressiveLayout.NONE) return false;
         return Math.abs(localX - downLocalX) > touchSlop;
     }
@@ -464,6 +479,11 @@ final class GlassLens extends View implements GlassTouchRouter.Lens {
         dragging = true;
         // A drag along the bar is not a content scroll. Bring a hiding bar back.
         if (hide.target != 0f) hide.target = 0f;
+        if (buttonsOnly()) {
+            // Slid off the button: it lets go, and lifting presses none.
+            pressButton(pressedTab, false);
+            return;
+        }
         if (expressive != ExpressiveLayout.NONE) minimize.target = 0f;
         if (southstar21) {
             x.target = clampX(dragAnchor + localX);
@@ -498,6 +518,10 @@ final class GlassLens extends View implements GlassTouchRouter.Lens {
     }
 
     private void endDragNow(float localX) {
+        if (buttonsOnly()) {
+            release();
+            return;
+        }
         if (southstar21) {
             // Snap to the tab nearest the drop and open it once the drop has nearly arrived, so
             // The app's page switch doesn't stutter the drop on its way. The last crossing
@@ -542,6 +566,10 @@ final class GlassLens extends View implements GlassTouchRouter.Lens {
         if (!dragging && pressedTab != null && pressedTab == lastSelected) expand();
         tracking = false;
         dragging = false;
+        if (buttonsOnly()) {
+            pressButton(pressedTab, false);
+            return;
+        }
         if (southstar21) {
             // Stays swollen until it arrives, then deflates (see step()). If the press didn't
             // select anything, it goes back after a short grace, which a tap's selection beats.
@@ -614,6 +642,28 @@ final class GlassLens extends View implements GlassTouchRouter.Lens {
         return tab instanceof BarView.Tab && !((BarView.Tab) tab).model.opens;
     }
 
+    /** A bar with no tab at all: nothing for a selection to rest on, so the pressed button gives instead. */
+    private boolean buttonsOnly() {
+        return bar instanceof BarView && ((BarView) bar).buttonsOnly();
+    }
+
+    /** No wider than the bar is high, whose edge the light under a button then never reaches. */
+    private void pressButton(View button, boolean down) {
+        if (button instanceof BarView.Tab) {
+            ((BarView.Tab) button).give.press(down, pill.height() / Math.max(0.1f, button.getScaleY()));
+        }
+    }
+
+    /** Whether a finger at {@code lensX} is still on {@code button}, give or take its wobble. */
+    private boolean onButton(View button, float lensX) {
+        if (button == null) return false;
+        float reach = button.getWidth() / 2f * button.getScaleX() * spreadAside() + touchSlop;
+        // Where it is drawn: the Expressive bars move theirs about.
+        float middle = button.getX() + bar.getLeft() - getLeft() + button.getPivotX()
+                + (button.getWidth() / 2f - button.getPivotX()) * button.getScaleX();
+        return Math.abs(lensX - middle) <= reach;
+    }
+
     private void openButton(View button) {
         returnAt = 0;
         if (lastSelected != null) x.target = centerOf(lastSelected);
@@ -630,9 +680,46 @@ final class GlassLens extends View implements GlassTouchRouter.Lens {
     }
 
     private boolean canFold() {
+        // A bar of buttons only has no open tab to fold to.
+        if (lastSelected == null) return false;
         if (expressive == ExpressiveLayout.NONE) return glass.folds() && !scrollHides();
         return expressive != ExpressiveLayout.DOCKED && !scrollHides();
     }
+
+    // region At the side
+
+    /** How far the bar is turned while it stands at the side (see {@link SideBar}), 0 lying down. */
+    private float turn;
+
+    /** The bar stands or lies down: it's whole and in place either way, and stays that way while it stands. */
+    void setTurn(float turn) {
+        if (this.turn == turn) return;
+        this.turn = turn;
+        setRotation(turn);
+        if (turn == 0f) {
+            SideBar.pivotBack(this);
+        } else {
+            if (!Float.isNaN(driven)) minimize.snap(0f);
+            hide.snap(0f);
+            expand();
+        }
+        // The light is somewhere else on the glass now.
+        appliedShader = null;
+        glass.setTurn(turn);
+        invalidate();
+    }
+
+    @Override
+    public float along(float rawX, float rawY, int[] corner) {
+        return SideBar.alongX(rawX - corner[0], rawY - corner[1], turn);
+    }
+
+    @Override
+    public float across(float rawX, float rawY, int[] corner) {
+        return SideBar.alongY(rawX - corner[0], rawY - corner[1], turn);
+    }
+
+    // endregion
 
     // region Moved by the app
 
@@ -652,7 +739,7 @@ final class GlassLens extends View implements GlassTouchRouter.Lens {
 
     void setShrink(float amount) {
         // TalkBack users find the tabs by their place (see onContentScroll).
-        if (amount > 0f && touchExploring()) amount = 0f;
+        if (amount > 0f && (turn != 0f || touchExploring())) amount = 0f;
         driven = amount;
         if (Float.isNaN(amount)) {
             minimize.target = 0f;
@@ -753,7 +840,8 @@ final class GlassLens extends View implements GlassTouchRouter.Lens {
 
     /** The page moved by {@code dy} px (negative = towards its end), as far as anyone can tell. */
     void scrolled(float dy) {
-        if (!Float.isNaN(driven)) return;
+        // Beside the page it's in nobody's way.
+        if (!Float.isNaN(driven) || turn != 0f) return;
         // TalkBack users find the tabs by their place: a folded or hidden bar has none.
         if (dy < 0 && (scrollLocked || touchExploring())) return;
         if (scrollHides()) {
@@ -774,7 +862,7 @@ final class GlassLens extends View implements GlassTouchRouter.Lens {
 
     /** Hide is the active choice: master switch on, not a preview. */
     boolean scrollHides() {
-        return !preview && Float.isNaN(driven) && style().shrinkOnScroll && style().hideOnScroll;
+        return !preview && turn == 0f && Float.isNaN(driven) && style().shrinkOnScroll && style().hideOnScroll;
     }
 
     /** Hide may move the bar. Not where swipes page videos, and a drag on the bar is the selection. */
@@ -840,11 +928,12 @@ final class GlassLens extends View implements GlassTouchRouter.Lens {
             if (!hide.isAtRest()) postInvalidateOnAnimation();
             return;
         }
-        float progress = Math.max(hideProgress(), away);
+        float progress = turn != 0f ? 0f : Math.max(hideProgress(), away);
         float want = progress > 0f ? hideDistance() * progress : 0f;
         float current = bar.getTranslationY();
         // Someone replaced translationY outright. Don't add our offset on top of theirs.
         if (!Float.isNaN(lastHideWrite) && Math.abs(current - lastHideWrite) > 0.5f) {
+            out = false;
             appliedHide = 0f;
             lastHideWrite = current;
             if (hide.value != 0f || hide.target != 0f) hide.snap(0f);
@@ -861,10 +950,31 @@ final class GlassLens extends View implements GlassTouchRouter.Lens {
         if (next != current) bar.setTranslationY(next);
         appliedHide = want;
         lastHideWrite = bar.getTranslationY();
+        out = progress >= 1f && isBelowScreen();
         // The lens follows the bar. sync() does this too; doing it here covers a step after sync.
         float ty = bar.getTranslationY() + bar.getTop() - extraTop / 2f - getTop();
         if (getTranslationY() != ty) setTranslationY(ty);
         if (!hide.isAtRest()) postInvalidateOnAnimation();
+    }
+
+    private boolean out;
+
+    /** Slid off the screen altogether. */
+    boolean isOut() {
+        return out;
+    }
+
+    private final int[] barAt = new int[2];
+
+    /** In a host that ends further up than the navigation area, slid out it can still show. */
+    private boolean isBelowScreen() {
+        bar.getLocationInWindow(barAt);
+        return clears(barAt[1], extraTop, bar.getRootView().getHeight());
+    }
+
+    /** Whether nothing of a bar at {@code top} in its window shows, with what swells {@code above} it. */
+    static boolean clears(int top, int above, int window) {
+        return window > 0 && top - above >= window;
     }
 
     private void stepHide(float dt) {
@@ -878,8 +988,18 @@ final class GlassLens extends View implements GlassTouchRouter.Lens {
         return hideSteppedAt == 0 ? 1f / 120f : Math.min((now - hideSteppedAt) / 1e9f, 1f / 30f);
     }
 
-    /** The drop isn't drawn (no tab yet, or the pill isn't measured). Hide still has to finish. */
+    /**
+     * The drop isn't drawn (no tab yet, a bar of buttons only, or the pill isn't measured). Shrink and Hide
+     * still have to finish.
+     */
     private void stepHideWhileUndrawn() {
+        if (!minimize.isAtRest() && Float.isNaN(driven)) {
+            long now = System.nanoTime();
+            minimize.step(lastFrame == 0 ? 1f / 120f : Math.min((now - lastFrame) / 1e9f, 1f / 30f));
+            lastFrame = now;
+            // The bar takes it over before the next frame (see sync).
+            postInvalidateOnAnimation();
+        }
         if (hide.isAtRest()) return;
         stepHide(hideDt());
         applyScrollHide();
@@ -902,6 +1022,18 @@ final class GlassLens extends View implements GlassTouchRouter.Lens {
         float overhang = extraTop + 6f * density;
         float dist = bar.getHeight() + margin + inset + overhang;
         return Math.max(bar.getHeight() + 1f, dist);
+    }
+
+    /**
+     * Keeps the settled selection on its tab: at rest exactly, or it stays up to half a pixel
+     * beside it for good. Nothing to do for a tab without a place (NaN).
+     *
+     * @return whether it was moved
+     */
+    static boolean keepOn(Spring x, float center) {
+        if (Float.isNaN(center) || Math.abs(x.value - center) <= 0.5f && (!x.isAtRest() || x.value == center)) return false;
+        x.snap(center);
+        return true;
     }
 
     /** This view's x of the center of the {@code index}th visible tab, or NaN if there's none. */
@@ -989,18 +1121,21 @@ final class GlassLens extends View implements GlassTouchRouter.Lens {
     }
 
     private float clampX(float value) {
-        if (expressive != ExpressiveLayout.NONE) {
-            float first = Float.MAX_VALUE, last = -Float.MAX_VALUE;
-            for (int i = 0; i < bar.getChildCount(); i++) {
-                View child = bar.getChildAt(i);
-                if (child.getVisibility() != VISIBLE) continue;
-                first = Math.min(first, centerOf(child));
-                last = Math.max(last, centerOf(child));
-            }
-            return first > last ? value : Math.max(first, Math.min(last, value));
-        }
+        if (expressive != ExpressiveLayout.NONE) return betweenTabs(value);
         float half = currentRestWidth() * 0.5f;
         return Math.max(pill.left + half, Math.min(pill.right - half, value));
+    }
+
+    /** {@code value}, no further out than the middle of the first and the last tab. */
+    private float betweenTabs(float value) {
+        float first = Float.MAX_VALUE, last = -Float.MAX_VALUE;
+        for (int i = 0; i < bar.getChildCount(); i++) {
+            View child = bar.getChildAt(i);
+            if (child.getVisibility() != VISIBLE) continue;
+            first = Math.min(first, centerOf(child));
+            last = Math.max(last, centerOf(child));
+        }
+        return first > last ? value : Math.max(first, Math.min(last, value));
     }
 
     // endregion
@@ -1010,7 +1145,7 @@ final class GlassLens extends View implements GlassTouchRouter.Lens {
     /** Redraws the glass when the tilt moved the light. */
     private final TiltLight.Listener tiltListener = () -> {
         invalidate();
-        GlassLens.this.glass.invalidateSelf();
+        GlassLens.this.glass.invalidateLook();
     };
     private boolean tilting;
     /** Why the glint stands still for now, whatever the phone does (the HOLD_ bits). */
@@ -1021,6 +1156,8 @@ final class GlassLens extends View implements GlassTouchRouter.Lens {
     private static final int HOLD_FROZEN = 2;
     /** A still preview (the saved builds, a gallery's bars): a picture, not a live bar. */
     private static final int HOLD_STILL = 4;
+    /** Nobody can see it: slid off the screen, or what it stands in is hidden. */
+    private static final int HOLD_UNSEEN = 8;
 
     void setTiltPaused(boolean held) {
         holdTilt(HOLD_PAUSED, held);
@@ -1032,6 +1169,10 @@ final class GlassLens extends View implements GlassTouchRouter.Lens {
 
     void setTiltStill(boolean held) {
         holdTilt(HOLD_STILL, held);
+    }
+
+    void setTiltUnseen(boolean held) {
+        holdTilt(HOLD_UNSEEN, held);
     }
 
     private void holdTilt(int reason, boolean held) {
@@ -1149,7 +1290,8 @@ final class GlassLens extends View implements GlassTouchRouter.Lens {
             float c = centerOf(selected);
             boolean settled = Math.abs(x.value - x.target) < 2 * density;
             if (settled) {
-                if (Math.abs(x.value - c) > 0.5f) x.snap(c);
+                // Drawn once where it now is; from then on it's there.
+                if (keepOn(x, c)) invalidate();
             } else if (Math.abs(x.target - c) > 0.5f) {
                 x.target = c;
                 startAnimating();
@@ -1200,7 +1342,7 @@ final class GlassLens extends View implements GlassTouchRouter.Lens {
      */
     boolean rehearse() {
         if (drawnOnce || expressive != ExpressiveLayout.NONE || lastSelected == null
-                || Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU
+                || Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU || style().lightweight
                 || !southstar21 && !style().glassWhileDragging) {
             return true;
         }
@@ -1517,6 +1659,7 @@ final class GlassLens extends View implements GlassTouchRouter.Lens {
     }
 
     private void step() {
+        boolean moved = isAnimating();
         long now = System.nanoTime();
         float dt = lastFrame == 0 ? 1f / 120f : Math.min((now - lastFrame) / 1e9f, 1f / 30f);
         lastFrame = now;
@@ -1556,7 +1699,8 @@ final class GlassLens extends View implements GlassTouchRouter.Lens {
         // Stretch along the direction of travel, like a droplet being dragged.
         width.target = 1f + Math.min(Math.abs(x.velocity) / (pill.width() * 2.2f), 0.45f);
         width.step(dt);
-        if (isAnimating() || tracking) postInvalidateOnAnimation();
+        // One frame more after the last step: the bar's own size and place are set before drawing.
+        if (moved || isAnimating() || tracking) postInvalidateOnAnimation();
     }
 
     private void stepSouthstar21(float dt, long now) {
@@ -1618,7 +1762,7 @@ final class GlassLens extends View implements GlassTouchRouter.Lens {
     @Override
     protected void onDraw(Canvas canvas) {
         // The drop isn't drawn with no tab selected. Hide still has to finish its spring.
-        if (bar.getVisibility() != VISIBLE || lastSelected == null && !tracking) {
+        if (bar.getVisibility() != VISIBLE || lastSelected == null && (!tracking || buttonsOnly())) {
             clearRestingCapsule();
             stepHideWhileUndrawn();
             return;
@@ -1656,11 +1800,10 @@ final class GlassLens extends View implements GlassTouchRouter.Lens {
         if (p > 0.02f) drawnOnce = true;
         else if (rehearsing) drawRehearsal(canvas, r, dark);
         if (p > 0.02f && canvas.isHardwareAccelerated() && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU
-                && !lensShaderFailed) {
+                && !lensShaderFailed && !style().lightweight) {
             drawLens(canvas, r, p, dark);
         } else if (p > 0.02f) {
-            fill.setColor(dark ? Color.argb(Math.round(0x40 * p), 0xFF, 0xFF, 0xFF)
-                    : Color.argb(Math.round(0xB0 * p), 0xFF, 0xFF, 0xFF));
+            fill.setColor(plainDrop(p, dark));
             canvas.drawRoundRect(lens, r, r, fill);
         }
 
@@ -1668,6 +1811,11 @@ final class GlassLens extends View implements GlassTouchRouter.Lens {
             applyLensRim(p);
             canvas.drawRoundRect(lens, r, r, rim);
         }
+    }
+
+    /** The drop without its shader. It lies over the icon, which has to stay readable through it. */
+    private int plainDrop(float p, boolean dark) {
+        return Color.argb(Math.round((dark || style().lightweight ? 0x40 : 0xB0) * p), 0xFF, 0xFF, 0xFF);
     }
 
     /** iOS style: puts {@link #lens} where the selection is now, and gives its corners' radius. */
@@ -1679,8 +1827,9 @@ final class GlassLens extends View implements GlassTouchRouter.Lens {
         float inset = style().selectionInsetDp * density * scale;
         float maxW = pill.width() - 2 * inset;
         float maxH = pill.height() - 2 * inset;
-        float restW = currentRestWidth();
         float restH = pill.height() - 2 * inset;
+        float restW = currentRestWidth(), on = betweenTabs(x.value);
+        restW = Selection.narrowed(restW, Selection.pushed(on, restW, pill.left + inset, pill.right - inset), restH);
         float pressedW = restW * 1.05f;
 
         // Stock iOS keeps the capsule's size and shape while it moves (it only scales with the
@@ -1739,7 +1888,8 @@ final class GlassLens extends View implements GlassTouchRouter.Lens {
         if (p > 0.02f) {
             // A soft shadow under the lifted drop.
             dropShadow.setColor(Color.argb(Math.round(0x08 * p), 0, 0, 0));
-            dropShadow.setShadowLayer(8f * density, 0f, 4f * density, Color.argb(Math.round(0x30 * p), 0, 0, 0));
+            dropShadow.setShadowLayer(8f * density, SideBar.alongX(0f, 4f * density, turn),
+                    SideBar.alongY(0f, 4f * density, turn), Color.argb(Math.round(0x30 * p), 0, 0, 0));
             canvas.drawRoundRect(lens, r, r, dropShadow);
         }
 
@@ -1750,14 +1900,13 @@ final class GlassLens extends View implements GlassTouchRouter.Lens {
         // Fades in within a few frames of opening, then the sides stay fully 3D while it's open.
         float openAlpha = Math.min(1f, p * 3f);
         boolean shaded = canvas.isHardwareAccelerated() && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU
-                && !dropShaderFailed;
+                && !dropShaderFailed && !style().lightweight;
         if (open && shaded) {
             // Full-strength 3D sides the whole time it's open, at the drop's current size. The
             // middle stays clear, with no magnification (see drawKyantDrop).
             drawKyantDrop(canvas, r, p, dark, (dropScaleX.value + dropScaleY.value) / 2f, openAlpha);
         } else if (open) {
-            fill.setColor(dark ? Color.argb(Math.round(0x40 * p), 0xFF, 0xFF, 0xFF)
-                    : Color.argb(Math.round(0xB0 * p), 0xFF, 0xFF, 0xFF));
+            fill.setColor(plainDrop(p, dark));
             canvas.drawRoundRect(lens, r, r, fill);
         }
 
@@ -1775,8 +1924,10 @@ final class GlassLens extends View implements GlassTouchRouter.Lens {
     /** southstar21 style: puts {@link #lens} where the selection is now, and gives its corners' radius. */
     private float placeDrop() {
         float inset = style().selectionInsetDp * density * glass.currentScale();
-        float restW = currentRestWidth();
         float restH = pill.height() - 2 * inset;
+        float restW = currentRestWidth(), on = betweenTabs(x.value);
+        restW = Selection.narrowed(restW, inBar(on, restW, restH, Math.min(restW, restH) / 2f * style().roundness,
+                pill.left, pill.right, pill.height(), glass.cornerRadius(), 0f) - on, restH);
         // As in Kyant's LiquidBottomTabs: wider and flatter one way, narrower and taller
         // the other, from the drag velocity.
         float v = squash.value;
@@ -1784,10 +1935,36 @@ final class GlassLens extends View implements GlassTouchRouter.Lens {
         float sy = dropScaleY.value * (1f - ColorMath.clamp(v * 0.25f, -0.2f, 0.2f));
         float w = restW * sx;
         float h = restH * sy;
-        float cx = x.value;
+        float r = Math.min(w, h) / 2f * style().roundness;
+        float cx = dropAt(x.value, on, restW, restH, Math.min(restW, restH) / 2f * style().roundness,
+                pill.left, pill.right, pill.height(), glass.cornerRadius(), press.value);
         float cy = pill.centerY();
         lens.set(cx - w / 2f, cy - h / 2f, cx + w / 2f, cy + h / 2f);
-        return Math.min(w, h) / 2f * style().roundness;
+        return r;
+    }
+
+    /**
+     * The middle of the drop, which its spring has at {@code x}. What keeps it in the bar goes by its size at rest
+     * and by {@code on}, the same place but no further out than the outer tabs: neither a drop stretched by its
+     * speed nor one that glides a little past the last tab is held back.
+     */
+    static float dropAt(float x, float on, float w, float h, float r, float left, float right, float height, float radius,
+                        float press) {
+        return x + (inBar(on, w, h, r, left, right, height, radius, press) - on);
+    }
+
+    /**
+     * The middle of a selection {@code w} by {@code h} with corners {@code r} that is meant to be at {@code cx}:
+     * at rest no part of it is outside the bar, its rounded ends included. The more it's pressed, the freer it is.
+     */
+    static float inBar(float cx, float w, float h, float r, float left, float right, float height, float radius, float press) {
+        if (press >= 1f) return cx;
+        // With corners tighter than the bar's, it stays further from the end.
+        float down = radius - Math.max(0f, (height - h) / 2f) - r, apart = Math.max(0f, radius - r);
+        float room = down <= 0f ? 0f : apart - (float) Math.sqrt(Math.max(0f, apart * apart - down * down));
+        float first = left + room + w / 2f, last = right - room - w / 2f;
+        float held = first > last ? (left + right) / 2f : Math.max(first, Math.min(last, cx));
+        return held == cx ? cx : ColorMath.lerp(held, cx, Math.max(0f, press));
     }
 
     // region Resting capsule
@@ -1821,13 +1998,13 @@ final class GlassLens extends View implements GlassTouchRouter.Lens {
         restDark = dark;
         restGlassy = glassy;
         restShade = shade;
-        glass.invalidateCapsule();
+        glass.invalidateLook();
     }
 
     private void clearRestingCapsule() {
         if (restFade <= 0f) return;
         restFade = 0f;
-        glass.invalidateCapsule();
+        glass.invalidateLook();
     }
 
     /** Called by the bar's glass between its material and the tabs, in the bar's coordinates. */
@@ -1835,8 +2012,15 @@ final class GlassLens extends View implements GlassTouchRouter.Lens {
         if (restFade <= 0f || restRect.isEmpty()) return;
         savedLens.set(lens);
         lens.set(restRect);
+        int save = canvas.save();
         try {
             if (restGlassy) {
+                if (turn != 0f) {
+                    // Lit from above: drawn upright, in the same place.
+                    float cx = lens.centerX(), cy = lens.centerY(), w = lens.height() / 2f, h = lens.width() / 2f;
+                    canvas.rotate(-turn, cx, cy);
+                    lens.set(cx - w, cy - h, cx + w, cy + h);
+                }
                 glassyCapsule.draw(canvas, lens, restRadius, restDark, restFade, density);
             } else {
                 // iOS: white 21% on dark, black 16% on light.
@@ -1845,6 +2029,7 @@ final class GlassLens extends View implements GlassTouchRouter.Lens {
                 canvas.drawRoundRect(lens, restRadius, restRadius, fill);
             }
         } finally {
+            canvas.restoreToCount(save);
             lens.set(savedLens);
         }
     }
@@ -1896,7 +2081,8 @@ final class GlassLens extends View implements GlassTouchRouter.Lens {
         sig[6] = 0f;
         setGlintSig(r, dark ? 0.6f : 0.75f);
         if (!sameSig(shader)) {
-            shader.setFloatUniform("light", -0.44721f, -0.89443f);
+            shader.setFloatUniform("light", SideBar.alongX(-0.44721f, -0.89443f, turn),
+                    SideBar.alongY(-0.44721f, -0.89443f, turn));
             applyGlint(shader);
             shader.setFloatUniform("mag", 1f);
             shader.setFloatUniform("bezel", bezel);
@@ -1959,7 +2145,8 @@ final class GlassLens extends View implements GlassTouchRouter.Lens {
         dropShader.setFloatUniform("innerAlpha", innerAlpha);
         dropShader.setFloatUniform("highlightWidth", highlightWidth);
         dropShader.setFloatUniform("highlight", highlight);
-        dropShader.setFloatUniform("light", 0.70710678f, 0.70710678f);
+        dropShader.setFloatUniform("light", SideBar.alongX(0.70710678f, 0.70710678f, turn),
+                SideBar.alongY(0.70710678f, 0.70710678f, turn));
         applyGlint(dropShader);
         drawThroughShader(canvas, r, dark, dropShader, Math.round(amount * (1f + ca) + 4 * density), alpha);
     }
@@ -1986,7 +2173,8 @@ final class GlassLens extends View implements GlassTouchRouter.Lens {
             sig[9] = 1f;
             return;
         }
-        TiltLight.glint(lens.width() / 2f, lens.height() / 2f, r, style().tilt(), glintAt);
+        TiltLight.glint(lens.width() / 2f, lens.height() / 2f, r,
+                style().tilt() - (float) Math.toRadians(turn), glintAt);
         sig[7] = glintAt[0];
         sig[8] = glintAt[1];
         sig[9] = glintAt[4];
@@ -2016,6 +2204,10 @@ final class GlassLens extends View implements GlassTouchRouter.Lens {
     /** What the drop recorded, so it never draws itself (see {@link RenderLoop}). */
     private final RenderLoop.Recording loop = new RenderLoop.Recording("bar lens"); // i18n: skip
 
+    private PageEdges edges;
+    private RenderEffect sceneEffect;
+    private final RectF pageArea = new RectF();
+
     private void drawThroughShader(Canvas canvas, float r, boolean dark, RuntimeShader effect, int pad, float alpha) {
         if (!(bar.getParent() instanceof ViewGroup)) return;
         ViewGroup parent = (ViewGroup) bar.getParent();
@@ -2030,17 +2222,15 @@ final class GlassLens extends View implements GlassTouchRouter.Lens {
             scene = new RenderNode("GlassLensScene");
             scene.setUseCompositingLayer(true, null);
             clip = new RenderNode("GlassLensClip");
-            loop.nodes(scene, clip);
+            edges = new PageEdges("GlassLensEdges"); // i18n: skip
+            loop.nodes(scene, clip, edges.node());
         }
-
-        float originX = getLeft() + lens.left - pad;
-        float originY = getTop() + getTranslationY() + lens.top - pad;
 
         scene.setPosition(0, 0, w, h);
         RecordingCanvas rc = scene.beginRecording(w, h);
         loop.begin();
         try {
-            rc.translate(-originX, -originY);
+            SideBar.drawBeside(rc, this, lens.left - pad, lens.top - pad);
             // The bar is recorded too (i <= barIndex), on purpose: the drop is opaque and sits over
             // the real tab icons and the bar's glass, so it has to refract those to show them
             // (the selected icon inside the drop, the bar's edge curving into its rim). Recording
@@ -2062,7 +2252,11 @@ final class GlassLens extends View implements GlassTouchRouter.Lens {
                 RenderLoop.recorded(child);
                 if (!(child instanceof EdgeBlurView)) {
                     // Without its videos' own views, which would move their surfaces (see Siblings).
+                    int before = rc.save();
+                    if (child == bar) SideBar.turnFor(rc, child);
+                    else if (turn != 0f) SideBar.clipTo(rc, child);
                     Siblings.draw(rc, child, true);
+                    rc.restoreToCount(before);
                     continue;
                 }
                 int save = rc.save();
@@ -2094,7 +2288,7 @@ final class GlassLens extends View implements GlassTouchRouter.Lens {
             effect.setFloatUniform("center", w / 2f, h / 2f);
             effect.setFloatUniform("halfSize", lens.width() / 2f, lens.height() / 2f);
             effect.setFloatUniform("radius", r);
-            scene.setRenderEffect(RenderEffect.createRuntimeShaderEffect(effect, "content"));
+            sceneEffect = RenderEffect.createRuntimeShaderEffect(effect, "content");
             appliedShader = effect;
             System.arraycopy(sig, 0, appliedSig, 0, sig.length);
             appliedW = w;
@@ -2104,6 +2298,10 @@ final class GlassLens extends View implements GlassTouchRouter.Lens {
             appliedRadius = r;
             sigDirty = false;
         }
+        PageEdges.page(this, lens.left - pad, lens.top - pad, pageArea);
+        RenderNode page = edges.around(scene, w, h, pageArea, 0f);
+        if (page != scene) scene.setRenderEffect(null);
+        page.setRenderEffect(sceneEffect);
 
         int lw = Math.round(lens.width());
         int lh = Math.round(lens.height());
@@ -2120,7 +2318,7 @@ final class GlassLens extends View implements GlassTouchRouter.Lens {
         RecordingCanvas cc = clip.beginRecording();
         try {
             cc.translate(-pad, -pad);
-            cc.drawRenderNode(scene);
+            cc.drawRenderNode(page);
         } finally {
             clip.endRecording();
         }

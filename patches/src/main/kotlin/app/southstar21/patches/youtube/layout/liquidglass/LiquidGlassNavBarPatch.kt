@@ -155,6 +155,7 @@ val youTubeLiquidGlassNavBarPatch = bytecodePatch(
         hook("see-through style", TRANSLUCENT_STYLE_FLAG, "$EXTENSION_CLASS->translucentStyle(Z)Z", true)
         hook("frosted background", FROSTED_BACKGROUND_FLAG, "$EXTENSION_CLASS->frostedBackground(Z)Z", false)
         hook("system buttons", COVERS_SYSTEM_BUTTONS_FLAG, "$EXTENSION_CLASS->coversSystemButtons(Z)Z", false)
+        hook("Shorts above the bar", SHORTS_BEHIND_BAR_FLAG, "$EXTENSION_CLASS->shortsBehindBar(Z)Z", false)
     }
 }
 

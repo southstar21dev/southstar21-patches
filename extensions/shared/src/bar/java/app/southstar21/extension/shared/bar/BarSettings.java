@@ -47,7 +47,8 @@ public final class BarSettings {
             "Shrink while scrolling", "Scrolling down shrinks or hides the bar, scrolling up brings it back.",
             false, true)
             .help("Scrolling down a feed shrinks the bar out of the way, or hides it (see When scrolling), "
-                    + "scrolling back up brings it back.");
+                    + "scrolling back up brings it back. The docked Expressive bar doesn't shrink, it can only hide.")
+            .preview((activity, dark) -> new ScrollDemo(activity, dark, BarSettings.SHRINK_ON_SCROLL));
     /** Stored index of {@link #SCROLL_ACTION}: shrink the bar, or slide it off. */
     public static final int SCROLL_SHRINK = 0, SCROLL_HIDE = 1;
     public static final ChoiceSetting SCROLL_ACTION = new ChoiceSetting("liquid_glass_scroll_action",
@@ -56,7 +57,8 @@ public final class BarSettings {
             .help("What scrolling down does while Shrink while scrolling is on. Shrink makes the bar "
                     + "smaller. Hide slides the whole bar off the bottom of the screen. Scrolling up "
                     + "or switching tab brings it back. Shrunk size only applies to Shrink. The Material 3 "
-                    + "Expressive bars fold to the open tab instead of getting smaller, and the docked one stays.");
+                    + "Expressive bars fold to the open tab instead of getting smaller, and the docked one stays.")
+            .preview((activity, dark) -> new ScrollDemo(activity, dark, BarSettings.SCROLL_ACTION));
 
     /** The bar's style, picked with the two cards on its page: a solid pill, or liquid glass. */
     public static final BooleanSetting SOLID = new BooleanSetting("liquid_glass_solid",
@@ -85,7 +87,7 @@ public final class BarSettings {
 
     /** Whether the bar is one of the Expressive ones. */
     public static boolean expressiveChosen() {
-        return SOLID.get() && EXPRESSIVE.get();
+        return SOLID.get() && EXPRESSIVE.get() && BarKit.app().expressive();
     }
 
     /** False for the docked bar, which pages always end above. */
@@ -93,7 +95,12 @@ public final class BarSettings {
         return !expressiveChosen() || EXPRESSIVE_BAR.get() + 1 != ExpressiveLayout.DOCKED;
     }
 
-    /** Picks one of the three styles. */
+    /** Whoever had Expressive picked in an app that no longer has it gets the style everybody starts with. */
+    static void dropExpressive() {
+        if (EXPRESSIVE.get() && !BarKit.app().expressive()) pickStyle(false, false);
+    }
+
+    /** Picks one of the styles. */
     public static void pickStyle(boolean solid, boolean expressive) {
         if (EXPRESSIVE.get() != expressive) EXPRESSIVE.set(expressive);
         if (SOLID.get() != solid) SOLID.set(solid);
@@ -111,12 +118,14 @@ public final class BarSettings {
             .help("The app pauses for a moment while it builds the page you tapped. Normally that pause "
                     + "lands right as the selection starts gliding and makes it stutter. With this on, the "
                     + "selection glides over first and the page opens as it arrives, a fraction of a second "
-                    + "later. Taps on the selected tab and long presses work as before.");
+                    + "later. Taps on the selected tab and long presses work as before.")
+            .preview(SwitchDemo::new);
     public static final BooleanSetting HAPTICS = new BooleanSetting("liquid_glass_haptics",
             "Haptics", "A tick when the selection glides over a tab.", false, true)
             .help("A light tick each time the selection glides over another tab while you drag it, and a "
                     + "firmer one as you let go. The southstar21 style ticks on every tab the selection "
-                    + "glides over, also after a tap or a page swipe, and not as you let go.");
+                    + "glides over, also after a tap or a page swipe, and not as you let go.")
+            .preview(TicksDemo::new);
 
     /**
      * Off, no style blurs anything along the bottom of the screen. On, all but the docked bar do, unless
@@ -126,11 +135,13 @@ public final class BarSettings {
             "Frosted screen edge", "Blurs the page towards the bottom of the screen, behind the bar.", false, true)
             .help("Like the scroll edge effect on iOS 26: the page blurs and fades as it scrolls under the bar, "
                     + "down to the bottom of the screen. The docked Expressive bar has none, as pages end above it. "
-                    + "The blur needs Android 12 or newer; before that the page only fades.");
+                    + "The blur needs Android 12 or newer; before that the page only fades.")
+            .preview((activity, dark) -> new EdgeDemo(activity, dark, BarSettings.FROSTED_EDGE));
     public static final BooleanSetting EDGE_ONLY = new BooleanSetting("glass_look_edge_only",
             "Edge only", "The blur behind the bar shrinks to a thin lip.", false, false)
             .help("The blur is only a thin lip at the very bottom of the screen, and the page stays sharp behind "
-                    + "the bar.");
+                    + "the bar.")
+            .preview((activity, dark) -> new EdgeDemo(activity, dark, BarSettings.EDGE_ONLY));
 
     static {
         FROSTED_EDGE.appliesWhen(BarSettings::floats);
@@ -147,13 +158,30 @@ public final class BarSettings {
         return SOLID.get() || BarKit.app().glassYields();
     }
 
+    /** Whether scrolling makes the bar smaller, rather than hiding it, folding it or nothing. */
+    public static boolean getsSmaller() {
+        return SHRINK_ON_SCROLL.get() && SCROLL_ACTION.get() == SCROLL_SHRINK && !expressiveChosen();
+    }
+
+    /**
+     * For an app whose place for the bar already stands clear of the navigation area ({@link BarApp#padsBelow}):
+     * room on top of that, for a phone that reports less of an inset than its gesture line takes. None to begin
+     * with, so no bar moves by itself. Not part of a look: the garages' gaps don't move such a bar.
+     */
+    public static final IntSetting BOTTOM_LIFT = new IntSetting("bar_bottom_lift", "Bottom gap",
+            "Space under the bar.", false, 0, 40, "dp", () -> 0)
+            .help("Space between the bar and the navigation buttons or the gesture handle below it, measured the "
+                    + "same way for both.")
+            .preview(LiftDemo::new);
+
     /** What the bar does, for the app's menu; how it looks is the garages'. */
     public static java.util.List<Setting> behavior() {
-        java.util.List<Setting> kits = java.util.Arrays.asList(SHRINK_ON_SCROLL, SCROLL_ACTION.shownWhen(SHRINK_ON_SCROLL),
-                BarStyle.SHRUNK_SIZE.shownWhen(SHRINK_ON_SCROLL)
-                        .appliesWhen(() -> SCROLL_ACTION.get() == SCROLL_SHRINK && !expressiveChosen()),
-                SWITCH_AFTER_GLIDE, HAPTICS, FROSTED_EDGE, EDGE_ONLY);
-        java.util.List<Setting> all = new java.util.ArrayList<>(kits);
+        java.util.List<Setting> shrinking = java.util.Arrays.asList(SHRINK_ON_SCROLL, SCROLL_ACTION.shownWhen(SHRINK_ON_SCROLL),
+                BarStyle.SHRUNK_SIZE.shownWhen(SHRINK_ON_SCROLL).appliesWhen(BarSettings::getsSmaller));
+        java.util.List<Setting> all = new java.util.ArrayList<>(shrinking);
+        all.addAll(BarKit.app().ownShrinking());
+        all.addAll(java.util.Arrays.<Setting>asList(SWITCH_AFTER_GLIDE, HAPTICS, FROSTED_EDGE, EDGE_ONLY));
+        if (BarKit.app().padsBelow()) all.add(BOTTOM_LIFT);
         all.addAll(BarKit.app().ownBehavior());
         return all;
     }
@@ -179,5 +207,17 @@ public final class BarSettings {
         all.addAll(BarStyle.lookSettings());
         all.addAll(GarageKind.expressiveSettings());
         return new java.util.ArrayList<>(all);
+    }
+
+    /** The keys of all of them, and of the colors picked with the wheel, with the type each is stored as. */
+    public static java.util.Map<String, Class<?>> types() {
+        java.util.Map<String, Class<?>> types = new java.util.HashMap<>();
+        for (Setting setting : all()) {
+            types.put(setting.key, setting instanceof BooleanSetting ? Boolean.class : Integer.class);
+            if (setting instanceof ChoiceSetting && ((ChoiceSetting) setting).colors != null) {
+                types.put(((ChoiceSetting) setting).customKey(), Integer.class);
+            }
+        }
+        return types;
     }
 }

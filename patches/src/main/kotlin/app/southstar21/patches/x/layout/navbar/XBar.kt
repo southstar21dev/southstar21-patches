@@ -13,6 +13,7 @@ import app.southstar21.patches.x.shared.classWithString
 import app.southstar21.patches.x.shared.code
 import app.southstar21.patches.x.shared.field
 import app.southstar21.patches.x.shared.fieldOfType
+import app.southstar21.patches.x.shared.forEachOfXs
 import app.southstar21.patches.x.shared.hasString
 import app.southstar21.patches.x.shared.isStatic
 import app.southstar21.patches.x.shared.method
@@ -22,6 +23,7 @@ import app.southstar21.patches.x.shared.string
 import app.southstar21.patches.x.shared.takes
 import app.southstar21.patches.x.shared.theOnly
 import app.southstar21.patches.x.shared.toStringCode
+import app.southstar21.patches.x.shared.type
 import com.android.tools.smali.dexlib2.AccessFlags
 import com.android.tools.smali.dexlib2.Opcode
 import com.android.tools.smali.dexlib2.iface.ClassDef
@@ -31,6 +33,7 @@ import com.android.tools.smali.dexlib2.iface.instruction.FiveRegisterInstruction
 import com.android.tools.smali.dexlib2.iface.instruction.NarrowLiteralInstruction
 import com.android.tools.smali.dexlib2.iface.instruction.OneRegisterInstruction
 import com.android.tools.smali.dexlib2.iface.instruction.ReferenceInstruction
+import com.android.tools.smali.dexlib2.iface.instruction.RegisterRangeInstruction
 import com.android.tools.smali.dexlib2.iface.instruction.TwoRegisterInstruction
 import com.android.tools.smali.dexlib2.iface.reference.FieldReference
 import com.android.tools.smali.dexlib2.iface.reference.MethodReference
@@ -87,23 +90,23 @@ internal fun findOnSized(pill: Pill): MethodReference = pill.method.code.mapNotN
     .distinctBy { it.toString() }.theOnly("size listener on the glass bar")
 
 /** Compose's graphicsLayer with a block, which gives what it's put on a layer of its own. */
-context(patchContext: BytecodePatchContext)
+context(_: BytecodePatchContext)
 internal fun findOwnLayer(): Method {
     val found = mutableListOf<Method>()
-    patchContext.classDefForEach { classDef ->
-        if (!classDef.type.startsWith("Landroidx/compose/ui/graphics/")) return@classDefForEach
+    forEachOfXs { classDef ->
+        if (!classDef.type.startsWith("Landroidx/compose/ui/graphics/")) return@forEachOfXs
         found += classDef.methods.filter { it.isStatic && it.returnType == MODIFIER && it.takes(MODIFIER, FUNCTION1) }
     }
     return found.theOnly("function that gives a layer of its own")
 }
 
 /** Compose's zIndex. */
-context(patchContext: BytecodePatchContext)
+context(_: BytecodePatchContext)
 internal fun findZIndex(): Method {
     val element = classWithString("ZIndexElement(zIndex=").type
     val found = mutableListOf<Method>()
-    patchContext.classDefForEach { classDef ->
-        if (!classDef.type.startsWith("Landroidx/compose/ui/")) return@classDefForEach
+    forEachOfXs { classDef ->
+        if (!classDef.type.startsWith("Landroidx/compose/ui/")) return@forEachOfXs
         found += classDef.methods.filter { method ->
             method.isStatic && method.returnType == MODIFIER && method.takes(MODIFIER, "F") &&
                 method.code.any { (it as? ReferenceInstruction)?.reference.toString() == element }
@@ -244,11 +247,11 @@ internal fun findComposeView(): ComposeView = classOf("Landroidx/compose/ui/plat
 }
 
 /** Compose's mutableStateOf. */
-context(patchContext: BytecodePatchContext)
+context(_: BytecodePatchContext)
 internal fun findNewState(writable: String): Method {
     val found = mutableListOf<Method>()
-    patchContext.classDefForEach { classDef ->
-        if (!classDef.type.startsWith("Landroidx/compose/runtime/")) return@classDefForEach
+    forEachOfXs { classDef ->
+        if (!classDef.type.startsWith("Landroidx/compose/runtime/")) return@forEachOfXs
         found += classDef.methods.filter {
             it.isStatic && AccessFlags.PUBLIC.isSet(it.accessFlags) && it.takes(OBJECT) && isA(it.returnType, writable)
         }
@@ -267,11 +270,11 @@ internal fun findEmptyModifier(): Field {
 }
 
 /** Compose's AndroidView with a factory, a modifier and an update. */
-context(patchContext: BytecodePatchContext)
+context(_: BytecodePatchContext)
 internal fun findAndroidView(): Method {
     val found = mutableListOf<Method>()
-    patchContext.classDefForEach { classDef ->
-        if (!classDef.type.startsWith("Landroidx/compose/ui/viewinterop/")) return@classDefForEach
+    forEachOfXs { classDef ->
+        if (!classDef.type.startsWith("Landroidx/compose/ui/viewinterop/")) return@forEachOfXs
         found += classDef.methods.filter { it.isStatic && it.takes(FUNCTION1, MODIFIER, FUNCTION1, COMPOSER, "I", "I") }
     }
     return found.theOnly("AndroidView")
@@ -287,6 +290,26 @@ internal fun findBadges(): Badges {
     return Badges(state, state.fieldOfType("Ljava/util/LinkedHashMap;"), data.fieldOfType("I"), data.fieldOfType("Z"))
 }
 
+/** Where X has the pages opened over the open tab: [register] holds the list of them at [at]. */
+internal class Pages(val method: Method, val at: Int, val register: Int)
+
+/** The composable that hands the page with the bar what a tap on a tab does, and the topmost of the pages over it. */
+context(_: BytecodePatchContext)
+internal fun findPages(): Pages {
+    val tapped = "onTabClicked"
+    val method = classWithString(tapped).method("page of a tab") { it.hasString(tapped) }
+    val code = method.code
+    val at = code.withIndex().filter { (at, one) ->
+        val call = one.call
+        call != null && call.definingClass == "Lkotlin/collections/CollectionsKt;" && call.name == "lastOrNull" &&
+            call.parameterTypes.map(CharSequence::toString) == listOf(LIST) &&
+            // What X can navigate to.
+            code.drop(at + 1).firstOrNull { it.opcode == Opcode.CHECK_CAST }?.type?.startsWith("Lcom/x/navigation/") == true
+    }.theOnly("topmost page over a tab").index
+    val register = (code[at] as? FiveRegisterInstruction)?.registerC ?: (code[at] as RegisterRangeInstruction).startRegister
+    return Pages(method, at, register)
+}
+
 /** Every tab X knows, as its Kotlin enum lists them. */
 context(_: BytecodePatchContext)
 internal fun findAllTabs(pill: Pill): Method = classOf(pill.tab).method("list of X's tabs") {
@@ -294,7 +317,7 @@ internal fun findAllTabs(pill: Pill): Method = classOf(pill.tab).method("list of
 }
 
 /** The page with the bar: what calls the glass bar with the badges in hand. */
-context(patchContext: BytecodePatchContext)
+context(_: BytecodePatchContext)
 internal fun findLanding(pill: Pill, badges: Badges): Method {
     val glass = classOf(pill.method.definingClass)
     val whole = glass.method("glass layout around the bar") { method ->
@@ -305,8 +328,8 @@ internal fun findLanding(pill: Pill, badges: Badges): Method {
         }
     }.toString()
     val found = mutableListOf<Method>()
-    patchContext.classDefForEach { classDef ->
-        if (classDef.type == glass.type) return@classDefForEach
+    forEachOfXs { classDef ->
+        if (classDef.type == glass.type) return@forEachOfXs
         found += classDef.methods.filter { method ->
             method.isStatic && method.implementation != null &&
                 method.parameters1.firstOrNull() == badges.state.type && method.code.any { it.call?.toString() == whole }
@@ -374,12 +397,11 @@ private fun findPalette(tab: Method): Palette {
     val code = tab.code
     val reads = code.withIndex().filter { it.value.opcode == Opcode.IGET_WIDE && it.value.field?.definingClass == colors.type }
     val first = reads.firstOrNull().orChanged("a tab in X's colors").index
-    // key; read(key); its result; the cast to the colors; the color
-    val key = code.getOrNull(first - 4)?.takeIf { it.opcode == Opcode.SGET_OBJECT }?.field
-    val read = code.getOrNull(first - 3)?.takeIf { it.opcode == Opcode.INVOKE_VIRTUAL }?.call
-    if (key == null || read == null || read.returnType != OBJECT || read.parameterTypes.size != 1) {
-        null.orChanged("the way a tab reads X's colors")
-    }
+    // key; read(key); its result; the cast to the colors; the color. Another patch may have put something in between.
+    val readAt = code.take(first).indexOfLast { it.opcode == Opcode.INVOKE_VIRTUAL && it.call!!.returnType == OBJECT && it.call!!.parameterTypes.size == 1 }
+    val read = code.getOrNull(readAt)?.call
+    val key = code.take(maxOf(readAt, 0)).lastOrNull { it.opcode == Opcode.SGET_OBJECT && isA(it.field!!.type, read!!.parameterTypes[0].toString()) }?.field
+    if (key == null || read == null) null.orChanged("the way a tab reads X's colors")
 
     // What the colors print names each: the names in order go with the fields in order.
     val print = colors.toStringCode()
@@ -426,14 +448,14 @@ internal class Haze(
     val node: FieldReference,
 )
 
-context(patchContext: BytecodePatchContext)
+context(_: BytecodePatchContext)
 internal fun findHaze(pill: Pill): Haze {
     val areas = classOf(pill.haze).instanceFields.filter { isA(it.type, LIST) }.theOnly("list of recorded areas")
     val demand = classOf(pill.haze).instanceFields.filter { isA(it.type, SET) }.theOnly("list of who wants the page recorded")
     val area = classWithString("HazeArea(")
 
     val drawings = mutableListOf<ClassDef>()
-    patchContext.classDefForEach { classDef ->
+    forEachOfXs { classDef ->
         if (classDef.type.startsWith("Landroidx/compose/ui/graphics/layer/") &&
             classDef.instanceFields.any { it.type == RENDER_NODE }
         ) {

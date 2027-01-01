@@ -2,7 +2,6 @@ package app.southstar21.extension.instagram.menu;
 
 import static app.southstar21.extension.instagram.menu.SettingsMenu.currentValue;
 import android.content.Context;
-import android.text.TextUtils;
 import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
@@ -50,8 +49,7 @@ final class MenuUndo {
                 ViewGroup.LayoutParams.WRAP_CONTENT));
 
         undoText = Fluid.text(menu.activity, "", 15, p.text, Fluid.MEDIUM);
-        undoText.setSingleLine(true);
-        undoText.setEllipsize(TextUtils.TruncateAt.END);
+        Fluid.lines(undoText, 2);
         undoText.setPaddingRelative(dp(14), 0, 0, 0);
         bar.addView(undoText, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
         TextView undo = Fluid.text(menu.activity, "Undo", 15, p.accentInk, Fluid.BOLD);

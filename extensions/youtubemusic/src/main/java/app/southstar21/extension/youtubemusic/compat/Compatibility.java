@@ -87,7 +87,7 @@ public final class Compatibility {
         /** Morphe Patches' setting is on, whether or not ours is. */
         public boolean theirsOn() {
             try {
-                return theirsInBuild() && MorpheSettings.bool(key, false);
+                return theirsInBuild() && MorpheSettings.bool(key, false) && !(isGlass(key) && glassOff());
             } catch (Throwable t) {
                 return false;
             }
@@ -100,6 +100,10 @@ public final class Compatibility {
             } catch (Throwable t) {
                 return false;
             }
+        }
+
+        public String id() {
+            return id;
         }
 
         /** Where to find it: "In Morphe Patches' settings > Navigation > Navigation bar". */
@@ -170,6 +174,15 @@ public final class Compatibility {
     /** Morphe Patches' preference key for their glass navigation bar. */
     private static final String GLASS_BAR_KEY = "morphe_music_navigation_bar_glass";
 
+    private static boolean isGlass(String key) {
+        return key.equals(GLASS_BAR_KEY) || key.equals("morphe_music_miniplayer_glass"); // i18n: skip
+    }
+
+    /** From 2.9 on their glass has a style of its own, and Off turns every glass place off. */
+    private static boolean glassOff() {
+        return "OFF".equals(MorpheSettings.text("morphe_glass_style", "")); // i18n: skip
+    }
+
     /**
      * Whether Morphe Patches' own glass navigation bar is on. Both glass bars restyle the same tab
      * bar and put their own padding back on every frame, so the app drew only a few frames a
@@ -177,7 +190,7 @@ public final class Compatibility {
      */
     public static boolean morpheGlassBarOn() {
         try {
-            return MorpheSettings.inBuild(GLASS_BAR_KEY) && MorpheSettings.bool(GLASS_BAR_KEY, false);
+            return MorpheSettings.inBuild(GLASS_BAR_KEY) && MorpheSettings.bool(GLASS_BAR_KEY, false) && !glassOff();
         } catch (Throwable t) {
             return false;
         }
@@ -192,6 +205,11 @@ public final class Compatibility {
         }
     }
 
+    /** What Morphe Patches has stored under {@code key}, as text, or {@code fallback}. */
+    public static String morpheText(String key, String fallback) {
+        return MorpheSettings.text(key, fallback);
+    }
+
     /** Whether the Morphe Patches choice stored under {@code key} is in this app and isn't {@code fallback}. */
     public static boolean morpheChanged(String key, String fallback) {
         try {
@@ -204,6 +222,16 @@ public final class Compatibility {
     /** Whether Morphe Patches' YouTube Music extension is in this app. */
     public static boolean morpheInstalled() {
         return MorpheSettings.installed();
+    }
+
+    /** Turns Morphe Patches' side of {@code clash} back on, for a pick that changes to theirs. */
+    public static void turnOn(Clash clash) {
+        MorpheSettings.turnOn(clash.key);
+    }
+
+    /** Opens Morphe Patches' settings; false when it couldn't. */
+    public static boolean openMorphe(Activity activity) {
+        return MorpheSettings.open(activity);
     }
 
     /** Turns Morphe Patches' side of {@code clash} off. True if YouTube Music needs a restart for it. */

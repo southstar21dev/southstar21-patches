@@ -177,6 +177,11 @@ public final class InstagramCommunity extends CommunityApp {
     private static List<String[]> reelsRows(PatchSettings patch, Set<String> listed) {
         List<String[]> rows = new ArrayList<>();
         if (patch != LiquidGlassNavBarPatch.SETTINGS && patch != LiquidGlassNavBarPatch.EFFECTS) return rows;
+        // Off as a whole, their own switches still read as on, and nothing said why they did nothing.
+        rows.add(new String[]{LiquidGlassNavBarPatch.SETTINGS.title + " (all of it)", // i18n: skip
+                LiquidGlassNavBarPatch.SETTINGS.isActive() ? "On" : "Off"});
+        rows.add(new String[]{LiquidGlassNavBarPatch.EFFECTS.title + " (all of it)", // i18n: skip
+                LiquidGlassNavBarPatch.EFFECTS.isActive() ? "On" : "Off"});
         for (Setting s : LiquidGlassNavBarPatch.reelsSettings()) {
             if (listed.contains(s.title)) continue;
             // Named as on its page, where "Full screen" sits under Reels.

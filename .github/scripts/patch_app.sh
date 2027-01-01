@@ -44,6 +44,12 @@ for apkm in "$apks"/*.apk*; do
   file=$(basename "$apkm")
   code=$(sed -E 's/^[^_]+_[^_]+-([0-9]+)[_.].*/\1/' <<< "$file")
   version_name=$(sed -E 's/^[^_]+_([^_]+)-[0-9]+[_.].*/\1/' <<< "$file")
+  # Without them the hooks would be checked against no list at all.
+  if ! [[ "$code" =~ ^[0-9]+$ ]] || [ "$version_name" = "$file" ]; then
+    echo "::error title=$file::Its name has no version code: <package>_<version>-<version code>_....apkm"
+    failed=1
+    continue
+  fi
 
   for n in "${!runs[@]}"; do
     run=${runs[$n]}

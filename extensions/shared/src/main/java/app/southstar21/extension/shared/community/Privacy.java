@@ -12,8 +12,8 @@ final class Privacy {
      * The policy's version. Raise it, and add what changed to {@link #CHANGES}, whenever its words
      * change: everyone who agreed to an older one is asked again before anything more is sent.
      */
-    static final int VERSION = 6;
-    static final String UPDATED = "28 December 2026"; // i18n: skip
+    static final int VERSION = 7;
+    static final String UPDATED = "1 January 2027"; // i18n: skip
 
     /** {@link #UPDATED}, written in the menu's language. */
     static String updated() {
@@ -36,7 +36,7 @@ final class Privacy {
             + "on its own: you agree in it, it has its own random id and sign-in, and stopping in one doesn't stop the others.";
     /** How to leave, under a panel titled "You can always leave". */
     static final String LEAVE_HOW = "Turn off bug reports and Community whenever you like, in Community's Profile or in Report a bug. "
-            + "Nothing more is sent from this app after that. Have an account? Delete it in Community's Profile, with everything you shared.";
+            + "Nothing more is sent from this app after that. Have an account? Delete it in Community's Profile, with everything you sent while signed in.";
 
     static final String REPO = "https://github.com/southstar21dev/southstar21-patches-community";
     static final String ON_GITHUB = REPO + "/blob/main/PRIVACY.md";
@@ -80,10 +80,9 @@ final class Privacy {
                     "Your account in Instagram or the other apps is never linked, read or sent."),
             new Item("lock", "Nothing is sent until you agree",
                     "Before that, the app sends nothing to the server at all."),
-            new Item("trash", "Delete everything at once",
-                    "Your account, the themes you shared, your ratings, your bug reports and your suggestions, in "
-                            + "Community's Profile. Without an account, delete your bug reports and suggestions one by one "
-                            + "where you sent them."),
+            new Item("trash", "Delete what you sent",
+                    "Your account goes with its themes, ratings, bug reports and suggestions, in Community's Profile. "
+                            + "Bug reports and suggestions you sent from another app without signing in: one by one, there."),
             new Item("code", "The server is open source",
                     "Its code is public, so you can check what it keeps.", REPO),
     };
@@ -110,6 +109,11 @@ final class Privacy {
                     new Item("palette", "The themes you share", "Name, build code (which says the app), when, "
                             + "and where they are in review, to show them in Community."),
                     new Item("star_o", "Your ratings", "To count each account once per theme.")),
+            new Section("The random id of this install", null, null,
+                    new Item("hash", "One id for all of it", "The same id goes with a theme you add, a theme you report, and "
+                            + "your bug reports and suggestions. The server keeps only a one-way hash of it with each, but the "
+                            + "hashes can be the same, so it could tell that they came from the same install. It never "
+                            + "goes in a web address, so it isn't in the server's log.")),
             new Section("Bug reports and suggestions", null, null,
                     new Item("phone", "Which app", "Each one says which app it was sent from."),
                     new Item("bulb", "What a suggestion sends", "What you write, the patch if you pick one, "
@@ -122,18 +126,20 @@ final class Privacy {
                     new Item("send", "What a bug report sends", "What you write, the phone details and settings you "
                             + "leave on, the list of your other southstar21 patches that are on if you leave it on, "
                             + "in Instagram, which features of the patches stopped working since it last started or the "
-                            + "time before, if you leave it on (each with the error's type, a short message with any "
-                            + "text left out, and where in the patches' code it happened), "
+                            + "time before, if you leave it on (each with the error's type, where in the patches' code it happened, "
+                            + "and its message if it's one that Android, Java or the patches are known to use, without "
+                            + "what varies in it, such as names, text and links), "
                             + "screenshots if you add them, whether Piko, HushGram or Morphe Patches is installed "
                             + "(always, so the issue says so), the settings you changed in them if you say yes, and the random id "
                             + "made for this install, so this phone can list your reports. The server keeps only a "
                             + "one-way hash of the id. Sent while signed in, a report is also tied to your account, "
                             + "so it's listed and deleted with it."),
                     new Item("warning", "Crashes, in Instagram", "If it crashed in the last day, a report says so too, "
-                            + "unless you turn off What stopped working: the error's type, a short message with quoted "
-                            + "text and links left out, where in Instagram's or the patches' code it happened, and "
-                            + "which glass parts were on screen. The full crash logs stay on this phone."),
-                    new Item("grid", "Screenshots", "Up to 4, 10 MB each. They're public on the issue, on GitHub. "
+                            + "unless you turn off What stopped working: the error's type, its message by the same rule, where in "
+                            + "Instagram's or the patches' code it happened, and which glass parts were on screen. The full crash logs stay on this phone."),
+                    new Item("grid", "Screenshots", "Up to 4, 10 MB each. They're public on the issue, on GitHub, "
+                            + "with everything they show. What is hidden in the file, such as where and when a photo was taken "
+                            + "and with which phone, is taken out on this phone before it's sent. "
                             + "Screen recordings can only be added on GitHub itself, with your own GitHub account."),
                     new Item("eye", "What becomes public", "The issue on GitHub: everything the Review screen shows "
                             + "you before you send. Never the install id."),
@@ -142,20 +148,28 @@ final class Privacy {
                     new Item("clock", "How long the server keeps it", "Until 30 days after the issue is closed, "
                             + "then it's deleted. Issues on GitHub stay, like any other."),
                     new Item("trash", "Deleting a report", "Delete it in the app: it leaves the server at once, "
-                            + "and its text on GitHub is replaced with \"Removed by the reporter\". Screenshots already "
-                            + "on GitHub may stay there, at their links."),
+                            + "and its text on GitHub is replaced with \"Removed by the reporter\". The issue's title may stay, "
+                            + "GitHub's edit history can still show the old text, and screenshots already on GitHub may stay "
+                            + "there, at their links. Write to me to have those removed too."),
                     new Item("lock", "Limits", "A few reports a day per install, to keep spam out.")),
             new Section("Health messages", null, null,
                     new Item("pulse", "What this phone sends", "As Instagram starts, and when you open Health, the "
                             + "app asks the server for my notes on the patches, such as a known issue on a new "
-                            + "Instagram build. The request carries nothing about you, this phone or this install, "
+                            + "Instagram build. The request says nothing about you, this phone or this install, "
                             + "not even the Instagram version: the app picks the notes for its version itself. The "
                             + "notes only say something; nothing in the app is switched on or off by them. The other apps "
                             + "don't ask for these.")),
+            new Section("Google's fonts, in Instagram", null, null,
+                    new Item("cloud", "Only if you pick one", "A Google font in the Look studio is downloaded from Google by "
+                            + "Google Play services, which then knows which font this phone asked for. That has nothing to do with my "
+                            + "server or with this agreement, and it doesn't happen while no such font is picked or previewed.")),
             new Section("Logs", null, null,
                     new Item("list", "Requests, kept 3 days",
-                            "Time, path and status, to spot errors and abuse. No IP addresses."),
-                    new Item("timer", "Rate limits", "Use your IP address in memory only, for up to a minute.")),
+                            "When, what was asked for and the answer, to spot errors and abuse. No IP addresses. A shared "
+                                    + "link opened in a browser also leaves the browser's name and the page it was opened from."),
+                    new Item("timer", "Your IP address", "Every request comes from one. My server uses it to stop spam, in memory "
+                            + "only, for up to an hour. Cloudflare, which stands in front of the server, sees it too, under its "
+                            + "own privacy policy.")),
             new Section("Where it lives", null, null,
                     new Item("server", "A server I run myself",
                             "Behind Cloudflare. Backups are encrypted and kept for 14 days."),
@@ -168,10 +182,14 @@ final class Privacy {
                             + "until you delete it, and themes you added stay.")),
             new Section("Deleting", null, null,
                     new Item("trash", "Delete my account and themes", "In Community's Profile, Danger zone. Your "
-                            + "account, the themes you shared, your ratings, your bug reports and your suggestions from every app all go at once, and "
+                            + "account, the themes you shared, your ratings, and the bug reports and suggestions you sent while signed in, from every app, all go at once, and "
                             + "leave the backups within 14 days. The issues of your reports on GitHub say \"Removed "
-                            + "by the reporter\" and are closed. Screenshots already on GitHub may stay there. A "
-                            + "theme you added from someone else stays on your phone: it's yours.")),
+                            + "by the reporter\" and are closed, with the same limits as deleting one report. A "
+                            + "theme you added from someone else stays on your phone: it's yours."),
+                    new Item("person", "What isn't tied to your account", "Bug reports and suggestions you sent without signing in: "
+                            + "the app you delete your account in deletes its own first. Delete the ones from other apps one by one, "
+                            + "in the app you sent them from. The one-way hash of this install's id stays with "
+                            + "the themes you added or reported, so each install still counts once.")),
             new Section("Changes", null, null,
                     new Item("restart", "If this policy changes",
                             "The app shows what changed and asks you to agree again before it sends anything more.")),
@@ -213,6 +231,16 @@ final class Privacy {
                     {"Suggestions", "You can also suggest something. It sends less than a bug report, and becomes "
                             + "a public issue on GitHub the same way."},
                     {"Other patch sets", "A bug report also says whether Morphe Patches is installed."},
+            },
+            {
+                    {"What goes with an error", "Less: its message goes only if it's one that Android, Java or the patches are "
+                            + "known to use, without what varies in it."},
+                    {"Screenshots", "What is hidden in the file, such as where a photo was taken, is taken out before it's sent."},
+                    {"What this policy said wrong", "Deleting your account doesn't delete reports you sent from other apps without signing in, "
+                            + "GitHub can still show parts of a deleted report, your IP address is used in memory for up to an "
+                            + "hour, not a minute, and one random id goes with themes and reports alike. That was so "
+                            + "before too: now it says so."},
+                    {"New here", "Google's fonts in Instagram, and that Cloudflare sees your IP address."},
             },
     };
 

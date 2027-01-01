@@ -1,6 +1,7 @@
 package app.southstar21.extension.youtubemusic.player;
 
 import android.app.Activity;
+import android.graphics.Canvas;
 import android.graphics.Paint;
 import android.util.Log;
 import android.view.MotionEvent;
@@ -29,6 +30,9 @@ import app.southstar21.extension.youtubemusic.settings.Settings;
 public final class PlayerTweaksPatch {
     /** The time sizes, in the menu's order. */
     public static final String[] TIME_SIZE_NAMES = {"Default", "Large", "Extra large"};
+    /** What's behind the buttons under the song, in the menu's order. */
+    public static final String[] BUTTON_GROUND_NAMES = {"Default", "Black", "Dark gray"};
+
     public static final String[] PROGRESS_BAR_NAMES = {"Default", "Thick", "Thicker"};
 
     /** The sizes of the player's buttons, in the menu's order. */
@@ -52,7 +56,7 @@ public final class PlayerTweaksPatch {
     static int coverId, pagerId, thumbnailId, spacerId, actionBarId, timeBarId;
     static int miniPlayerId, miniPagerId, swipeArtId, previousId, nextId;
     static int fullPreviousId, fullNextId, controlsId, queueListId, queueCoverId, castContainerId, toggleId, watchPlayerId;
-    static int scrimTopId, playerPageId;
+    static int scrimTopId, playerPageId, playerBackgroundId, currentSongId, titleId, artistId;
     static int shuffleId, loopId, topControlsId, collapseId, podcastSpeedId, podcastSpeedTextId;
 
     /** The player's last state, by its enum name (MINIMIZED, MAXIMIZED_NOW_PLAYING...). */
@@ -108,6 +112,16 @@ public final class PlayerTweaksPatch {
         return isIncluded() ? ButtonSize.scale() : 1f;
     }
 
+    /** For Liquid Glass: the light behind the album art, drawn over the page's blurred cover. */
+    public static void drawCoverLight(Canvas canvas) {
+        CoverLight.draw(canvas);
+    }
+
+    /** Morphe Patches puts its glass behind the buttons under the song: the ground stays away. */
+    public static boolean morpheButtons() {
+        return ButtonGround.morpheOn();
+    }
+
     /** Called by YouTubeMusicHooks whenever the main activity gains or loses focus. */
     public static void onMainActivityReady(Activity activity) {
         try {
@@ -120,6 +134,10 @@ public final class PlayerTweaksPatch {
             thumbnailId = Res.id(activity, "player_thumbnail");
             scrimTopId = Res.id(activity, "player_page_scrim_top");
             playerPageId = Res.id(activity, "player_page");
+            playerBackgroundId = Res.id(activity, "player_page_background");
+            currentSongId = Res.id(activity, "current_song_view");
+            titleId = Res.id(activity, "title");
+            artistId = Res.id(activity, "artist");
             spacerId = Res.id(activity, "mini_player_watch_fragment_spacer");
             actionBarId = Res.id(activity, "video_action_bar");
             timeBarId = Res.id(activity, "time_bar");
@@ -163,6 +181,7 @@ public final class PlayerTweaksPatch {
         layoutPending = true;
         SeekBarAndTimes.refreshTimes(activity);
         PlaybackSpeed.refresh();
+        ClosePlayer.refresh();
         View root = activity.getWindow().getDecorView();
         root.requestLayout();
         root.invalidate();

@@ -6,3 +6,4 @@ Liquid Glass navigation bar/Morphe Patches hiding the bar: ok
 Liquid Glass navigation bar/frosted background: ok
 Liquid Glass navigation bar/system buttons: ok
 Liquid Glass navigation bar/hiding while scrolling: ok
+Liquid Glass navigation bar/Shorts above the bar: missing

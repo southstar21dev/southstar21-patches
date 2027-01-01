@@ -38,6 +38,7 @@ import app.southstar21.extension.instagram.menu.CompatTiles;
 import app.southstar21.extension.instagram.menu.MenuPages;
 import app.southstar21.extension.instagram.menu.SettingsMenu;
 import app.southstar21.extension.instagram.menu.SettingsMenu.LatePage;
+import app.southstar21.extension.shared.settings.LateRows;
 import app.southstar21.extension.instagram.menu.WhatsNew;
 import app.southstar21.extension.instagram.settings.ActionSetting;
 import app.southstar21.extension.instagram.settings.BooleanSetting;
@@ -196,16 +197,26 @@ final class MenuPages {
                 "Performance", Performance.LINE, null, null));
         list.addView(settingsMenu.sectionHeader("Menu"));
         LinearLayout card = settingsMenu.cardView();
-        card.addView(settingsMenu.rowKit.switchRow(Performance.LIGHTER_MENU, Performance.LIGHTER_MENU.title,
+        View menuRow = settingsMenu.rowKit.switchRow(Performance.LIGHTER_MENU, Performance.LIGHTER_MENU.title,
                 Performance.LIGHTER_MENU.summary, on -> {
                     app.southstar21.extension.shared.settings.HeroView.refreshAll();
                     app.southstar21.extension.instagram.liquidglass.BarCard.refreshAll();
-                }));
+                });
+        menuRow.setTag("setting:" + Performance.LIGHTER_MENU.key);
+        card.addView(menuRow);
         list.addView(card);
         // A shortcut to Navigation bar's Solid style: by far the lightest bar.
         if (app.southstar21.extension.instagram.liquidglass.LiquidGlassNavBarPatch.isIncluded()) {
             list.addView(settingsMenu.sectionHeader("Navigation bar"));
             LinearLayout bar = settingsMenu.cardView();
+            Setting light = Performance.LIGHTWEIGHT_GLASS;
+            settingsMenu.helpPatch = app.southstar21.extension.instagram.liquidglass.LiquidGlassNavBarPatch.SETTINGS;
+            View lightRow = settingsMenu.settingRow(light, false, 0, new HashMap<>());
+            lightRow.setTag("setting:" + light.key);
+            settingsMenu.appliesRows.put(lightRow, light);
+            settingsMenu.appliesPatch = settingsMenu.helpPatch;
+            bar.addView(lightRow);
+            bar.addView(settingsMenu.dividerView(56));
             bar.addView(settingsMenu.rowKit.switchRow(
                     app.southstar21.extension.instagram.liquidglass.LiquidGlassNavBarPatch.SOLID,
                     "Solid navigation bar", "A plain floating bar instead of Liquid Glass: nothing behind it is "
@@ -217,6 +228,7 @@ final class MenuPages {
                         settingsMenu.replaceTopFading();
                     }));
             list.addView(bar);
+            settingsMenu.refreshApplies();
         }
         return settingsMenu.page("Patches", "Performance", list, null);
     }
@@ -370,8 +382,18 @@ final class MenuPages {
         return row;
     }
 
+    /** The changelog as a page to open: its later versions only once it has slid in, but at once when it's built again. */
+    SettingsMenu.Page changelogPage() {
+        boolean[] again = {false};
+        return () -> {
+            View page = buildChangelogPage(again[0]);
+            again[0] = true;
+            return page;
+        };
+    }
+
     /** Every version's changes for Instagram, newest first, one card each. */
-    View buildChangelogPage() {
+    private View buildChangelogPage(boolean atOnce) {
         Fluid.Palette p = settingsMenu.pal();
         LinearLayout list = settingsMenu.pageList();
         list.addView(app.southstar21.extension.shared.settings.HeroHeader.build(settingsMenu.activity,
@@ -387,14 +409,19 @@ final class MenuPages {
         LinearLayout cards = new LinearLayout(settingsMenu.activity);
         cards.setOrientation(LinearLayout.VERTICAL);
         int[] shown = {Changelog.installed() != null && Changelog.installed().contains("-") || !anyRelease ? 0 : 1};
+        LateRows rows = new LateRows(cards, SettingsMenu.PUSH_MS);
         Runnable fill = () -> {
             cards.removeAllViews();
+            List<Runnable> steps = new ArrayList<>();
             for (Changelog.Version version : all) {
                 if (anyPre && anyRelease && version.name.contains("-") != (shown[0] == 0)) continue;
-                LinearLayout.LayoutParams cardLp = matchWrap();
-                cardLp.topMargin = dp(12);
-                cards.addView(WhatsNew.releaseCard(settingsMenu.activity, p, version), cardLp);
+                steps.add(() -> {
+                    LinearLayout.LayoutParams cardLp = matchWrap();
+                    cardLp.topMargin = dp(12);
+                    cards.addView(WhatsNew.releaseCard(settingsMenu.activity, p, version), cardLp);
+                });
             }
+            rows.build(steps, atOnce);
         };
         if (anyPre && anyRelease) {
             Fluid.Segmented kinds = new Fluid.Segmented(settingsMenu.activity, p, new String[]{"Pre-releases", "Releases"},
@@ -594,6 +621,19 @@ final class MenuPages {
             list.addView(card);
             list.addView(settingsMenu.sectionFooter(Tr.t("Tap one to see what happens with both on.") + " " + source.tested()));
         }
+
+        if (installed) {
+            list.addView(settingsMenu.sectionHeader("Way in"));
+            LinearLayout ways = settingsMenu.cardView();
+            for (BooleanSetting way : new BooleanSetting[]{CombinedEntry.ONE, CombinedEntry.NO_BUTTON}) {
+                View row = settingsMenu.rowKit.switchRow(way, way.title, way.summary, null);
+                row.setTag("setting:" + way.key);
+                ways.addView(row);
+            }
+            list.addView(ways);
+        }
+
+        DevelopersPage.addAbout(settingsMenu, list, source);
 
         if (installed) {
             list.addView(settingsMenu.sectionHeader(null));
@@ -955,7 +995,7 @@ final class MenuPages {
 
         View built = TextUtils.isEmpty(patch.aboutWhat)
                 ? settingsMenu.page("Patches", patch.title, list, null)
-                : settingsMenu.page("Patches", patch.title, list, null, settingsMenu.topButton("help", "What " + patch.title + " is",
+                : settingsMenu.page("Patches", patch.title, list, null, settingsMenu.topButton("help", Tr.t(patch.title) + ", " + Tr.t("Learn more"),
                 () -> settingsMenu.push(() -> buildAboutPage(patch), true)));
         return tagged(built, patch.title, tile);
     }

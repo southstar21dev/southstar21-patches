@@ -28,6 +28,23 @@ object Constants {
                 version = "21.35.448",
                 minSdk = 29,
             ),
+            // Experimental in Morphe Patches too (21.51.370 from their 2.9): Morphe Manager offers them once
+            // experimental versions are on.
+            AppTarget(
+                version = "21.51.370",
+                minSdk = 29,
+                isExperimental = true,
+            ),
+            AppTarget(
+                version = "21.50.524",
+                minSdk = 29,
+                isExperimental = true,
+            ),
+            AppTarget(
+                version = "21.49.128",
+                minSdk = 29,
+                isExperimental = true,
+            ),
         ),
     )
 }

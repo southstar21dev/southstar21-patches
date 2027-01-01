@@ -3,6 +3,7 @@ package app.southstar21.extension.x.navbar;
 import android.content.Context;
 
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -15,6 +16,8 @@ import app.southstar21.extension.x.compat.PikoTabs;
 final class TabLooks {
     private final Context context;
     private final Map<Long, BarIcon> icons = new HashMap<>();
+    /** What Piko has in the place of each tab, or null for the tab itself. */
+    private List<Object> shortcuts = Collections.emptyList();
 
     TabLooks(Context context) {
         this.context = context;
@@ -23,27 +26,26 @@ final class TabLooks {
     /** Changes whenever something about the tabs would look different. */
     String key(List<XTab> tabs) {
         StringBuilder key = new StringBuilder();
+        List<Object> others = new ArrayList<>(tabs.size());
         for (XTab tab : tabs) {
             Object other = PikoTabs.icon(tab.tab);
+            others.add(other);
             key.append(tab).append(other == null ? "" : ">" + Bridge.iconId(other))
                     .append(PikoTabs.hidesBadge(tab.tab) ? "-" : "").append(',');
         }
+        shortcuts = others;
         return key.toString();
+    }
+
+    /** As of the last {@link #key}, which goes over them all. */
+    List<Object> shortcuts() {
+        return shortcuts;
     }
 
     List<BarTab> of(List<XTab> tabs) {
         List<BarTab> out = new ArrayList<>(tabs.size());
         for (XTab tab : tabs) {
-            Object other = PikoTabs.icon(tab.tab);
-            String name = context.getString(Bridge.label(tab.tab));
-            BarTab one;
-            if (other != null) {
-                // Opens another page over this one, so it's never the open tab.
-                int id = Bridge.iconId(other);
-                one = new BarTab(tab.id, PikoTabs.label(tab.tab, name), icon(id, id)).button();
-            } else {
-                one = new BarTab(tab.id, name, icon(plain(tab), selected(tab)));
-            }
+            BarTab one = plainly(tab);
             boolean quiet = PikoTabs.hidesBadge(tab.tab);
             out.add(quiet ? one : one.badge(tab.dot ? BarTab.DOT : tab.badge));
         }
@@ -55,9 +57,18 @@ final class TabLooks {
         TabLooks looks = new TabLooks(context);
         List<BarTab> out = new ArrayList<>(now.size());
         for (XTab tab : now) {
-            out.add(new BarTab(tab.id, context.getString(Bridge.label(tab.tab)), looks.icon(plain(tab), selected(tab))));
+            out.add(looks.plainly(tab));
         }
         return out;
+    }
+
+    /** The tab, or what Piko has in its place, without what's on it. */
+    private BarTab plainly(XTab tab) {
+        String name = context.getString(Bridge.label(tab.tab));
+        Object other = PikoTabs.icon(tab.tab);
+        if (other == null) return new BarTab(tab.id, name, icon(plain(tab), selected(tab)));
+        int id = Bridge.iconId(other);
+        return new BarTab(tab.id, PikoTabs.label(tab.tab, name), icon(id, id));
     }
 
     private static int plain(XTab tab) {

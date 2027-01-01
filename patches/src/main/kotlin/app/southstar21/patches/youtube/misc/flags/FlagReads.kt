@@ -18,11 +18,12 @@ import com.android.tools.smali.dexlib2.iface.reference.MethodReference
  * Passes the answer of every read of YouTube's server flag [flag] through [hook], a static
  * `(Z)Z` extension method, and returns how many reads there were.
  *
- * YouTube reads a flag as `flags.isOn(long id, boolean fallback)`, inlined all over the app and
- * with the id sometimes loaded far ahead of the call, so a read is found by what the call's id
- * register holds, not by the first result after the number. Morphe Patches pass some of the same
- * reads through their own code: call this from `finalize`, once every patch of every source is in,
- * and [hook] gets the answer after theirs, whichever order the patches were applied in.
+ * YouTube reads a flag as `flags.isOn(long id, boolean fallback)`, since 21.51 with the flag's place
+ * in a table before its id, inlined all over the app and with the id sometimes loaded far ahead of
+ * the call, so a read is found by what the call's id register holds, not by the first result after
+ * the number. Morphe Patches pass some of the same reads through their own code: call this from
+ * `finalize`, once every patch of every source is in, and [hook] gets the answer after theirs,
+ * whichever order the patches were applied in.
  */
 context(_: BytecodePatchContext)
 internal fun hookFlagReads(flag: Long, hook: String): Int = Fingerprint(filters = listOf(literal(flag))).matchAllOrNull().orEmpty()
@@ -54,13 +55,22 @@ private fun MutableMethod.hookFlagReads(flag: Long, hook: String): Int {
     return results.size
 }
 
-/** The register with the id when this is a call like `isOn(long, boolean)`, or null. */
+/** The register with the id when this is a call like `isOn(long, boolean)` or `isOn(int, long, boolean)`, or null. */
 private fun Instruction.flagIdRegister(): Int? {
     val reference = (this as? ReferenceInstruction)?.reference as? MethodReference ?: return null
-    if (reference.returnType != "Z" || reference.parameterTypes.map { it.toString() } != listOf("J", "Z")) return null
+    if (reference.returnType != "Z") return null
+    val afterPlace = when (reference.parameterTypes.map { it.toString() }) {
+        listOf("J", "Z") -> false
+        listOf("I", "J", "Z") -> true
+        else -> return null
+    }
     return when (opcode) {
-        Opcode.INVOKE_VIRTUAL, Opcode.INVOKE_INTERFACE -> (this as FiveRegisterInstruction).registerD
-        Opcode.INVOKE_VIRTUAL_RANGE, Opcode.INVOKE_INTERFACE_RANGE -> (this as RegisterRangeInstruction).startRegister + 1
+        Opcode.INVOKE_VIRTUAL, Opcode.INVOKE_INTERFACE ->
+            (this as FiveRegisterInstruction).run { if (afterPlace) registerE else registerD }
+
+        Opcode.INVOKE_VIRTUAL_RANGE, Opcode.INVOKE_INTERFACE_RANGE ->
+            (this as RegisterRangeInstruction).startRegister + if (afterPlace) 2 else 1
+
         else -> null
     }
 }

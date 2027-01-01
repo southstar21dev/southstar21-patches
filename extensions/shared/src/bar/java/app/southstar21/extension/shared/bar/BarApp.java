@@ -54,6 +54,14 @@ public abstract class BarApp {
     }
 
     /**
+     * Whether Material 3 Expressive is one of the app's styles. Its bars are made around the open tab: one
+     * of buttons only has none, and is Solid or Liquid Glass.
+     */
+    public boolean expressive() {
+        return true;
+    }
+
+    /**
      * Whether the place the app gives the bar keeps its own distance to what's under it. The live bar then
      * stands at its host's very bottom, and the garage doesn't offer the space under it.
      */
@@ -68,6 +76,11 @@ public abstract class BarApp {
 
     /** The app's own switches for what the bar does, after the kit's in the menu and with them in a reset. */
     public List<Setting> ownBehavior() {
+        return java.util.Collections.emptyList();
+    }
+
+    /** The app's own switches for what else shrinks with the bar, right after the kit's for that in the menu. */
+    public List<Setting> ownShrinking() {
         return java.util.Collections.emptyList();
     }
 

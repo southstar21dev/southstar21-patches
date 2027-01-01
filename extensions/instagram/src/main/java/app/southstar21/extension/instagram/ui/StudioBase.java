@@ -305,7 +305,7 @@ public abstract class StudioBase {
 
     /** Sets the value line of an {@link #openRow}. */
     protected static void setRowValue(LinearLayout row, String value) {
-        if (row != null && row.getTag() instanceof TextView) ((TextView) row.getTag()).setText(Tr.t(value));
+        if (row != null && row.getTag() instanceof TextView) Fluid.setWords((TextView) row.getTag(), Tr.t(value));
     }
 
     // endregion

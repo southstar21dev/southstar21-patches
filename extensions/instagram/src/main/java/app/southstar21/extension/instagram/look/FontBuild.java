@@ -92,7 +92,7 @@ final class FontBuild {
 
     private static Typeface typeface(FontFamily.Builder family) {
         // The system sans stays as the fallback for emoji and scripts the font doesn't have.
-        return new Typeface.CustomFallbackBuilder(family.build()).setSystemFallback("sans-serif")
+        return EmojiFont.addTo(new Typeface.CustomFallbackBuilder(family.build())).setSystemFallback("sans-serif")
                 .setStyle(new FontStyle(400, FontStyle.FONT_SLANT_UPRIGHT)).build();
     }
 

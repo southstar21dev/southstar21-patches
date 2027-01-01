@@ -37,6 +37,7 @@ final class GarageTab extends LinearLayout {
         disc = new Disc(icon);
         addView(disc, new LayoutParams(garage.dp(DISC_DP), garage.dp(DISC_DP)));
         name = Fluid.text(garage.activity, label, 12, garage.pal.sub, Fluid.MEDIUM);
+        nameSize = name.getTextSize();
         name.setSingleLine(true);
         name.setGravity(Gravity.CENTER);
         LayoutParams lp = new LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
@@ -45,6 +46,43 @@ final class GarageTab extends LinearLayout {
         setContentDescription(label);
         Fluid.press(this, 0.94f, 0.94f);
     }
+
+    /** With a large font the names get smaller rather than cut: all of them, as the longest needs it while chosen. */
+    @Override
+    protected void onMeasure(int widthSpec, int heightSpec) {
+        int width = MeasureSpec.getSize(widthSpec);
+        if (MeasureSpec.getMode(widthSpec) == MeasureSpec.EXACTLY && width > 0) {
+            float wide = longest((ViewGroup) getParent());
+            float size = nameSize * Math.max(SMALLEST, Math.min(1f, (width - garage.dp(3)) / Math.max(1f, wide)));
+            if (name.getTextSize() != size) name.setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, size);
+        }
+        super.onMeasure(widthSpec, heightSpec);
+    }
+
+    /** Makes room for the longest name at its smallest: the tabs get wider, all alike, and their row scrolls. */
+    static void fit(ViewGroup row) {
+        if (row.getChildCount() == 0) return;
+        GarageTab first = (GarageTab) row.getChildAt(0);
+        int width = Math.max(first.garage.dp(56),
+                (int) Math.ceil(first.longest(row) * SMALLEST) + first.garage.dp(4));
+        for (int i = 0; i < row.getChildCount(); i++) row.getChildAt(i).setMinimumWidth(width);
+    }
+
+    /** How wide the longest name in {@code row} is at full size, while chosen. */
+    private float longest(ViewGroup row) {
+        measure.setTypeface(Fluid.BOLD);
+        measure.setTextSize(nameSize);
+        float wide = 0f;
+        for (int i = 0; i < row.getChildCount(); i++) {
+            wide = Math.max(wide, measure.measureText(((GarageTab) row.getChildAt(i)).name.getText().toString()));
+        }
+        return wide;
+    }
+
+    /** How small a name may get, of its full size. */
+    private static final float SMALLEST = 0.6f;
+    private final Paint measure = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final float nameSize;
 
     void choose(boolean on, boolean animate) {
         setSelected(on);

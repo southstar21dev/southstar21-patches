@@ -1,6 +1,8 @@
 package app.southstar21.extension.youtubemusic.player;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertTrue;
 
 import org.junit.Test;
 
@@ -42,6 +44,16 @@ public class SpeedMemoryTest {
         assertEquals(175, memory.get("song0"));
         assertEquals(SpeedMemory.NORMAL, memory.get("song1"));
         assertEquals(125, memory.get("new"));
+    }
+
+    @Test
+    public void theirsCountsOnlyOnceItIsNotNormal() {
+        assertFalse(SpeedMemory.otherThanNormal("1.0"));
+        assertFalse(SpeedMemory.otherThanNormal("1"));
+        assertTrue(SpeedMemory.otherThanNormal("1.25"));
+        assertTrue(SpeedMemory.otherThanNormal("0.5"));
+        assertFalse(SpeedMemory.otherThanNormal(null));
+        assertFalse(SpeedMemory.otherThanNormal("fast"));
     }
 
     @Test

@@ -120,6 +120,16 @@ public final class AlbumFromTitle {
         }
     }
 
+    /** Runs a click on the title that comes from a held finger: it keeps YouTube Music's own. */
+    static boolean asHeld(java.util.function.BooleanSupplier click) {
+        touch.hold();
+        try {
+            return click.getAsBoolean();
+        } finally {
+            touch.clicked(touch.gesture());
+        }
+    }
+
     static boolean isAlbum(String browseId) {
         return browseId != null && browseId.startsWith(ALBUM_ID);
     }

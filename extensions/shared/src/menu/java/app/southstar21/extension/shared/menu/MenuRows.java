@@ -153,7 +153,7 @@ final class MenuRows {
         });
         slider.setContentDescription(Tr.t(setting.title));
         slider.setOnLongPress(() -> menu.sheets.showSettingMenu(setting));
-        if (TextUtils.isEmpty(setting.help)) {
+        if (TextUtils.isEmpty(setting.explained())) {
             row.addView(slider, PatchesMenu.matchWrap());
         } else {
             // What it does, beside it.

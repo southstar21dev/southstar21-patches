@@ -177,6 +177,14 @@ public final class Fluid {
         /** The Material roles while the menu is Material 3 Expressive, else null. */
         final MaterialControls.Colors material;
 
+        private static final int DARK_CARD = 0xFF1C1C21, LIGHT_CARD = 0xFFF9F9FB;
+
+        /** Only {@link #card}, for a control that needs nothing else: there's one on every row. */
+        static int card(boolean dark) {
+            MaterialControls.Colors m = materialColors(dark);
+            return m != null ? m.card : dark ? DARK_CARD : LIGHT_CARD;
+        }
+
         public Palette(boolean dark) {
             this.dark = dark;
             int user = userAccent();
@@ -212,7 +220,7 @@ public final class Fluid {
             danger = dark ? 0xFFFF6B6E : 0xFFE5484D;
             if (dark) {
                 bg = Color.BLACK;
-                card = 0xFF1C1C21;
+                card = DARK_CARD;
                 text = 0xFFF2F2F4;
                 sub = 0xFF9C9CA3;
                 track = 0xFF3A3A3F;
@@ -232,7 +240,7 @@ public final class Fluid {
                 iconWell = 0xFF26262A;
             } else {
                 bg = 0xFFEDEEF2;
-                card = 0xFFF9F9FB;
+                card = LIGHT_CARD;
                 text = 0xFF111114;
                 sub = 0xFF6E6E74;
                 track = 0xFFE4E4E8;
@@ -1119,6 +1127,21 @@ public final class Fluid {
         return b;
     }
 
+    /** Up to {@code lines} lines for {@code t}, and one more with the phone's text set larger, where less fits on each. */
+    public static void lines(TextView t, int lines) {
+        t.setSingleLine(false);
+        t.setMaxLines(t.getResources().getConfiguration().fontScale > 1.1f ? lines + 1 : lines);
+        t.setEllipsize(android.text.TextUtils.TruncateAt.END);
+    }
+
+    /** Makes a label too long for its button smaller instead of cutting it off. Only for one with a fixed width. */
+    public static TextView fit(TextView b) {
+        b.setSingleLine(false);
+        b.setMaxLines(1);
+        b.setAutoSizeTextTypeUniformWithConfiguration(10, 16, 1, TypedValue.COMPLEX_UNIT_SP);
+        return b;
+    }
+
     /** A button on a card or a sheet, where the usual quiet one, as white as the card, would have no shape. */
     public static TextView cardButton(Context context, Palette p, CharSequence label, boolean primary, Runnable action) {
         TextView b = button(context, p, label, primary, action);
@@ -1409,6 +1432,10 @@ public final class Fluid {
             glassKnob.draw(canvas, x, y, halfW, halfH, lens, under, p.dark);
         }
 
+        /** The name as it fits, and what that was worked out for: the same on nearly every frame of a drag. */
+        private String shown, shownFor;
+        private float shownRoom, shownSize;
+
         private void drawWords(Canvas canvas, float w) {
             boolean rtl = Dims.isRtl(this);
             float lineMid = WORDS_DP * density / 2f;
@@ -1430,8 +1457,13 @@ public final class Fluid {
             float vw = vp.measureText(vt);
             // The name gives way to the value: cut with an ellipsis if they'd meet.
             float room = w - labelStart() - vw - 12 * density;
-            String shown = room > 0 ? Dims.drawn(TextUtils.ellipsize(label, new android.text.TextPaint(textPaint), room,
-                    TextUtils.TruncateAt.END).toString()) : "";
+            if (shown == null || shownFor != label || shownRoom != room || shownSize != textPaint.getTextSize()) {
+                shown = room > 0 ? Dims.drawn(TextUtils.ellipsize(label, new android.text.TextPaint(textPaint), room,
+                        TextUtils.TruncateAt.END).toString()) : "";
+                shownFor = label;
+                shownRoom = room;
+                shownSize = textPaint.getTextSize();
+            }
             canvas.drawText(shown, rtl ? w - labelStart() - textPaint.measureText(shown) : labelStart(), base, textPaint);
             float vBase = lineMid - (vp.descent() + vp.ascent()) / 2f;
             canvas.drawText(vt, rtl ? 0 : w - vw, vBase, vp);
@@ -1847,7 +1879,7 @@ public final class Fluid {
                 setOutlineProvider(new ViewOutlineProvider() {
                     @Override
                     public void getOutline(View view, Outline outline) {
-                        outline.setRoundRect(0, 0, view.getWidth(), view.getHeight(), view.getHeight() / 2f);
+                        outline.setRoundRect(0, 0, view.getWidth(), view.getHeight(), round(view.getHeight()));
                     }
                 });
                 setClipToOutline(true);
@@ -1916,7 +1948,12 @@ public final class Fluid {
             canvas.drawRect(0, 0, w, h, washPaint);
             float inset = rimPaint.getStrokeWidth() / 2f;
             rect.set(inset, inset, w - inset, h - inset);
-            canvas.drawRoundRect(rect, h / 2f, h / 2f, rimPaint);
+            canvas.drawRoundRect(rect, round(h), round(h), rimPaint);
+        }
+
+        /** A pill's ends, but no rounder than on a bar of the usual height: they'd cut into the words of a taller one. */
+        private float round(int height) {
+            return Math.min(height / 2f, 34 * density);
         }
 
         private void updateFade(int h) {
@@ -2023,11 +2060,19 @@ public final class Fluid {
         }
     }
 
+    /**
+     * Shows {@code words} in {@code view}, unless they're there already: setting them again lays the page out
+     * again, and these lines are brought up to date on every step of a slider.
+     */
+    public static void setWords(TextView view, CharSequence words) {
+        if (!TextUtils.equals(view.getText(), words)) view.setText(words);
+    }
+
     /** Sets the line under a {@link #switchRow}'s name. */
     public static void setRowSub(LinearLayout row, String sub) {
         if (!(row.getTag() instanceof TextView)) return;
         TextView s = (TextView) row.getTag();
-        s.setText(Tr.t(sub));
+        setWords(s, Tr.t(sub));
         s.setVisibility(TextUtils.isEmpty(sub) ? View.GONE : View.VISIBLE);
     }
 

@@ -268,6 +268,22 @@ public final class FloatingBar {
     }
 
     /**
+     * Lets the same blur start no more than {@code px} above the bar, for something of the app's that stands
+     * there and has to stay sharp. As far up as it can to begin with. Costs nothing while it's the same.
+     */
+    public void setEdgeRoom(int px) {
+        if (attached) controller.setEdgeRoom(px);
+    }
+
+    /**
+     * How much of that blur shows, 1 as it is to begin with to 0 for none, every frame if need be: for an app
+     * whose page has something at the very bottom that has to be readable once the bar is {@link #setAway}.
+     */
+    public void setEdgeAmount(float amount) {
+        if (attached) controller.setEdgeAmount(amount);
+    }
+
+    /**
      * The same blur at the screen's top, behind the status bar, for an app whose pages go on up there: from
      * {@code statusBar} px, that one's height, and a little below, fading out downwards. 0 for none, as it is
      * to begin with. It follows the switches of the one at the bottom; where that is off the page only fades to
@@ -305,6 +321,59 @@ public final class FloatingBar {
     }
 
     /**
+     * On a wide screen (a tablet, an unfolded phone) the bar stands upright at the screen's start edge
+     * instead of lying at its bottom: at the right one in right to left languages. The app gives it
+     * {@link #beside} px there, and it reserves none at the bottom. It doesn't shrink, hide or go away while
+     * it stands. The Expressive bars and those on a narrower screen stay at the bottom, whatever is set here.
+     */
+    public void setAtSide(boolean on) {
+        if (attached) controller.setAtSide(on);
+    }
+
+    /**
+     * What a bar standing at the side takes of the host's width at its start edge, its gaps and what the
+     * system has there included, in px; 0 while it lies at the bottom. Follows folds and turns: ask each frame.
+     */
+    public int beside() {
+        return attached ? controller.beside() : 0;
+    }
+
+    /**
+     * Something of the app's stands in the bar's row, at the right end whatever the language: the bar leaves it
+     * {@code px} there, the gap between the two included, and stands in the middle of the rest. The docked bar
+     * still goes on to the screen's edge, only its tabs end before it: see {@link #setHole}. 0 for none, as it
+     * is to begin with; every frame if need be. Touches in it aren't the bar's.
+     */
+    public void setRoom(int px) {
+        if (attached) controller.setRoom(Math.max(0, px));
+    }
+
+    /** A solid or glass bar only as wide as its tabs need, in the middle of its row. The Expressive bars always are. */
+    public void setFit(boolean on) {
+        if (attached) controller.setFit(on);
+    }
+
+    /**
+     * How far from the host's sides (less what the system takes there) the bar begins and ends with {@code room}
+     * px taken as {@link #setRoom} does, in px: the same on both, the room counted as part of the bar. 0 for the
+     * docked bar and before there is a width. Measures names: ask when something changed.
+     */
+    public int margin(int room) {
+        return attached ? controller.marginWith(room) : 0;
+    }
+
+    /**
+     * Leaves a circle of the docked bar undrawn, for a view of the app's under the host to show in, in the
+     * host's coordinates. None with a radius of 0. The other bars end before the room.
+     */
+    public void setHole(float x, float y, float radius) {
+        if (!attached) return;
+        boolean on = radius > 0f && !controller.floats();
+        bar.setHole(on ? x - bar.getLeft() - bar.getTranslationX() : 0f,
+                on ? y - bar.getTop() - bar.getTranslationY() : 0f, on ? radius : 0f);
+    }
+
+    /**
      * Goes over to another host in the same window, with its tabs and state: for an app that builds its
      * bar's place anew. A new activity needs a new bar.
      */
@@ -338,6 +407,16 @@ public final class FloatingBar {
         Rect out = new Rect();
         at.round(out);
         return out;
+    }
+
+    /** The bar's size right now by scrolling, 1 whole: not what a finger on it does. It shrinks towards its lower end. */
+    public float size() {
+        return attached ? controller.size() : 1f;
+    }
+
+    /** How high the bar is while it's whole, in px. */
+    public float wholeHeight() {
+        return attached ? controller.wholeHeight() : 0f;
     }
 
     /**
@@ -430,8 +509,10 @@ public final class FloatingBar {
         if (bar.getRootView().getVisibility() != View.VISIBLE) return true;
         // With the room it takes changed, the lists' ends are laid out again: not drawn before that.
         bar.pollIcons();
-        return !reserve(hidden || keyboard || !host.isShown() ? 0 : controller.reserved(), controller.floats());
+        return !skipped.skip(reserve(hidden || keyboard || !host.isShown() ? 0 : controller.reserved(), controller.floats()));
     }
+
+    private final SkippedFrames skipped = new SkippedFrames();
 
     private boolean reserve(int px, boolean floating) {
         if (px == reserved && floating == reservedFloating) return false;

@@ -57,12 +57,17 @@ public final class LookFonts {
             LookEngine.installBeforeFirstActivity(app);
             int font = LookSettings.font();
             int size = LookSettings.TEXT_SIZE.get();
-            if (font == LookSettings.FONT_INSTAGRAM && size == 100) return;
+            boolean emoji = EmojiFont.start(app);
+            if (font == LookSettings.FONT_INSTAGRAM && size == 100 && !emoji) return;
             if (size != 100) {
                 FontScale.install(app, size);
                 Log.d(TAG, "Fonts: text size " + size + "%");
             }
-            if (font != LookSettings.FONT_INSTAGRAM) installFont(app, font);
+            if (font != LookSettings.FONT_INSTAGRAM) {
+                installFont(app, font);
+            } else if (emoji) {
+                FontApply.applyEmoji(app);
+            }
         } catch (Throwable t) {
             Health.report(FEATURE, t);
         }
@@ -72,12 +77,13 @@ public final class LookFonts {
         Typeface family = font == LookSettings.FONT_PHONE ? null : FontBuild.load(app, font);
         if (font == LookSettings.FONT_PHONE) {
             // Android's own default sans in place of Instagram's fonts.
-            family = Typeface.create("sans-serif", Typeface.NORMAL);
+            family = EmojiFont.with(Typeface.create("sans-serif", Typeface.NORMAL));
         }
         if (family == null) {
             // Not on disk yet (or gone): Instagram's font this time, and get it ready for the next start.
             Log.w(TAG, "Fonts: " + LookSettings.FONT_NAMES[font] + " is not on this device yet, using Instagram's");
             if (font != LookSettings.FONT_FILE) fetchInBackground(app, font, FontFetch.WEIGHTS, null);
+            if (EmojiFont.isOn() && EmojiFont.worksWith(LookSettings.FONT_INSTAGRAM)) FontApply.applyEmoji(app);
             return;
         }
         FontApply.apply(app, family);
@@ -148,7 +154,7 @@ public final class LookFonts {
      * typeface while the font is Instagram's.
      */
     public static Typeface defaultTypeface() {
-        Typeface b = FontApply.base;
+        Typeface b = FontApply.plain;
         return b != null ? b : Typeface.DEFAULT;
     }
 
@@ -158,7 +164,7 @@ public final class LookFonts {
     }
 
     public static Typeface sansSerif() {
-        Typeface b = FontApply.base;
+        Typeface b = FontApply.plain;
         return b != null ? b : Typeface.SANS_SERIF;
     }
 
@@ -174,7 +180,7 @@ public final class LookFonts {
      * answer for each distinct typeface is worked out once. Icon, logo and creative fonts stay.
      */
     public static Typeface font(Typeface original, Object descriptor) {
-        Typeface base = FontApply.base;
+        Typeface base = FontApply.plain;
         if (base == null || original == null || fontFailed) return original;
         try {
             Typeface known = answered.get(original);
@@ -188,7 +194,8 @@ public final class LookFonts {
                 else if (name.contains("BOLD")) weight = 700;
                 else if (name.contains("MEDIUM")) weight = 500;
                 else if (name.contains("LIGHT")) weight = 300;
-                mapped = Typeface.create(base, weight, name.contains("ITALIC") || original.isItalic());
+                mapped = FontApply.emojiOnly ? EmojiFont.with(original)
+                        : Typeface.create(base, weight, name.contains("ITALIC") || original.isItalic());
             }
             answered.put(original, mapped);
             return mapped;
@@ -205,7 +212,7 @@ public final class LookFonts {
      * font is Instagram's.
      */
     public static Typeface fileFont(Typeface original, Object loader) {
-        Typeface base = FontApply.base;
+        Typeface base = FontApply.plain;
         if (base == null || original == null || fileFontFailed) return original;
         return fileFont(original, loader, original.isItalic());
     }
@@ -215,7 +222,7 @@ public final class LookFonts {
      * typeface it built may not report.
      */
     public static Typeface fileFont(Typeface original, Object loader, boolean italic) {
-        Typeface base = FontApply.base;
+        Typeface base = FontApply.plain;
         if (base == null || original == null || fileFontFailed) return original;
         try {
             Typeface known = answered.get(original);
@@ -233,7 +240,10 @@ public final class LookFonts {
                 }
             }
             Typeface mapped = original;
-            if (isTextFontFile(path)) mapped = Typeface.create(base, weight, italic || original.isItalic());
+            if (isTextFontFile(path)) {
+                mapped = FontApply.emojiOnly ? EmojiFont.with(original)
+                        : Typeface.create(base, weight, italic || original.isItalic());
+            }
             answered.put(original, mapped);
             return mapped;
         } catch (Throwable t) {
@@ -282,7 +292,12 @@ public final class LookFonts {
 
     /** Lets the user pick a .ttf or .otf file; [onPicked] runs on the main thread once it's saved. */
     public static void pickFile(Activity activity, Runnable onPicked) {
-        FontPick.start(activity, onPicked);
+        FontPick.start(activity, false, onPicked);
+    }
+
+    /** The same for an emoji font. */
+    public static void pickEmoji(Activity activity, Runnable onPicked) {
+        FontPick.start(activity, true, onPicked);
     }
 
     /** A new file was picked: the preview of the old one is stale. Main thread. */
@@ -302,17 +317,29 @@ public final class LookFonts {
     /** The picked file's name, or null if none was picked yet. */
     public static String pickedFileName(Context context) {
         try {
-            File file = FontBuild.pickedNameFile(context);
-            if (!file.isFile() || !FontBuild.pickedFile(context).isFile()) return null;
-            try (InputStream in = new FileInputStream(file)) {
-                byte[] bytes = new byte[(int) Math.min(file.length(), 256)];
-                int n = in.read(bytes);
-                // A longer name is cut where a character starts, not in the middle of one.
-                if (n > 0 && n < file.length()) n = utf8Start(bytes, n);
-                return n > 0 ? new String(bytes, 0, n, "UTF-8") : null;
-            }
+            return name(FontBuild.pickedNameFile(context), FontBuild.pickedFile(context));
         } catch (IOException e) {
             return null;
+        }
+    }
+
+    /** The picked emoji font's name, or null if none was picked yet. */
+    public static String pickedEmojiName(Context context) {
+        try {
+            return name(EmojiFont.nameFile(context), EmojiFont.file(context));
+        } catch (IOException e) {
+            return null;
+        }
+    }
+
+    private static String name(File file, File font) throws IOException {
+        if (!file.isFile() || !font.isFile()) return null;
+        try (InputStream in = new FileInputStream(file)) {
+            byte[] bytes = new byte[(int) Math.min(file.length(), 256)];
+            int n = in.read(bytes);
+            // A longer name is cut where a character starts, not in the middle of one.
+            if (n > 0 && n < file.length()) n = utf8Start(bytes, n);
+            return n > 0 ? new String(bytes, 0, n, "UTF-8") : null;
         }
     }
 }

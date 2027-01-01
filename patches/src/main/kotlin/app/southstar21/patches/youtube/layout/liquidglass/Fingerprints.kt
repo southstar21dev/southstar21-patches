@@ -21,6 +21,9 @@ internal const val FROSTED_BACKGROUND_FLAG = 45630927L
 /** The bar and the pages leave the room for Android's navigation buttons themselves. */
 internal const val COVERS_SYSTEM_BUTTONS_FLAG = 45632194L
 
+/** Shorts goes on behind the bar too, newer than 21.40. Without it Shorts ends above the bar. */
+internal const val SHORTS_BEHIND_BAR_FLAG = 45920833L
+
 /**
  * Gives the bar's height on: to the list of heights at the bottom of the screen that the mini
  * player and the messages stay above, and to the pages, as padding below them unless they are

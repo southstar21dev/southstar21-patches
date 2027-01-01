@@ -162,4 +162,39 @@ public class ExpressiveLayoutTest {
         assertEquals(1f, ExpressiveGlow.brightness(0.4f), 0f);
         assertEquals(0f, ExpressiveGlow.brightness(2f), 0f);
     }
+
+    /** Search is open beside the bar: folded, the bar keeps the tab it was on, unselected. */
+    @Test
+    public void keptTabStaysWhenFoldedWithNoneOpen() {
+        for (int kind = ExpressiveLayout.TOOLBAR; kind <= ExpressiveLayout.GLOW; kind++) {
+            if (kind == ExpressiveLayout.DOCKED) continue;
+            ExpressiveLayout l = new ExpressiveLayout();
+            l.kept = 1;
+            l.set(kind, 4, 3f, null, 0f, 1f, 0f, -1, CENTER, PHONE, NAMES, LONGEST, false, D);
+            for (int i = 0; i < 4; i++) {
+                assertEquals(0f, l.on[i], 0f);
+                assertEquals(kind + " " + i, i == 1 ? 1f : 0f, l.alpha[i], 0f);
+            }
+            assertTrue(kind + " " + (l.right - l.left), l.right - l.left >= 48 * D);
+            assertEquals(CENTER, l.icon[1], 8 * D);
+            assertEquals(1, l.tabAt(CENTER));
+        }
+    }
+
+    @Test
+    public void keptTabChangesNothingWhileATabIsOpen() {
+        for (int kind = ExpressiveLayout.TOOLBAR; kind <= ExpressiveLayout.GLOW; kind++) {
+            for (float fold = 0; fold <= 1f; fold += 0.25f) {
+                ExpressiveLayout plain = at(kind, 4, 1.4f, fold, 0f, -1, PHONE), l = new ExpressiveLayout();
+                l.kept = 2;
+                l.set(kind, 4, 1.4f, null, 1f, fold, 0f, -1, CENTER, PHONE, NAMES, LONGEST, false, D);
+                assertEquals(plain.left, l.left, 1e-3f);
+                assertEquals(plain.right, l.right, 1e-3f);
+                for (int i = 0; i < 4; i++) {
+                    assertEquals(plain.icon[i], l.icon[i], 1e-3f);
+                    assertEquals(plain.alpha[i], l.alpha[i], 1e-3f);
+                }
+            }
+        }
+    }
 }

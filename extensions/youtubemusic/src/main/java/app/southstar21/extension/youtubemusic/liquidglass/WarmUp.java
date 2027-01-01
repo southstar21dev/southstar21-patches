@@ -13,7 +13,6 @@ import android.os.Build;
 import android.os.SystemClock;
 import android.util.Log;
 import android.view.View;
-import app.southstar21.extension.youtubemusic.settings.Settings;
 
 /**
  * Has the GPU driver compile the player's and the pressed drop's shaders while Home rests. It does so where a shader is
@@ -41,7 +40,7 @@ final class WarmUp extends Drawable implements Runnable {
 
     static void start(View root) {
         // Only full glass has them; switched to later, they compile as they're first used.
-        if (started || Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU || Settings.lightweightGlass()) return;
+        if (started || Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU || NavbarStyle.get().lightweight()) return;
         started = true;
         root.postDelayed(new WarmUp(root), FIRST_MS);
     }
@@ -54,7 +53,7 @@ final class WarmUp extends Drawable implements Runnable {
             if (!Interaction.moving(SystemClock.uptimeMillis())) {
                 // Only what this look draws with: the drop for the southstar21 style, two for Jelly mode.
                 if (done == 1 && !NavbarStyle.get().southstar21) done++;
-                if (done > 1 && !Settings.jellyMode()) return;
+                if (done > 1 && !NavbarStyle.jelly()) return;
                 prepare(done == 0 ? JellyGlass.empty() : done == 1 ? LensPainter.empty()
                         : done == 2 ? ButtonJelly.empty() : LiquidGlassDrawable.emptyJoined());
                 done++;

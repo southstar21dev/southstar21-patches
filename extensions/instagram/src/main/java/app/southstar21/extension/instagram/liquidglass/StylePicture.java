@@ -4,6 +4,7 @@ import android.graphics.Bitmap;
 import android.os.Handler;
 import android.os.Looper;
 
+import app.southstar21.extension.shared.Errors;
 import app.southstar21.extension.shared.settings.ColorMath;
 
 import java.util.ArrayList;
@@ -40,7 +41,15 @@ public final class StylePicture {
         waiting.add(then);
         Handler main = new Handler(Looper.getMainLooper());
         new Thread(() -> {
-            Bitmap done = Bitmap.createBitmap(silk(WIDTH, HEIGHT), WIDTH, HEIGHT, Bitmap.Config.ARGB_8888);
+            Bitmap done;
+            try {
+                done = Bitmap.createBitmap(silk(WIDTH, HEIGHT), WIDTH, HEIGHT, Bitmap.Config.ARGB_8888);
+            } catch (Throwable t) {
+                // Too little memory: without the picture, and tried again the next time.
+                Errors.caught("The picture behind the bars", t);
+                main.post(() -> waiting = null);
+                return;
+            }
             main.post(() -> {
                 made = done;
                 last = new java.lang.ref.WeakReference<>(done);
@@ -73,7 +82,13 @@ public final class StylePicture {
         Handler main = new Handler(Looper.getMainLooper());
         new Thread(() -> {
             int w = WIDTH * 2, h = HEIGHT * 2;
-            Bitmap done = Bitmap.createBitmap(threads(silk(WIDTH, HEIGHT), w, h), w, h, Bitmap.Config.ARGB_8888);
+            Bitmap done;
+            try {
+                done = Bitmap.createBitmap(threads(silk(WIDTH, HEIGHT), w, h), w, h, Bitmap.Config.ARGB_8888);
+            } catch (Throwable t) {
+                Errors.caught("The picture behind the bars", t);
+                return;
+            }
             main.post(() -> {
                 // Asked for twice before it was there: both get the first.
                 if (detailedNow() == null) threaded = new java.lang.ref.WeakReference<>(done);

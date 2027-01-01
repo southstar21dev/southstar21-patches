@@ -11,7 +11,6 @@ import android.graphics.RectF;
 import android.view.View;
 import app.southstar21.extension.shared.liquidglass.Jelly;
 import app.southstar21.extension.shared.liquidglass.Melt;
-import app.southstar21.extension.youtubemusic.settings.Settings;
 
 /**
  * The docked player in Jelly mode: {@link DockMelt}'s shapes in place of the tab bar's pill, drawn
@@ -36,7 +35,7 @@ final class DockJelly extends JoinedGlass {
     /** The player comes or goes; false to have it done as without Jelly mode. */
     boolean go(boolean out, Context context) {
         if (active && !tied && melt.isOut() == out) return true;
-        if (!Jelly.allowed(context, Settings.jellyMode())) {
+        if (!Jelly.allowed(context, NavbarStyle.jelly())) {
             active = false;
             return false;
         }
@@ -98,7 +97,7 @@ final class DockJelly extends JoinedGlass {
     boolean follow(float slide, boolean home, float dt, Context context) {
         if (!active) {
             // Only once the player was open: as it opens, the song bar leaves with its page as ever.
-            if (slide >= 0.5f || !Jelly.allowed(context, Settings.jellyMode())) return false;
+            if (slide >= 0.5f || !Jelly.allowed(context, NavbarStyle.jelly())) return false;
             melt.snap(true);
             melt.songBar.spring.snap(0f);
             active = true;
@@ -154,11 +153,11 @@ final class DockJelly extends JoinedGlass {
         pillHeight = pill.height();
         NavbarStyle style = NavbarStyle.miniPlayer();
         songBarHeight = style.songHeightDp * density;
-        songGap = MiniPlayerGlass.CHIP_GAP_DP * density;
+        songGap = Dock.songGapDp(style.heightDp) * density;
         float songCy = pill.top - songGap - songBarHeight / 2f;
         float cover = tied || Dock.widthDp() == 0 ? -1f : right - Dock.WIDTH_DP * density / 2f;
         melt.shapes(goo, pill.left, pill.top, pill.right, pill.bottom, cover, MiniPlayerGlass.ART_SIZE_DP * density,
-                left, right, songCy, songBarHeight, 1f - style.roundness, density);
+                left - Dock.songPast, right + Dock.songPast, songCy, songBarHeight, 1f - style.roundness, density);
         if (!goo.measure()) return false;
         bounds.set(goo.left, goo.top, goo.right, goo.bottom);
         // One gradient over both while joined, each its own once apart.

@@ -12,6 +12,8 @@ import android.os.SystemClock;
 import android.view.View;
 import android.view.ViewParent;
 
+import app.southstar21.extension.shared.bar.BarLook;
+import app.southstar21.extension.youtubemusic.player.PlayerTweaksPatch;
 import app.southstar21.extension.youtubemusic.player.SeekBarColor;
 
 /**
@@ -25,6 +27,7 @@ final class MiniPlayerBackground extends Drawable implements Drawable.Callback {
     /** 1 while the mini player shows, 0 once the full player is open. */
     private float glassAlpha = 1f;
     private final Paint ringPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final Paint cardPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final RectF ring = new RectF();
 
     MiniPlayerBackground(MiniPlayerGlass host) {
@@ -57,6 +60,32 @@ final class MiniPlayerBackground extends Drawable implements Drawable.Callback {
         invalidateSelf();
     }
 
+    /** How bright the blurred cover is: it comes up out of black as the player opens. */
+    private float glow = 1f;
+    private android.graphics.LightingColorFilter glowDim;
+    /** The glass is recorded as the page is going to be, not again in each step of that. */
+    private boolean forGlass;
+
+    /** @return whether that changed anything */
+    boolean setGlow(float glow) {
+        if (glow == this.glow) return false;
+        this.glow = glow;
+        int grey = Math.round(255 * glow);
+        glowDim = glow >= 1f ? null : new android.graphics.LightingColorFilter(Color.rgb(grey, grey, grey), 0);
+        invalidateSelf();
+        return true;
+    }
+
+    /** How bright the blurred cover is drawn right now, 0..1. */
+    float glow() {
+        return forGlass ? 1f : glow;
+    }
+
+    /** The same for a paint the blurred cover is drawn with; null for as bright as it is. */
+    ColorFilter glowDim() {
+        return forGlass ? null : glowDim;
+    }
+
     @Override
     public void draw(Canvas canvas) {
         if (glassAlpha < 1f && MiniPlayerGlass.ownBackground()) {
@@ -70,11 +99,12 @@ final class MiniPlayerBackground extends Drawable implements Drawable.Callback {
             // Under a full blurred cover YouTube Music's background can't be seen: not drawn
             // (a whole screen less to paint each frame). It may have none (with the queue
             // sheet up): the blurred cover is drawn all the same.
-            if (original != null && (glassAlpha > 0f || !hasBackdrop())) {
+            if (original != null && (glassAlpha > 0f || !covered())) {
                 original.setAlpha(Math.round((1f - glassAlpha) * 255));
                 original.draw(canvas);
             }
             drawArtBackdrop(canvas, 1f - glassAlpha);
+            PlayerTweaksPatch.drawCoverLight(canvas);
         }
         if (glassAlpha <= 0f) return;
         // Docked, the album art stands alone, ringed by the progress: no glass behind it.
@@ -83,6 +113,14 @@ final class MiniPlayerBackground extends Drawable implements Drawable.Callback {
         if (host.docked) {
             DockJelly jelly = Dock.melting();
             drawRing(canvas, jelly == null ? glassAlpha : glassAlpha * jelly.ringAlpha());
+            return;
+        }
+        BarLook flat = NavbarStyle.flat();
+        if (flat != null) {
+            RectF card = host.glass.getPill();
+            float radius = card.height() / 2f * flat.round;
+            cardPaint.setColor(withAlpha(flat.card, glassAlpha));
+            canvas.drawRoundRect(card, radius, radius, cardPaint);
             return;
         }
         // The glass card fades through a layer, only as large as the card.
@@ -122,6 +160,7 @@ final class MiniPlayerBackground extends Drawable implements Drawable.Callback {
     /** Darkens the backdrop, so white text and glass read over light covers too. */
     static final int BACKDROP_WASH = 0x8C000000;
     private final Paint bitmapPaint = new Paint(Paint.FILTER_BITMAP_FLAG);
+    private final Paint dimPaint = new Paint();
     private int current;
     private long fadeStart = -FADE_MS;
     private static final long FADE_MS = 450;
@@ -137,6 +176,11 @@ final class MiniPlayerBackground extends Drawable implements Drawable.Callback {
     boolean hasBackdrop() {
         return bitmaps[current] != null
                 || (backdrops[current] != null && backdrops[current].hasDisplayList());
+    }
+
+    /** A backdrop is all in, or comes in over another: nothing below it shows. */
+    private boolean covered() {
+        return hasBackdrop() && (!fading() || drawable(current ^ 1));
     }
 
     /** The backdrop showing, or fading in over the other: 0 or 1. */
@@ -199,7 +243,10 @@ final class MiniPlayerBackground extends Drawable implements Drawable.Callback {
             if (BlurredCover.supported()) {
                 render(a);
                 // The first one has none to stay until it's there: as a node for that moment.
-                if (!had) record(current, a);
+                if (!had) {
+                    fadeStart = SystemClock.uptimeMillis();
+                    record(current, a);
+                }
             } else {
                 next();
                 record(current, a);
@@ -217,9 +264,42 @@ final class MiniPlayerBackground extends Drawable implements Drawable.Callback {
         // A second image while fading in (YouTube Music sets a first version, then the full one)
         // replaces the one fading in, the fade still starting from the old song.
         if (fading()) return;
-        boolean had = hasBackdrop();
         current ^= 1;
-        fadeStart = had ? SystemClock.uptimeMillis() : -FADE_MS;
+        // The first one too, over YouTube Music's own background: its cover may come with the player open.
+        fadeStart = SystemClock.uptimeMillis();
+    }
+
+    /**
+     * Has the cover made while the player is closed, so it's all there from the first frame it opens in:
+     * made only then, it came in late, and fading in redrew all of the player's glass as it opened.
+     *
+     * @return whether it could be
+     */
+    boolean prepare() {
+        View image = host.coverImage() == null ? null : host.thumbnail;
+        if (!BlurredCover.supported() || image == null || image.getWidth() == 0 || image.getHeight() == 0
+                || getBounds().isEmpty()) return false;
+        backdropDirty = false;
+        render(host.art);
+        return true;
+    }
+
+    /** How far two colors may be apart, per channel, to pass for the same cover's. */
+    private static final int SAME = 12;
+
+    /** Whether it's the cover there already is, as far as anyone can see: YouTube Music sets a small version first. */
+    private static boolean same(android.graphics.Bitmap a, android.graphics.Bitmap b) {
+        if (a == null || b == null || a.getWidth() != b.getWidth() || a.getHeight() != b.getHeight()) return false;
+        // They're blurred: a few places tell.
+        for (int y = 1; y < 12; y += 2) {
+            for (int x = 1; x < 8; x += 2) {
+                int p = a.getPixel(a.getWidth() * x / 8, a.getHeight() * y / 12);
+                int q = b.getPixel(b.getWidth() * x / 8, b.getHeight() * y / 12);
+                if (Math.abs(Color.red(p) - Color.red(q)) > SAME || Math.abs(Color.green(p) - Color.green(q)) > SAME
+                        || Math.abs(Color.blue(p) - Color.blue(q)) > SAME) return false;
+            }
+        }
+        return true;
     }
 
     /** Has the cover made into a bitmap; the last one shows until it's there. */
@@ -235,8 +315,12 @@ final class MiniPlayerBackground extends Drawable implements Drawable.Callback {
             if (ask != asked) return;
             // The first one takes the place of its own node, which looks the same.
             boolean first = bitmaps[current] == null;
-            if (first && bitmap == null) return;
-            if (!first) next();
+            if (bitmap == null && (first || backdrops[current] == null)) {
+                // Made ahead of time, there's no node either: as the player opens, then.
+                if (!hasBackdrop() || !first) backdropDirty = true;
+                return;
+            }
+            if (!first && !same(bitmap, bitmaps[current])) next();
             if (bitmap == null) {
                 bitmaps[current] = null;
                 bright[current] = null;
@@ -246,8 +330,11 @@ final class MiniPlayerBackground extends Drawable implements Drawable.Callback {
             }
             bitmaps[current] = bitmap;
             bright[current] = rows;
-            blurred[current].discardDisplayList();
-            backdrops[current].discardDisplayList();
+            // None yet if it was made before the player first opened.
+            if (backdrops[current] != null) {
+                blurred[current].discardDisplayList();
+                backdrops[current].discardDisplayList();
+            }
             version++;
             invalidateSelf();
         });
@@ -319,10 +406,8 @@ final class MiniPlayerBackground extends Drawable implements Drawable.Callback {
         Rect b = getBounds();
         if (t < 1f && drawable(before)) {
             drawSlot(canvas, before, backdropAlpha, b);
-            drawSlot(canvas, now, backdropAlpha * t, b);
-        } else {
-            drawSlot(canvas, now, backdropAlpha, b);
         }
+        drawSlot(canvas, now, backdropAlpha * t, b);
     }
 
     boolean drawable(int index) {
@@ -334,11 +419,16 @@ final class MiniPlayerBackground extends Drawable implements Drawable.Callback {
         android.graphics.Bitmap bitmap = bitmaps[index];
         if (bitmap != null) {
             bitmapPaint.setAlpha(Math.round(alpha * 255));
+            bitmapPaint.setColorFilter(glowDim());
             canvas.drawBitmap(bitmap, null, b, bitmapPaint);
             return;
         }
         backdrops[index].setAlpha(alpha);
         drawScaled(canvas, backdrops[index], b);
+        if (glow() < 1f) {
+            dimPaint.setColor(Color.argb(Math.round(255 * alpha * (1f - glow())), 0, 0, 0));
+            canvas.drawRect(b, dimPaint);
+        }
     }
 
     @android.annotation.SuppressLint("NewApi")
@@ -356,12 +446,17 @@ final class MiniPlayerBackground extends Drawable implements Drawable.Callback {
      */
     void drawUnder(Canvas canvas) {
         boolean own = MiniPlayerGlass.ownBackground();
-        if (original != null && glassAlpha < 1f && (own || glassAlpha > 0f || !hasBackdrop())) original.draw(canvas);
-        if (!own && android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.S
-                && canvas.isHardwareAccelerated()) {
-            paintBackdrop(canvas);
+        if (original != null && glassAlpha < 1f && (own || glassAlpha > 0f || !covered())) original.draw(canvas);
+        forGlass = true;
+        try {
+            if (!own && android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.S
+                    && canvas.isHardwareAccelerated()) {
+                paintBackdrop(canvas);
+            }
+            host.fullCover.drawUnder(canvas, own);
+        } finally {
+            forGlass = false;
         }
-        host.fullCover.drawUnder(canvas, own);
     }
 
     private static int withAlpha(int color, float alpha) {
@@ -392,7 +487,9 @@ final class MiniPlayerBackground extends Drawable implements Drawable.Callback {
         float r = Math.min(a.getWidth() * a.getScaleX(), a.getHeight() * a.getScaleY()) / 2f
                 + MiniPlayerGlass.RING_GAP_DP * host.density;
         ring.set(cx - r, cy - r, cx + r, cy + r);
-        drawRing(canvas, ringPaint, ring, host.density, NavbarStyle.miniPlayer().ring, progress, alpha);
+        BarLook flat = NavbarStyle.flat();
+        if (flat != null) FlatPaint.ring(canvas, ringPaint, ring, host.density, flat, progress, MiniPlayerGlass.playing, alpha);
+        else drawRing(canvas, ringPaint, ring, host.density, NavbarStyle.miniPlayer().ring, progress, alpha);
     }
 
     /** The progress ring around the docked art, in {@code color} ({@link GlassLook#RING_RED} and so on). */

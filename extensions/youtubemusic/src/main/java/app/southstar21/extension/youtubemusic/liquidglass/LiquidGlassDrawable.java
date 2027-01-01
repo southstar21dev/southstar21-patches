@@ -29,6 +29,7 @@ import android.view.ViewGroup;
 import app.southstar21.extension.shared.liquidglass.GlassShaders;
 import app.southstar21.extension.shared.liquidglass.Goo;
 import app.southstar21.extension.shared.liquidglass.Jelly;
+import app.southstar21.extension.shared.liquidglass.PageEdges;
 import app.southstar21.extension.shared.liquidglass.Siblings;
 import app.southstar21.extension.shared.liquidglass.SurfaceSnapshots;
 
@@ -180,11 +181,6 @@ final class LiquidGlassDrawable extends Drawable {
     private int insetLeft, insetTop, insetRight, insetBottom;
     boolean dark;
     private Integer hostColorHint;
-    /** Brightness of the content around the pill, from {@link BackdropSampler}. */
-    private float backdropLuminance = -1f;
-    /** Current tint mix, eased towards {@link #tintTarget()} each frame. */
-    private float tint = -1f;
-
     private final Paint tintPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
 
     // Backdrop, lazily created on Android 12+.
@@ -236,7 +232,7 @@ final class LiquidGlassDrawable extends Drawable {
 
     /**
      * What's behind the glass may have changed: record it again on the next draw. Other redraws
-     * (the lens glow, the tab icons, the tint easing) reuse the backdrop as it was recorded.
+     * (the lens glow, the tab icons) reuse the backdrop as it was recorded.
      */
     void refreshBackdrop() {
         backdropStale = true;
@@ -305,24 +301,6 @@ final class LiquidGlassDrawable extends Drawable {
         return hostColorHint;
     }
 
-    void setBackdropLuminance(float luminance) {
-        backdropLuminance = luminance;
-        invalidateSelf();
-    }
-
-    /**
-     * iOS keeps glass legible by adapting to what's behind it: frost the glass more when the
-     * content behind it has the same brightness as the icons (white in YouTube Music).
-     */
-    private float tintTarget() {
-        // The bar's opacity (see NavbarStyle) is the base.
-        float base = style.opacity;
-        if (backdropLuminance < 0f) return base;
-        float extra = dark ? 0.06f * smoothstep(0.45f, 0.85f, backdropLuminance)
-                : 0.05f * (1f - smoothstep(0.22f, 0.62f, backdropLuminance));
-        return Math.min(1f, base + extra * (1f - base) / 0.14f);
-    }
-
     /** The glass won't show {@code view}, though it stays on screen. */
     void exclude(View view) {
         if (view != null) excluded.add(view);
@@ -350,26 +328,9 @@ final class LiquidGlassDrawable extends Drawable {
 
 
 
-    private static float smoothstep(float edge0, float edge1, float x) {
-        float t = Math.max(0f, Math.min(1f, (x - edge0) / (edge1 - edge0)));
-        return t * t * (3f - 2f * t);
-    }
-
-    void stepTint() {
-        float target = tintTarget();
-        if (tint < 0f) {
-            tint = target;
-        } else if (Math.abs(target - tint) > 0.005f) {
-            tint += (target - tint) * 0.18f;
-            invalidateSelf();
-        } else {
-            tint = target;
-        }
-    }
-
-    /** How much the glass is tinted right now, 0..1 (see {@link #tintTarget()}). */
+    /** How much the glass is tinted, 0..1: the look's opacity. */
     float currentTint() {
-        return tint < 0f ? tintTarget() : tint;
+        return style.opacity;
     }
 
     boolean isDark() {
@@ -426,13 +387,23 @@ final class LiquidGlassDrawable extends Drawable {
             effectValid = false;
             backdropStale = true;
             lightStale = true;
-            tint = -1f;
         }
         drawnStyle = style;
     }
 
+    private boolean off;
+
+    /** Draws nothing while another bar shows in its place ({@link KitBar}). */
+    void setOff(boolean off) {
+        if (this.off == off) return;
+        this.off = off;
+        backdropStale = true;
+        invalidateSelf();
+    }
+
     @Override
     public void draw(Canvas canvas) {
+        if (off) return;
         style = styleSource.get();
         followStyle();
         if (style.lightweight() != drawnLightweight) {
@@ -443,7 +414,6 @@ final class LiquidGlassDrawable extends Drawable {
         getPill();
         if (pill.width() <= 0 || pill.height() <= 0) return;
         float radius = cornerRadius();
-        stepTint();
         // In one shape with the tab bar's: that glass draws it.
         if (lightweight.sharedFrom != null && lightweight.sharedFrom.joins()) return;
         if (joins() && drawJoined(canvas)) {
@@ -473,7 +443,7 @@ final class LiquidGlassDrawable extends Drawable {
         }
         if (!glassDrawn || !refracts()) {
             // The shader tints on its own; every other path needs a tint layer.
-            int alpha = glassDrawn ? Math.round(255 * Math.min(0.9f, 0.22f + tint)) : (dark ? 0xD9 : 0xD0);
+            int alpha = glassDrawn ? Math.round(255 * Math.min(0.9f, 0.22f + style.opacity)) : (dark ? 0xD9 : 0xD0);
             tintPaint.setColor(materialColor(alpha));
             canvas.drawRoundRect(pill, radius, radius, tintPaint);
         }
@@ -729,7 +699,9 @@ final class LiquidGlassDrawable extends Drawable {
 
     /** The recorded backdrop's area, in the parent's coordinates (full size). */
     private final RectF area = new RectF();
-    private RenderNode backdrop;
+    private RenderNode backdrop, shown;
+    private PageEdges edges;
+    private final RectF pageArea = new RectF();
     private float backdropBlur = -1f;
     /** What the backdrop was recorded for, and whether the last recordBackdrop call recorded it. */
     private final RectF backdropArea = new RectF();
@@ -765,13 +737,14 @@ final class LiquidGlassDrawable extends Drawable {
         if (!backdropStale && backdrop != null && backdrop.hasDisplayList() && backdropDark == dark
                 && blurRadius == backdropBlur && backdropArea.equals(area)
                 && backdrop.getWidth() == sw && backdrop.getHeight() == sh) {
-            return backdrop;
+            return shown;
         }
         backdropRerecorded = true;
         if (backdrop == null) {
             backdrop = new RenderNode("LiquidGlassBackdrop");
             // Its own layer, so the base color can be filled in behind what's recorded.
             backdrop.setUseCompositingLayer(true, null);
+            edges = new PageEdges("LiquidGlassEdges");
         }
         backdrop.setPosition(0, 0, sw, sh);
         RecordingCanvas rc = backdrop.beginRecording(sw, sh);
@@ -802,13 +775,17 @@ final class LiquidGlassDrawable extends Drawable {
         backdropStale = false;
         backdropDark = dark;
         backdropArea.set(area);
-        if (blurRadius != backdropBlur) {
+        pageArea.set(-area.left / down, -area.top / down, (parent.getWidth() - area.left) / down, (parent.getHeight() - area.top) / down);
+        RenderNode page = edges.around(backdrop, sw, sh, pageArea, 0f);
+        if (blurRadius != backdropBlur || page != shown) {
             // Set only when it changes: a new effect is a change the GPU redraws the layer for.
             backdropBlur = blurRadius;
-            backdrop.setRenderEffect(blurRadius > 0f
+            shown = page;
+            if (page != backdrop) backdrop.setRenderEffect(null);
+            page.setRenderEffect(blurRadius > 0f
                     ? RenderEffect.createBlurEffect(blurRadius, blurRadius, Shader.TileMode.CLAMP) : null);
         }
-        return backdrop;
+        return page;
     }
 
     static boolean intersects(View v, float x, float y, int w, int h) {
@@ -818,7 +795,7 @@ final class LiquidGlassDrawable extends Drawable {
     }
 
     private void updateEffects(int w, int h, int pad, float radius, float strength, boolean refract) {
-        int roundedTint = Math.round(tint * 100);
+        int roundedTint = Math.round(style.opacity * 100);
         int roundedRadius = Math.round(radius);
         int roundedStrength = Math.round(strength);
         int roundedLiquid = Math.round(liquid * 20);
@@ -880,7 +857,7 @@ final class LiquidGlassDrawable extends Drawable {
         shader.setFloatUniform("sideGlare", dark ? 0f : style.glare);
         int material = materialColor(255);
         shader.setFloatUniform("tint", Color.red(material) / 255f, Color.green(material) / 255f,
-                Color.blue(material) / 255f, tint);
+                Color.blue(material) / 255f, style.opacity);
         shader.setFloatUniform("dark", dark ? 1f : 0f);
     }
 

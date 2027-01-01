@@ -13,6 +13,7 @@ import com.android.tools.smali.dexlib2.iface.instruction.ReferenceInstruction
 import com.android.tools.smali.dexlib2.iface.reference.FieldReference
 import com.android.tools.smali.dexlib2.iface.reference.MethodReference
 import com.android.tools.smali.dexlib2.iface.reference.StringReference
+import com.android.tools.smali.dexlib2.iface.reference.TypeReference
 
 /*
  * Finding X's obfuscated code. Everything here finds exactly one thing or stops the patch run and
@@ -36,10 +37,23 @@ internal fun <T> Collection<T>.theOnly(what: String): T = singleOrNull() ?: thro
 /** What must be there, or a failed patch run that names [what] is missing. */
 internal fun <T : Any> T?.orChanged(what: String): T = this ?: throw PatchException("X changed: $what isn't there. This version of X isn't supported.")
 
-/** The only class holding the string [text], and matching [filter]. */
+/**
+ * Whether a class is X's own. By the time these patches run, the classes other patch bundles bring may be in the
+ * app too, and those can hold X's strings and look like its code. X's build gives none of its classes the name of
+ * the file it's from; the ones of a bundle all have theirs.
+ */
+internal val ClassDef.isXs get() = isXs(sourceFile)
+
+internal fun isXs(sourceFile: String?) = sourceFile == null || sourceFile == "SourceFile" || sourceFile.startsWith("r8-map-id-")
+
+/** The only class of X's holding the string [text], and matching [filter]. */
 context(patchContext: BytecodePatchContext)
-internal fun classWithString(text: String, filter: (ClassDef) -> Boolean = { true }): ClassDef = patchContext.classDefByStrings(text, StringComparisonType.EQUALS).distinctBy { it.type }.filter(filter)
+internal fun classWithString(text: String, filter: (ClassDef) -> Boolean = { true }): ClassDef = patchContext.classDefByStrings(text, StringComparisonType.EQUALS).distinctBy { it.type }.filter { it.isXs && filter(it) }
     .theOnly("class with \"$text\"")
+
+/** Every class of X's. */
+context(patchContext: BytecodePatchContext)
+internal fun forEachOfXs(action: (ClassDef) -> Unit) = patchContext.classDefForEach { if (it.isXs) action(it) }
 
 /** The class of [type], which something found earlier refers to. */
 context(patchContext: BytecodePatchContext)
@@ -62,6 +76,8 @@ internal val Method.code: List<Instruction> get() = instructions.toList()
 internal val Instruction.string get() = ((this as? ReferenceInstruction)?.reference as? StringReference)?.string
 
 internal val Instruction.field get() = (this as? ReferenceInstruction)?.reference as? FieldReference
+
+internal val Instruction.type get() = ((this as? ReferenceInstruction)?.reference as? TypeReference)?.type
 
 internal val Instruction.call get() = (this as? ReferenceInstruction)?.reference as? MethodReference
 

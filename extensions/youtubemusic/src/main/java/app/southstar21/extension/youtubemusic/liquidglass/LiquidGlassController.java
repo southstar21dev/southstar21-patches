@@ -11,6 +11,7 @@ import android.widget.FrameLayout;
 import app.southstar21.extension.shared.liquidglass.BackdropSampler;
 import app.southstar21.extension.shared.settings.ColorMath;
 import app.southstar21.extension.shared.settings.Dims;
+import app.southstar21.extension.youtubemusic.settings.Settings;
 
 /**
  * Turns YouTube Music's full width tab bar into a floating pill and keeps it that way.
@@ -56,8 +57,10 @@ final class LiquidGlassController implements ViewTreeObserver.OnPreDrawListener 
     private boolean styleApplied;
     /** The look the geometry was last worked out from. */
     private NavbarStyle appliedStyle;
-    /** In a preview, how far the bar stops short on the right for the docked player, in dp. */
-    int previewDockDp;
+    /** In a preview, how far the bar stops short on the right for the docked player, in px. */
+    int previewDock;
+    /** In a preview, how far it is on its way to a bar as wide as its buttons need, 0 to 1; below 0 as it is set. */
+    float previewFit = -1f;
     /** Driving a preview in the settings rather than YouTube Music's bar. */
     private boolean preview;
 
@@ -219,11 +222,12 @@ final class LiquidGlassController implements ViewTreeObserver.OnPreDrawListener 
                 lastRefresh = now;
                 lastBarPosition[0] = barPosition[0];
                 lastBarPosition[1] = barPosition[1];
-                if (bar.getVisibility() == View.VISIBLE) glass.refreshBackdrop();
+                if (bar.getVisibility() == View.VISIBLE && kit == null) glass.refreshBackdrop();
             }
             tabs.update();
             enforceStripPadding();
-            lens.layout.sync(refresh);
+            if (kit != null) kit.update(lens.layout.followOpenTab(), playerRoom(dockProgress), kitDocked());
+            else lens.layout.sync(refresh);
             // YouTube Music re-applies its own padding (or rebuilds the tabs) when switching tabs.
             // Putting ours back asks for a new layout, but this frame would still be drawn with
             // YouTube Music's: a flash of a full width, squashed bar. Skip it and draw after the
@@ -236,16 +240,31 @@ final class LiquidGlassController implements ViewTreeObserver.OnPreDrawListener 
                     && (stripPadded || !(strip == stripBefore && stripWasRequested));
             boolean relayout = bar.isShown()
                     && ((!wasRequested && bar.isLayoutRequested()) || stripRequested);
-            if (relayout && !dockMoved && skippedFrames < 3) {
+            // Neither the one another bar comes or goes in: it isn't laid out yet.
+            if ((relayout && !dockMoved || kitChanged) && skippedFrames < 3) {
                 skippedFrames++;
                 return false;
             }
             skippedFrames = 0;
+            if (bar.isShown() && bar.getHeight() > 0) seen = true;
         } catch (Throwable t) {
             bar.getViewTreeObserver().removeOnPreDrawListener(this);
             android.util.Log.e(LiquidGlassNavBarPatch.TAG, "Disabling liquid glass", t);
         }
         return true;
+    }
+
+    /**
+     * A preview's bar changes its shape: at once, so the frame's own layout has it already. Left to
+     * {@link #onPreDraw} it would hold back most frames of a movement.
+     */
+    void reshape(int dock, float fit) {
+        previewDock = dock;
+        previewFit = fit;
+        enforceDock();
+        enforceGeometry();
+        enforceStripPadding();
+        lastRefresh = 0;
     }
 
     /** What's behind a preview changed: its glass looks again on the next frame. */
@@ -263,11 +282,64 @@ final class LiquidGlassController implements ViewTreeObserver.OnPreDrawListener 
 
         if (shadow != null && shadow.getAlpha() != 0f) shadow.setAlpha(0f);
 
+        followStyle();
         updateSystemBarInsets();
         enforceGeometry();
         enforceDock();
         enforceStripPadding();
         enforceEdgeBlurs(refresh);
+    }
+
+    /** The solid or Expressive bar in the glass one's place, while one of those is the style. */
+    private KitBar kit;
+    private boolean kitChanged;
+    /** Out of the screen's reach, whatever its width. */
+    private static final float ASIDE = -20000f;
+
+    /** Changes between the glass bar and the kit's as another style is chosen. */
+    private void followStyle() {
+        kitChanged = false;
+        if (preview) return;
+        boolean wanted = styleSource.get().flat != null;
+        if (wanted != (kit != null)) {
+            kitChanged = true;
+            appliedForWidth = -1;
+            if (wanted) {
+                try {
+                    tabs.update();
+                    kit = new KitBar(bar, tabs, density);
+                    endDockJelly();
+                    glass.setOff(true);
+                    lens.setVisibility(View.GONE);
+                } catch (Throwable t) {
+                    KitBar.fail(t);
+                    NavbarStyle.reload();
+                }
+            } else {
+                KitBar gone = kit;
+                kit = null;
+                glass.setOff(false);
+                gone.detach();
+                // The window's touches are this lens's again.
+                android.view.Window window = BackdropSampler.windowOf(bar.getContext());
+                if (window != null) TouchRouter.install(window, lens);
+                WarmUp.start(bar.getRootView());
+            }
+        }
+        // Moved aside rather than hidden: it keeps its room and its icons, and touches beside the
+        // other bar are the page's.
+        float aside = kit != null ? ASIDE : 0f;
+        if (bar.getTranslationX() != aside) bar.setTranslationX(aside);
+    }
+
+    private boolean kitDocked() {
+        NavbarStyle style = styleSource.get();
+        return style.flat != null && style.flat.docked;
+    }
+
+    /** What the docked player with its gap takes of the row, px, while {@code shown} of it is there. */
+    private int playerRoom(float shown) {
+        return Math.round(shown * dp(Dock.widthDp() + Dock.gapDp()));
     }
 
     /**
@@ -322,7 +394,7 @@ final class LiquidGlassController implements ViewTreeObserver.OnPreDrawListener 
         float alpha = Math.max(0f, Math.min(1f, 1f - slid)) * (preview ? 1f : Dock.underPlayer());
         if (bottomBlur.getAlpha() != alpha) bottomBlur.setAlpha(alpha);
         // Lightweight glass has no blurred band along the bottom: a whole screen wide blur.
-        boolean wanted = style.bottomBlur && !style.lightweight();
+        boolean wanted = style.bottomBlur && (style.flat != null || !style.lightweight());
         int visibility = barShown && alpha > 0f && wanted ? View.VISIBLE : View.GONE;
         if (bottomBlur.getVisibility() != visibility) {
             bottomBlur.setVisibility(visibility);
@@ -358,6 +430,8 @@ final class LiquidGlassController implements ViewTreeObserver.OnPreDrawListener 
 
     /** 0 = the bar spans the row, 1 = it makes room for the docked player on its right. */
     private float dockProgress;
+    /** The bar has been in a frame. */
+    private boolean seen;
     /** When the narrowing last stepped (uptime ms), 0 while it's at rest. */
     private long lastDockStep;
     /** The bar's margin changed in this pre-draw: its new layout is one frame behind, which is fine. */
@@ -370,19 +444,24 @@ final class LiquidGlassController implements ViewTreeObserver.OnPreDrawListener 
      */
     private void enforceDock() {
         dockMoved = false;
+        // Not on screen yet: the bar comes up with the room already made.
+        if (!seen && !preview) dockProgress = Dock.resting && Dock.playerShown && Dock.rightInset >= 0 ? 1f : 0f;
         // A preview has its own player, and leaves the real dock's numbers alone.
         if (preview) {
-            setRightMargin(bar, dp(previewDockDp));
-            setRightMargin(lens, dp(previewDockDp));
+            setRightMargin(bar, previewDock);
+            setRightMargin(lens, previewDock);
             return;
         }
         // Out of sight, or sliding as the player opens: nobody sees the rest of it.
         boolean away = Dock.away(bar);
         if (away && !dockJelly.tied()) endDockJelly();
         float target = Dock.resting && Dock.playerShown && Dock.rightInset >= 0 && !Dock.leaving ? 1f : 0f;
+        // Pulled away, nothing is left to melt back: the bar just takes the row.
+        boolean gone = target == 0f && Dock.pulled && !Dock.playerShown;
+        if (gone) endDockJelly();
         if (jellySongBar(target)) {
             // The docked player stays, only its song bar moves.
-        } else if (!away && jellyDock(target)) {
+        } else if (!away && !gone && jellyDock(target)) {
             // Moved in jellyDock.
         } else if (dockProgress != target && (bar.getVisibility() != View.VISIBLE || bar.getTranslationY() != 0f)) {
             // Nobody sees the bar move while it's hidden or sliding: change it in one step
@@ -402,7 +481,8 @@ final class LiquidGlassController implements ViewTreeObserver.OnPreDrawListener 
                 bar.postInvalidateOnAnimation();
             }
         }
-        int margin = Math.round(dockProgress * dp(Dock.widthDp() + Dock.gapDp()));
+        // The kit's bar makes the room itself (see KitBar#update).
+        int margin = kit != null ? 0 : playerRoom(dockProgress);
         if (dockJelly.active() && !dockJelly.tied()) margin = Math.max(0, Math.round(dockJelly.room() * dp(Dock.widthDp() + Dock.gapDp())));
         if (setRightMargin(bar, margin)) dockMoved = true;
         setRightMargin(lens, margin);
@@ -527,7 +607,14 @@ final class LiquidGlassController implements ViewTreeObserver.OnPreDrawListener 
         View firstTab = strip != null && strip.getChildCount() > 0 ? strip.getChildAt(0) : null;
         int tabsHeight = firstTab != null && firstTab.getHeight() > 0 ? firstTab.getHeight() : dp(48);
         int lift = firstTab != null ? contentLift(firstTab) : 0;
-        if (appliedForWidth == width && appliedForTabsHeight == tabsHeight && appliedLift == lift) return;
+        int kitSide = kit == null ? 0 : kit.side(playerRoom(1f), kitDocked());
+        float fitBy = previewFit >= 0f ? previewFit : Settings.barFit() ? 1f : 0f;
+        int fit = kit == null && fitBy > 0f ? fitWidth(shownTabs(strip), dp(style.tabInsetDp),
+                preview ? previewDock : playerRoom(1f), density) : 0;
+        if (appliedForWidth == width && appliedFit == fit && appliedFitBy == fitBy && appliedForTabsHeight == tabsHeight && appliedLift == lift && appliedKitSide == kitSide) return;
+        appliedKitSide = kitSide;
+        appliedFit = fit;
+        appliedFitBy = fitBy;
         appliedForWidth = width;
         appliedForTabsHeight = tabsHeight;
         appliedLift = lift;
@@ -539,6 +626,8 @@ final class LiquidGlassController implements ViewTreeObserver.OnPreDrawListener 
         int maxPill = dp(MAX_PILL_WIDTH_DP);
         int usable = width - basePadLeft - basePadRight;
         if (usable - 2 * side > maxPill) side = (usable - maxPill) / 2;
+        if (fit > 0) side += Math.round(fitBy * Math.max(0, (usable - fit) / 2 - side));
+        if (kit != null) side = kitSide;
         int inner = dp(style.tabInsetDp);
         // The docked player ends where the full width pill would.
         if (!preview) {
@@ -556,7 +645,24 @@ final class LiquidGlassController implements ViewTreeObserver.OnPreDrawListener 
         bar.invalidateOutline();
     }
 
-    private int appliedLift;
+    private int appliedLift, appliedKitSide, appliedFit;
+    private float appliedFitBy;
+
+    private static int shownTabs(ViewGroup strip) {
+        int tabs = 0;
+        for (int i = 0; strip != null && i < strip.getChildCount(); i++) {
+            if (strip.getChildAt(i).getVisibility() == View.VISIBLE) tabs++;
+        }
+        return tabs;
+    }
+
+    /** What a tab takes in a bar that is as wide as its buttons need. */
+    private static final int FIT_TAB_DP = 80;
+
+    /** How wide such a bar is, px: its tabs, {@code inner} at each end, and the docked player's {@code room}. */
+    static int fitWidth(int tabs, int inner, int room, float density) {
+        return tabs <= 0 ? 0 : tabs * Dims.dp(density, FIT_TAB_DP) + 2 * inner + room;
+    }
 
     /**
      * How far a tab's icon and label sit below the tab's middle, in px: YouTube Music's tabs

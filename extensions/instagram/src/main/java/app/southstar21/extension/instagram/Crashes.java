@@ -53,7 +53,7 @@ public final class Crashes {
     static final int MAX_TRACE = 24_000;
     /** A native crash's frames written into its log. */
     static final int MAX_TRACE_FRAMES = 80;
-    static final int MAX_MESSAGE = 160;
+    static final int MAX_MESSAGE = 600;
     /** A crash shows in the banner and goes with a report for this long after it happened. */
     public static final long RECENT_MS = 24L * 60 * 60 * 1000;
     /** Not one of ours, or no frame of ours in it. */

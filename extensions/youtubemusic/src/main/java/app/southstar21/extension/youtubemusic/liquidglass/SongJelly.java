@@ -3,7 +3,6 @@ package app.southstar21.extension.youtubemusic.liquidglass;
 import android.graphics.RectF;
 import android.view.View;
 import app.southstar21.extension.shared.liquidglass.Jelly;
-import app.southstar21.extension.youtubemusic.settings.Settings;
 
 /**
  * The song bar's glass in Jelly mode, under a swipe or a pressed button: {@link SongMelt}'s shape,
@@ -55,7 +54,7 @@ final class SongJelly extends JoinedGlass {
     }
 
     private boolean allowed() {
-        return Jelly.allowed(bar.getContext(), Settings.jellyMode());
+        return Jelly.allowed(bar.getContext(), NavbarStyle.jelly());
     }
 
     private void start() {

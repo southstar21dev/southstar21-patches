@@ -1,10 +1,10 @@
 package app.southstar21.extension.reddit.bar;
 
-import android.annotation.TargetApi;
 import android.app.ActivityManager;
 import android.app.ApplicationExitInfo;
 import android.content.Context;
 import android.content.SharedPreferences;
+import android.os.Build;
 import android.os.Handler;
 import android.os.Looper;
 import android.os.Process;
@@ -12,8 +12,10 @@ import android.util.Log;
 
 import app.southstar21.extension.reddit.RedditHooks;
 
-/** Remembers which run had our bar, asks Android how it ended, and lets {@link StartRule} decide. */
-@TargetApi(32) // The oldest Android this Reddit runs on.
+/**
+ * Remembers which run had our bar, asks Android how it ended, and lets {@link StartRule} decide. Before
+ * Android 11 there's no telling a crash from the app being closed, so our bar stays up there.
+ */
 final class CrashGuard {
     private static final String RUN = "bar_run_pid", CRASHES = "bar_crashes";
     private static final long GOOD_RUN_MS = 5 * 60_000;
@@ -43,6 +45,7 @@ final class CrashGuard {
     }
 
     private static boolean crashed(Context context, int pid) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) return false;
         ActivityManager manager = context.getSystemService(ActivityManager.class);
         for (ApplicationExitInfo end : manager.getHistoricalProcessExitReasons(null, pid, 1)) {
             int why = end.getReason();

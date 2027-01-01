@@ -25,7 +25,8 @@ import kotlin.jvm.functions.Function1;
  */
 public final class PostButton {
     public static final BooleanSetting IN_BAR = new BooleanSetting("x_post_button_in_bar",
-            "Post button in the bar", "X's + button stands beside the bar instead of above it.", false, true);
+            "Post button in the bar", "X's + button stands beside the bar instead of above it.", false, true)
+            .preview(PostDemo::new);
 
     /** Where X's button has to be, in px. */
     static final class Spot {
@@ -208,6 +209,23 @@ public final class PostButton {
     /** For the previews: the icon last seen, once there was one. */
     static BarSide preview(Context context) {
         return icon == 0 || !IN_BAR.get() ? null : new Look().of(context, icon);
+    }
+
+    /** What its picture shows: the icon last seen, or a plus before there was one. */
+    static BarIcon sample(Context context) {
+        return icon != 0 ? BarIcon.resource(context, icon, 0) : new BarIcon() {
+            private final android.graphics.Paint paint = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
+
+            @Override
+            public void draw(android.graphics.Canvas canvas, int size, int ink, boolean selected) {
+                float low = size * 0.18f, middle = size / 2f;
+                paint.setColor(ink);
+                paint.setStrokeWidth(size * 0.085f);
+                paint.setStrokeCap(android.graphics.Paint.Cap.ROUND);
+                canvas.drawLine(low, middle, size - low, middle, paint);
+                canvas.drawLine(middle, low, middle, size - low, paint);
+            }
+        };
     }
 
     // region Where it is

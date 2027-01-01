@@ -5,8 +5,10 @@ import app.morphe.patcher.extensions.InstructionExtensions.instructions
 import app.morphe.patcher.patch.PatchException
 import app.morphe.patcher.patch.booleanOption
 import app.morphe.patcher.patch.intOption
+import app.southstar21.patches.youtubemusic.layout.playercolor.youTubeMusicPanelNamePatch
 import app.southstar21.patches.youtubemusic.misc.extension.youTubeMusicPatch
 import app.southstar21.patches.youtubemusic.misc.extension.youTubeMusicSharedExtensionPatch
+import app.southstar21.patches.youtubemusic.misc.playback.closePlayerPatch
 import app.southstar21.util.extensionMethod
 import app.southstar21.util.markExtensionIncluded
 import com.android.tools.smali.dexlib2.Opcode
@@ -25,12 +27,13 @@ val youTubeMusicLiquidGlassNavBarPatch = youTubeMusicPatch(
     description = "Turns the bottom tab bar into floating iOS 26 style Liquid Glass with live background blur " +
         "and edge refraction, with the mini player docked beside it as round album art with a progress ring, " +
         "a glass playback bar above, and the content scrolling on behind them. " +
-        "Lightweight glass (the default, switchable to the full effect in the southstar21 Patches menu " +
-        "in the top bar) blurs on Android 14+ and gets a solid pill before that; the full effect adds " +
+        "Or both as Material 3 Expressive or Solid, picked in the southstar21 Patches menu in the top bar. " +
+        "Lightweight glass (the default, switchable to the full effect in the same menu) blurs on Android 14+ and " +
+        "gets a solid pill before that; the full effect adds " +
         "refraction on Android 13+ and blur on Android 12+.",
     default = true,
 ) {
-    dependsOn(youTubeMusicSharedExtensionPatch)
+    dependsOn(youTubeMusicSharedExtensionPatch, youTubeMusicPanelNamePatch, closePlayerPatch)
 
     val blurRadius by intOption(
         key = "blurRadius",

@@ -78,7 +78,7 @@ final class TabIcons {
         return plain == null ? null : BarIcon.of(plain, Res.drawable(context, drawable + "_fill"));
     }
 
-    /** What Morphe Patches compose for a shortcut holds two of Reddit's icon objects: plain, then selected. */
+    /** What Morphe Patches compose for a shortcut holds two of Reddit's icon objects, plain, then selected; bin0culars' one. */
     private BarIcon shortcut(Object content) {
         List<Integer> ids = new ArrayList<>();
         collect(content, DEEPEST, ids);
@@ -100,6 +100,8 @@ final class TabIcons {
         java.util.Arrays.sort(fields, (a, b) -> a.getName().compareTo(b.getName()));
         for (Field field : fields) {
             if (Modifier.isStatic(field.getModifiers()) || field.getType().isPrimitive()) continue;
+            // bin0culars' auto scroll has the icon for stopping beside the one for starting.
+            if (field.getName().equals("pauseIcon")) continue;
             try {
                 field.setAccessible(true);
                 collect(field.get(in), deep - 1, ids);

@@ -131,7 +131,8 @@ final class GarageWelcome {
         footLp.topMargin = dp(16);
         card.addView(foot, footLp);
 
-        TextView go = Fluid.button(garage.activity, garage.pal, "Let's tune! \u2764\uFE0F", true, this::dismissWelcome);
+        TextView go = Fluid.fit(
+                Fluid.button(garage.activity, garage.pal, "Let's tune! \u2764\uFE0F", true, this::dismissWelcome));
         LinearLayout.LayoutParams goLp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(52));
         goLp.topMargin = dp(16);
         card.addView(go, goLp);

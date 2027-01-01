@@ -2,6 +2,8 @@ package app.southstar21.extension.shared.bar;
 
 import android.content.SharedPreferences;
 
+import app.southstar21.extension.shared.settings.StoredValue;
+
 /**
  * One of a few options, picked from a row of chips, or of color swatches when
  * {@link #colors} is set. Stored as the option's index.
@@ -40,7 +42,7 @@ public final class ChoiceSetting extends Setting {
 
     public int get() {
         SharedPreferences prefs = BarKit.preferencesOrNull();
-        int value = prefs == null ? defaultIndex : prefs.getInt(key, defaultIndex);
+        int value = prefs == null ? defaultIndex : StoredValue.number(prefs, key, defaultIndex);
         return value >= 0 && value < labels.length ? value : defaultIndex;
     }
 
@@ -69,7 +71,7 @@ public final class ChoiceSetting extends Setting {
     /** The color picked with the wheel, opaque. */
     public int getCustomColor() {
         SharedPreferences prefs = BarKit.preferencesOrNull();
-        int value = prefs == null ? customDefault : prefs.getInt(customKey(), customDefault);
+        int value = prefs == null ? customDefault : StoredValue.number(prefs, customKey(), customDefault);
         return value | 0xFF000000;
     }
 

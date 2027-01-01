@@ -49,6 +49,21 @@ public final class Bridge {
         return null;
     }
 
+    /** What Compose keeps free around something, here nothing. */
+    public static Object noPadding() {
+        return null;
+    }
+
+    /** {@code dp} at the start: the left, or the right in right to left languages. */
+    public static Object startPadding(float dp) {
+        return null;
+    }
+
+    /** {@code modifier}, keeping {@code padding} free inside of it. */
+    public static Object padded(Object modifier, Object padding) {
+        return null;
+    }
+
     /** {@code modifier} in a layer that {@code block} sets up. */
     public static Object layer(Object modifier, Function1<Object, Object> block) {
         return null;
@@ -123,6 +138,10 @@ public final class Bridge {
     /** The painter of a composed row's icon: Reddit's, or the logo's. */
     public static Object sidebarIcon(int id, int changed, Object composer) {
         return null;
+    }
+
+    /** Opens the sidebar if {@code helper}'s screen is the one on top. */
+    public static void openSidebar(Object helper, Context context) {
     }
 
     /** Closes the sidebar if {@code view} is what holds it, and says whether it is. */

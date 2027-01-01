@@ -1,15 +1,20 @@
 package app.southstar21.extension.x.compat;
 
+import android.app.Activity;
+import android.content.Intent;
+
 import java.util.ArrayList;
 import java.util.List;
 
 import app.southstar21.extension.shared.community.Diagnostics;
+import app.southstar21.extension.shared.compat.PatchSets;
 import app.southstar21.extension.shared.menu.Overlap;
+import app.southstar21.extension.shared.menu.Partner;
 
-/** Where Piko does something to the navigation bar too, and what comes of it. */
+/** Where other patches do something to the navigation bar too, and what comes of it. */
 public final class Compatibility {
-    /** Shown on the page. Update when the list was checked with another version. */
-    public static final String CHECKED_WITH = "Piko 3.13.0"; // i18n: skip
+    /** Which of {@link PatchSets} are for X. */
+    public static final String APP = "x";
     private static final int FEWEST_TABS = 2;
 
     private static final String BLUR = "newx.appearance.disable_blur", THEME = "newx.theme.dark_style",
@@ -23,11 +28,51 @@ public final class Compatibility {
         return PikoSettings.drawerTitle();
     }
 
+    public static boolean pikoInstalled() {
+        return PikoSettings.installed();
+    }
+
+    /** Opens Piko's settings; false when it couldn't. */
+    public static boolean openPiko(Activity activity) {
+        try {
+            activity.startActivity(new Intent().setClassName(activity,
+                    "app.morphe.extension.newx.settings.NewXSettingsActivity"));
+            return true;
+        } catch (Throwable t) {
+            return false;
+        }
+    }
+
     /** @param tabs how many tabs X's bar has now, below 0 when that isn't known */
     public static List<Overlap> overlaps(int tabs) {
+        // Listed with or without Piko in the app: all read as not in this build then.
         List<Overlap> all = new ArrayList<>();
-        if (!PikoSettings.installed()) return all;
+        addPiko(all, tabs);
+        addSwipe(all);
+        String glass = "Changes the look of X's own glass bar. This bar shows in its place and has its own look, set in the Glass garage.";
+        String handy = "Piko NewX Handy", handyBar = "Enable Liquid Glass navigation bar"; // i18n: skip
+        String rlx = "RLX Patches", rlxBar = "NewX: Glass navigation bar"; // i18n: skip
+        all.add(there(handy, handyBar, glass, "Without effect on this bar"));
+        all.add(there(rlx, rlxBar, glass, "Without effect on this bar"));
+        return all;
+    }
 
+    private static void addSwipe(List<Overlap> all) {
+        all.add(there(Partner.X_SWIPE, "Floating frosted glass navigation bar", // i18n: skip
+                "Turns on X's own glass bar, which this bar takes the place of. X's header and the small Spaces bar keep "
+                        + "their glass.", "Without effect on this bar"));
+        all.add(there(Partner.X_SWIPE, "Modern side menu", // i18n: skip
+                "X's page slides aside for its side menu, and this bar slides along with it.", "Works together"));
+    }
+
+    /** A patch without a setting: which of a set's patches were picked can't be told, only that the set is there. */
+    private static Overlap there(String set, String name, String what, String now) {
+        boolean there = PatchSets.installed(APP, set);
+        return new Overlap(name, what).from(set)
+                .state(there ? Overlap.State.SETTLED : Overlap.State.CLEAR, there ? now : "Not in this build");
+    }
+
+    private static void addPiko(List<Overlap> all, int tabs) {
         boolean edited = PikoSettings.has("newx.navigation.editor");
         boolean few = edited && tabs >= 0 && tabs < FEWEST_TABS;
         all.add(new Overlap("Navigation bar",
@@ -55,7 +100,6 @@ public final class Compatibility {
                 "This bar needs X's glass layout, so that switch counts as on while this bar shows, whatever it is set to there.")
                 .where("Piko Settings > Advanced > Feature switches").state(state(PikoSettings.has(switches)),
                         PikoSettings.has(switches) ? "This bar's switch is kept on" : "Not in this build"));
-        return all;
     }
 
     /** Piko's changed settings that this one knows, for a report. Null when Piko isn't in this app. */

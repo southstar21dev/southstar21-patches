@@ -10,7 +10,7 @@ import kotlin.jvm.functions.Function0;
 
 /**
  * The tabs as Reddit last composed them: their order from the bar's list, the rest from each of its
- * buttons. Shortcuts that Morphe Patches add come the same way. No Android in here, for the tests.
+ * buttons. Shortcuts that other patches add come the same way. No Android in here, for the tests.
  */
 final class Tabs {
     /** A button of Reddit's bar. */
@@ -48,12 +48,25 @@ final class Tabs {
         }
     }
 
+    /** Every button bin0culars add says it's this one of Reddit's tabs, which Reddit itself has no button for. */
+    private static final String BINOCULARS_KIND = "MyCommunities";
+
+    /** One of Reddit's tabs by its name in the code, or null if the button is a shortcut that says it's {@code kind}. */
+    static String kind(String kind, boolean binoculars) {
+        return binoculars && BINOCULARS_KIND.equals(kind) ? null : kind;
+    }
+
+    /** Reddit's name for the tab with the search icon at its top. */
+    static final String HOME = "Home";
+
     /** What the kit's bar can show. */
     static final int FEWEST = 2, MOST = 6;
 
     private List<String> order = new ArrayList<>();
     private final Map<String, Tab> byLabel = new HashMap<>();
     private final Map<String, Integer> badges = new HashMap<>();
+    /** What the search icon at the top of Home runs, or null before that was there. */
+    Function0<?> search;
     private boolean changed;
     /** Asked before every frame, so worked out when the tabs change. */
     private boolean complete, fit;
@@ -107,6 +120,11 @@ final class Tabs {
     /** Whether every tab of the list has its button by now. */
     boolean complete() {
         return complete;
+    }
+
+    /** Whether search can be opened: right away, or by way of Home. */
+    boolean canSearch() {
+        return search != null || find(HOME) != null;
     }
 
     /** Whether the floating bar can show them: two to six, each with a name of its own. */

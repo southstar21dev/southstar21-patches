@@ -7,6 +7,8 @@ import java.util.HashMap;
 import java.util.Locale;
 import java.util.Map;
 
+import app.southstar21.extension.shared.Background;
+
 /**
  * The menu's language. Text is written in English in the code, and that English is the key: {@link #t}
  * gives the translation for the language in use, or the English when there isn't one. The tables come
@@ -24,6 +26,8 @@ public final class Tr {
     private static final char SEP = '\u0001';
 
     private static volatile Map<String, String> table;
+    /** The language in use while its texts are still packed, else null. See {@link #table()}. */
+    private static volatile String packed;
     private static volatile String code = "en";
     private static volatile Locale locale = Locale.ENGLISH;
     private static volatile String applied = "";
@@ -35,21 +39,44 @@ public final class Tr {
      * Uses the language {@code choice} names: {@link #SYSTEM}, {@link #APP} or a language's code.
      * Falls back to English when there's no translation for it.
      */
-    public static void use(Context context, String choice) {
+    public static synchronized void use(Context context, String choice) {
         Locale wanted = wanted(context, choice);
         String found = TrData.CODES.length == 0 ? null : codeFor(wanted);
         String next = found != null ? found : "en";
         if (next.equals(applied)) return;
         applied = next;
-        if (found == null) {
-            table = null;
+        table = null;
+        packed = found;
+        code = next;
+        locale = found == null ? Locale.ENGLISH : Locale.forLanguageTag(found);
+        // Off the main thread; a text asked for before that is done waits for it.
+        if (found != null) Background.run(Tr::unpack);
+    }
+
+    /**
+     * The table of the language in use. Null in English, and in a language whose texts can't be read: the menu
+     * is English then. Any thread.
+     */
+    private static Map<String, String> table() {
+        if (packed != null) unpack();
+        return table;
+    }
+
+    private static synchronized void unpack() {
+        String wanted = packed;
+        if (wanted == null) return;
+        try {
+            String[] chunks = TrData.chunks(wanted);
+            if (chunks.length > 0) table = parse(chunks);
+        } catch (Throwable ignored) {
+            // English, as below.
+        }
+        if (table == null) {
             code = "en";
             locale = Locale.ENGLISH;
-            return;
         }
-        table = parse(TrData.chunks(found));
-        code = found;
-        locale = Locale.forLanguageTag(found);
+        // Last: a thread that sees null here sees the table too.
+        packed = null;
     }
 
     /** The language {@code choice} asks for, before checking there's a translation. */
@@ -70,14 +97,26 @@ public final class Tr {
         }
     }
 
-    /** The translation for {@code l}, by code: its exact tag first (pt-BR), then the language alone (pt); null for none. */
+    /**
+     * The translation for {@code l}, by code: its exact tag first (pt-BR), then the language alone (pt);
+     * null for none. Chinese goes by its script instead of the language alone (zh-Hans), so a phone set
+     * to Traditional Chinese doesn't get the Simplified one.
+     */
     public static String codeFor(Locale l) {
         if (l == null) return null;
         String tag = l.toLanguageTag();
         String lang = l.getLanguage();
+        if ("zh".equals(lang)) lang = "zh-" + chineseScript(l); // i18n: skip
         for (String c : TrData.CODES) if (c.equalsIgnoreCase(tag)) return c;
         for (String c : TrData.CODES) if (c.equalsIgnoreCase(lang)) return c;
         return null;
+    }
+
+    /** "Hans" or "Hant": the one {@code l} names, else the one its region writes (zh-CN, zh-TW). */
+    private static String chineseScript(Locale l) {
+        if (!l.getScript().isEmpty()) return l.getScript(); // i18n: skip
+        String region = l.getCountry();
+        return "TW".equals(region) || "HK".equals(region) || "MO".equals(region) ? "Hant" : "Hans"; // i18n: skip
     }
 
     static Map<String, String> parse(String[] chunks) {
@@ -98,28 +137,30 @@ public final class Tr {
 
     /** The language in use: "en" or a translation's code. */
     public static String code() {
+        table();
         return code;
     }
 
     /** The language in use, for formatting numbers and dates. */
     public static Locale locale() {
+        table();
         return locale;
     }
 
     /** Whether the menu's language is written right to left (Arabic, Persian). */
     public static boolean rtl() {
-        return android.text.TextUtils.getLayoutDirectionFromLocale(locale) == android.view.View.LAYOUT_DIRECTION_RTL;
+        return android.text.TextUtils.getLayoutDirectionFromLocale(locale()) == android.view.View.LAYOUT_DIRECTION_RTL;
     }
 
     /** Whether the menu is in a language other than English. */
     public static boolean translated() {
-        return table != null;
+        return table() != null;
     }
 
     /** The translation of {@code english}, or itself. */
     public static String t(String english) {
-        Map<String, String> m = table;
-        if (m == null || english == null) return english;
+        Map<String, String> m = english == null ? null : table();
+        if (m == null) return english;
         String s = m.get(english);
         return s != null ? s : english;
     }
@@ -135,7 +176,8 @@ public final class Tr {
      */
     public static String f(String english, Object... args) {
         try {
-            return String.format(locale, t(english), args);
+            String translated = t(english);
+            return String.format(locale(), translated, args);
         } catch (Throwable e) {
             // A translation with a broken placeholder: the English still works.
             try {
@@ -153,8 +195,9 @@ public final class Tr {
 
     /** A place in the menu, "Look > Font": translated whole when it can be, else step by step. */
     public static String path(String path) {
-        if (path == null || table == null) return path;
-        String whole = table.get(path);
+        Map<String, String> m = path == null ? null : table();
+        if (m == null) return path;
+        String whole = m.get(path);
         if (whole != null) return whole;
         String[] steps = path.split(" > ", -1);
         StringBuilder out = new StringBuilder();
@@ -227,6 +270,8 @@ public final class Tr {
     public static String englishName(String code) {
         // "pt" is the Brazilian translation; "pt-PT" names its region itself.
         if ("pt".equals(code)) return "Portuguese (Brazil)"; // i18n: skip
+        // Java and Android word the script differently ("Simplified Han").
+        if ("zh-Hans".equals(code)) return "Chinese (Simplified)"; // i18n: skip
         String name = Locale.forLanguageTag(code).getDisplayName(Locale.ENGLISH);
         return name.isEmpty() ? code : name;
     }

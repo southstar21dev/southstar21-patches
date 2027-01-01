@@ -12,3 +12,9 @@ internal object PlayerResponseFingerprint : Fingerprint(
     strings = listOf("Null initialPlayabilityStatus"),
     custom = { method, _ -> method.parameterTypes.size == 2 && method.parameterTypes[1] == "Ljava/lang/String;" },
 )
+
+/** The player's event for its Stats for nerds, with the formats it turned to: video, audio, text. */
+internal object FormatChangeFingerprint : Fingerprint(
+    name = "toString",
+    strings = listOf("currentVideoFormat=", " currentAudioFormat="),
+)

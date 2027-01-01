@@ -51,19 +51,35 @@ final class GarageTab extends LinearLayout {
     protected void onMeasure(int widthSpec, int heightSpec) {
         int width = MeasureSpec.getSize(widthSpec);
         if (MeasureSpec.getMode(widthSpec) == MeasureSpec.EXACTLY && width > 0) {
-            measure.setTypeface(Fluid.BOLD);
-            measure.setTextSize(nameSize);
-            float wide = 0f;
-            android.view.ViewGroup row = (android.view.ViewGroup) getParent();
-            for (int i = 0; i < row.getChildCount(); i++) {
-                wide = Math.max(wide, measure.measureText(((GarageTab) row.getChildAt(i)).name.getText().toString()));
-            }
-            float size = nameSize * Math.max(0.6f, Math.min(1f, (width - garage.dp(3)) / Math.max(1f, wide)));
+            float wide = longest((ViewGroup) getParent());
+            float size = nameSize * Math.max(SMALLEST, Math.min(1f, (width - garage.dp(3)) / Math.max(1f, wide)));
             if (name.getTextSize() != size) name.setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, size);
         }
         super.onMeasure(widthSpec, heightSpec);
     }
 
+    /** Makes room for the longest name at its smallest: the tabs get wider, all alike, and their row scrolls. */
+    static void fit(ViewGroup row) {
+        if (row.getChildCount() == 0) return;
+        GarageTab first = (GarageTab) row.getChildAt(0);
+        int width = Math.max(first.garage.dp(56),
+                (int) Math.ceil(first.longest(row) * SMALLEST) + first.garage.dp(4));
+        for (int i = 0; i < row.getChildCount(); i++) row.getChildAt(i).setMinimumWidth(width);
+    }
+
+    /** How wide the longest name in {@code row} is at full size, while chosen. */
+    private float longest(ViewGroup row) {
+        measure.setTypeface(Fluid.BOLD);
+        measure.setTextSize(nameSize);
+        float wide = 0f;
+        for (int i = 0; i < row.getChildCount(); i++) {
+            wide = Math.max(wide, measure.measureText(((GarageTab) row.getChildAt(i)).name.getText().toString()));
+        }
+        return wide;
+    }
+
+    /** How small a name may get, of its full size. */
+    private static final float SMALLEST = 0.6f;
     private final Paint measure = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final float nameSize;
 

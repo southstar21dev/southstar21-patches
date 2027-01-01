@@ -23,6 +23,7 @@ import android.widget.FrameLayout;
 import app.southstar21.extension.shared.settings.SystemColors;
 import java.util.HashMap;
 import java.util.Map;
+import app.southstar21.extension.instagram.menu.Performance;
 import app.southstar21.extension.instagram.settings.BooleanSetting;
 import app.southstar21.extension.instagram.settings.ChoiceSetting;
 import app.southstar21.extension.instagram.settings.IntSetting;
@@ -38,7 +39,7 @@ final class PreviewDemo {
     }
 
     /** What a demo acts out so its setting shows. */
-    enum Act { NONE, DRAG, TAPS, SCROLL, TAP_SWITCH }
+    enum Act { NONE, DRAG, TAPS, SCROLL, TAP_SWITCH, REELS }
 
     /** Settings only the liquid glass bar has: their demos show it whatever the chosen style. */
     private static final java.util.Set<Setting> LIQUID_ONLY = new java.util.HashSet<>(java.util.Arrays.asList(
@@ -46,7 +47,7 @@ final class PreviewDemo {
             NavbarStyle.VIBRANCY, NavbarStyle.EDGE_CLARITY, NavbarStyle.GLARE, LiquidGlassNavBarPatch.TILT_LIGHT,
             LiquidGlassNavBarPatch.SOUTHSTAR21_STYLE, LiquidGlassNavBarPatch.GLASSY_PILL,
             LiquidGlassNavBarPatch.GLASS_WHILE_DRAGGING, LiquidGlassNavBarPatch.EDGE_COLORS, NavbarStyle.DROP_SIZE,
-            LiquidGlassNavBarPatch.BLUR_VIDEOS, LiquidGlassNavBarPatch.REELS_BLUR,
+            Performance.LIGHTWEIGHT_GLASS, LiquidGlassNavBarPatch.BLUR_VIDEOS, LiquidGlassNavBarPatch.REELS_BLUR,
             LiquidGlassNavBarPatch.REELS_CLEAR_GLASS, LiquidGlassNavBarPatch.REELS_FROSTED_STRIP));
 
     /**
@@ -95,7 +96,9 @@ final class PreviewDemo {
             video = setting == LiquidGlassNavBarPatch.BLUR_VIDEOS;
             extend = setting == LiquidGlassNavBarPatch.EXTEND_CONTENT;
             reels = setting == LiquidGlassNavBarPatch.REELS_BLUR || setting == LiquidGlassNavBarPatch.REELS_CLEAR_GLASS
-                    || setting == LiquidGlassNavBarPatch.REELS_FROSTED_STRIP;
+                    || setting == LiquidGlassNavBarPatch.REELS_FROSTED_STRIP
+                    || setting == LiquidGlassNavBarPatch.SEARCH_APART_ON_REELS
+                    || setting == LiquidGlassNavBarPatch.HIDE_ON_REELS;
             if (setting == NavbarStyle.DROP_SIZE || setting == LiquidGlassNavBarPatch.EDGE_COLORS) {
                 a = Act.DRAG;
                 fixed.put(LiquidGlassNavBarPatch.SOUTHSTAR21_STYLE.key, 1);
@@ -107,14 +110,28 @@ final class PreviewDemo {
             } else if (setting == NavbarStyle.SELECTION_SHADE || setting == NavbarStyle.SELECTION_WIDTH
                     || setting == NavbarStyle.SELECTION_INSET || setting == LiquidGlassNavBarPatch.GLASSY_PILL) {
                 a = Act.TAPS;
-            } else if (setting == NavbarStyle.SHRUNK_SIZE || setting == LiquidGlassNavBarPatch.SHRINK_ON_SCROLL) {
+            } else if (setting == NavbarStyle.SHRUNK_SIZE || setting == LiquidGlassNavBarPatch.SHRINK_ON_SCROLL
+                    || setting == LiquidGlassNavBarPatch.SEARCH_APART) {
                 a = Act.SCROLL;
                 fixed.put(LiquidGlassNavBarPatch.SHRINK_ON_SCROLL.key, 1);
                 // The card keeps showing shrink. Hide would slide this bar out of the preview.
                 fixed.put(LiquidGlassNavBarPatch.SCROLL_ACTION.key, LiquidGlassNavBarPatch.SCROLL_SHRINK);
+            } else if (setting == LiquidGlassNavBarPatch.SEARCH_APART_ON_REELS) {
+                a = Act.REELS;
+                fixed.put(LiquidGlassNavBarPatch.SEARCH_APART.key, 1);
+                fixed.put(LiquidGlassNavBarPatch.SHRINK_ON_SCROLL.key, 1);
+                fixed.put(LiquidGlassNavBarPatch.SCROLL_ACTION.key, LiquidGlassNavBarPatch.SCROLL_SHRINK);
+            } else if (setting == LiquidGlassNavBarPatch.HIDE_ON_REELS) {
+                a = Act.REELS;
+                fixed.put(LiquidGlassNavBarPatch.SHRINK_ON_SCROLL.key, 1);
+                fixed.put(LiquidGlassNavBarPatch.SCROLL_ACTION.key, LiquidGlassNavBarPatch.SCROLL_HIDE);
+                if (!LiquidGlassNavBarPatch.floats()) fixed.put(LiquidGlassNavBarPatch.EXPRESSIVE_BAR.key, 0);
             } else if (setting == LiquidGlassNavBarPatch.SWITCH_AFTER_GLIDE) {
                 a = Act.TAP_SWITCH;
             }
+            // The docked bar stays where it is, and no Expressive one gets smaller: one that does shows it.
+            if (setting == NavbarStyle.SHRUNK_SIZE) fixed.put(LiquidGlassNavBarPatch.EXPRESSIVE.key, 0);
+            else if (a == Act.SCROLL && !LiquidGlassNavBarPatch.floats()) fixed.put(LiquidGlassNavBarPatch.EXPRESSIVE_BAR.key, 0);
             if (setting == NavbarStyle.GLARE) theme = false;
             // Reels is always dark.
             if (reels) theme = true;
@@ -171,6 +188,8 @@ final class PreviewDemo {
         boolean reelsStrip(long ms) {
             if (stage.studio != null) return stage.studio.on();
             return setting == LiquidGlassNavBarPatch.REELS_CLEAR_GLASS
+                    || setting == LiquidGlassNavBarPatch.SEARCH_APART_ON_REELS
+                    || setting == LiquidGlassNavBarPatch.HIDE_ON_REELS
                     || setting == LiquidGlassNavBarPatch.REELS_FROSTED_STRIP || valueAt(ms) != 0;
         }
 
@@ -185,7 +204,11 @@ final class PreviewDemo {
         private boolean clearGlass(long ms) {
             if (stage.studio != null) return stage.studio.on() && stage.studio.clear();
             if (setting == LiquidGlassNavBarPatch.REELS_CLEAR_GLASS) return valueAt(ms) != 0;
-            if (setting == LiquidGlassNavBarPatch.REELS_FROSTED_STRIP) return LiquidGlassNavBarPatch.REELS_CLEAR_GLASS.get();
+            if (setting == LiquidGlassNavBarPatch.REELS_FROSTED_STRIP
+                    || setting == LiquidGlassNavBarPatch.SEARCH_APART_ON_REELS
+                    || setting == LiquidGlassNavBarPatch.HIDE_ON_REELS) {
+                return LiquidGlassNavBarPatch.REELS_CLEAR_GLASS.get();
+            }
             return valueAt(ms) != 0 && LiquidGlassNavBarPatch.REELS_CLEAR_GLASS.get();
         }
 
@@ -276,6 +299,17 @@ final class PreviewDemo {
                         lens.onContentScroll(1f);
                     }
                     break;
+                case REELS:
+                    // The next reel comes: the bar closes down to two circles or slides away, or it stays.
+                    if (step == 0) {
+                        step = 1;
+                        lens.onContentScroll(1f);
+                    } else if (step == 1 && t >= 1500) {
+                        step = 2;
+                        boolean leaves = setting == LiquidGlassNavBarPatch.HIDE_ON_REELS;
+                        if (valueAt(ms) != 0 == leaves) lens.onContentScroll(-1f);
+                    }
+                    break;
                 default:
                     break;
             }
@@ -358,7 +392,7 @@ final class PreviewDemo {
 
         HeaderScene(Activity activity, boolean withButtons) {
             blur = new EdgeBlurView(activity, stage.density, true);
-            int blurH = blur.edgeOnly() ? blur.edgeBandPx() : statusH + blur.extraTop;
+            int blurH = blurHeight();
             stage.addView(blur, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, blurH, Gravity.TOP));
             header = new View(activity) {
                 private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
@@ -434,6 +468,11 @@ final class PreviewDemo {
             }
         }
 
+        /** As tall as on Instagram's header: over the status bar too, unless Thin top edge keeps it off that. */
+        private int blurHeight() {
+            return blur.thinTop() ? blur.edgeBandPx() : statusH + (blur.edgeOnly() ? blur.edgeBandPx() : blur.extraTop);
+        }
+
         /** The header's new post and heart icons, drawn by the header itself when there are no circles. */
         private void drawIcons(Canvas canvas, Paint paint, int ink) {
             for (int i = 0; i < 2; i++) {
@@ -477,7 +516,7 @@ final class PreviewDemo {
             if (blurOn && stage.studio != null) {
                 // Reach: the blur's tail follows the studio's draft.
                 blur.syncLook();
-                int height = blur.edgeOnly() ? blur.edgeBandPx() : statusH + blur.extraTop;
+                int height = blurHeight();
                 ViewGroup.LayoutParams lp = blur.getLayoutParams();
                 if (lp != null && lp.height != height) {
                     lp.height = height;

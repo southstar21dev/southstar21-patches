@@ -1451,7 +1451,7 @@ public final class Pages {
         if (signedIn) {
             zone.addView(ui.hairline(Ui.indent(true)));
             zone.addView(ui.infoRow(Ui.TRASH, Ui.RED, "Delete my account and themes", Ui.RED,
-                    "Your account, the themes you shared, your ratings and your bug reports, all at once. Asks "
+                    "Your account, the themes you shared, your ratings and the reports you sent while signed in or from this app, all at once. Asks "
                     + "first. They leave the backups within 14 days.", () -> sheets.deleteAccount(() -> {
                         mine = null;
                         replaceYou();

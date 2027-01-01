@@ -21,6 +21,7 @@ import app.southstar21.patches.x.shared.parameters1
 import app.southstar21.patches.x.shared.string
 import app.southstar21.patches.x.shared.theOnly
 import app.southstar21.util.markExtensionIncluded
+import app.southstar21.util.optionalHook
 import com.android.tools.smali.dexlib2.Opcode
 import com.android.tools.smali.dexlib2.iface.Method
 import com.android.tools.smali.dexlib2.iface.instruction.OneRegisterInstruction
@@ -48,9 +49,13 @@ val xNavigationBarPatch = bytecodePatch(
         val sides = findSides(pill)
         val badges = findBadges()
         val landing = findLanding(pill, badges)
+        val pages = findPages()
         val look = findTabLook(pill, landing)
         val haze = findHaze(pill)
         val post = findPostButton(look, pill)
+        val wide = findWideScreen()
+        // Only a switch goes without it.
+        val reply = optionalHook("Liquid Glass navigation bar", "reply box") { findReplyBox(pill) }
 
         fillComposeStubs(pill, expand)
         fillSides(sides)
@@ -61,6 +66,10 @@ val xNavigationBarPatch = bytecodePatch(
 
         hookGlassSwitch()
         mutable(landing).addInstructions(0, "invoke-static/range { p0 .. p0 }, $NAV_BAR->landing(Ljava/lang/Object;)V")
+        mutable(pages.method).addInstructions(
+            pages.at,
+            "invoke-static/range { v${pages.register} .. v${pages.register} }, $NAV_BAR->pages(Ljava/util/List;)V",
+        )
         // While our bar is there, X never folds the bar into its small form: ours shrinks by itself.
         mutable(expand.isOpen).addInstructionsWithLabels(
             0,
@@ -106,6 +115,8 @@ val xNavigationBarPatch = bytecodePatch(
             """,
         )
         hookPostButton(post)
+        hookWideScreen(wide, NAV_BAR)
+        if (reply != null) hookReplyBox(reply, post.layer.last())
         markExtensionIncluded(NAV_BAR)
     }
 }
@@ -127,14 +138,24 @@ private fun hookGlassSwitch() {
     mutable(reader).apply {
         val at = instructions.withIndex().filter { it.value.string == GLASS_SWITCH }.map { it.index }
             .theOnly("place where $GLASS_SWITCH is read")
-        val read = instructions.getOrNull(at + 1)?.call
-        val result = instructions.getOrNull(at + 2)
-        if (read?.name != "getBoolean" || read.returnType != "Z" || result?.opcode != Opcode.MOVE_RESULT) {
+        // The first read after the name, whatever another patch has put between the two.
+        val readAt = (at + 1 until instructions.size).firstOrNull { instructions[it].call?.name == "getBoolean" }
+            .orChanged("the read of $GLASS_SWITCH")
+        val result = instructions.getOrNull(readAt + 1)
+        if (instructions[readAt].call?.returnType != "Z" || result?.opcode != Opcode.MOVE_RESULT ||
+            instructions.subList(at + 1, readAt).any { it.string != null }
+        ) {
             null.orChanged("the read of $GLASS_SWITCH")
         }
         val register = (result as OneRegisterInstruction).registerA
+        // Right before the answer is handed on: what other patches make of it comes before, and this has the last word.
+        val handedOn = (readAt + 2 until instructions.size).firstOrNull { instructions[it].call?.name == "valueOf" }
+            .orChanged("the answer to $GLASS_SWITCH")
+        if (instructions.subList(readAt + 2, handedOn).any { it.string != null || it.opcode.name.startsWith("return") }) {
+            null.orChanged("the answer to $GLASS_SWITCH")
+        }
         addInstructions(
-            at + 3,
+            handedOn,
             """
                 invoke-static/range { v$register .. v$register }, $NAV_BAR->glassLayout(Z)Z
                 move-result v$register

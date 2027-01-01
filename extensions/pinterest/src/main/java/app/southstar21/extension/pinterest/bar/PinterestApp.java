@@ -8,6 +8,7 @@ import android.view.ViewGroup;
 
 import app.southstar21.extension.pinterest.BuildConfig;
 import app.southstar21.extension.pinterest.Res;
+import app.southstar21.extension.pinterest.compat.Compatibility;
 import app.southstar21.extension.shared.bar.BarApp;
 import app.southstar21.extension.shared.bar.BarSettings;
 import app.southstar21.extension.shared.bar.BarTab;
@@ -15,6 +16,8 @@ import app.southstar21.extension.shared.bar.Setting;
 import app.southstar21.extension.shared.community.CommunityApp;
 import app.southstar21.extension.shared.menu.MenuApp;
 import app.southstar21.extension.shared.menu.MenuCommunity;
+import app.southstar21.extension.shared.menu.Overlap;
+import app.southstar21.extension.shared.menu.Partner;
 import app.southstar21.extension.shared.settings.ColorMath;
 
 import java.util.ArrayList;
@@ -24,11 +27,30 @@ import java.util.List;
 /** Pinterest, as the bar kit and the settings menu know it. */
 public final class PinterestApp extends BarApp {
     public static final PinterestApp INSTANCE = new PinterestApp();
-    /** No Compatibility page: no other bundle has settings for Pinterest. */
     public static final MenuApp MENU = new MenuApp(INSTANCE, BuildConfig.PATCHES_VERSION) {
         @Override
         protected CommunityApp community() {
             return new MenuCommunity(this, "pinterest");
+        }
+
+        @Override
+        public String stopped() {
+            return PinterestNavBar.failure();
+        }
+
+        @Override
+        public List<Overlap> overlaps(Context context) {
+            return Compatibility.overlaps();
+        }
+
+        @Override
+        public List<Partner> partners() {
+            return Arrays.asList(Partner.of(Partner.HUSH_PINTEREST), Partner.of(Partner.BROWZOMJE), Partner.of(Partner.WAGG));
+        }
+
+        @Override
+        public String patchSets() {
+            return Compatibility.APP;
         }
 
         /** Everything the bar offers works here but one: with the docked bar there's nothing to shrink. */

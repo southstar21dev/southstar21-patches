@@ -1,0 +1,7 @@
+# Optional hooks expected on Reddit 2026.48.0 (version code 2648001): one `<patch>/<hook>: ok|missing` per line.
+# Checked by .github/scripts/check_hooks.sh in the verify workflow.
+Liquid Glass navigation bar/row in the sidebar: ok
+Liquid Glass navigation bar/pages behind the status bar: ok
+Liquid Glass navigation bar/inbox and profile behind the bar: ok
+Liquid Glass navigation bar/search beside the bar: ok
+Liquid Glass navigation bar/page beside the bar: ok

@@ -6,6 +6,8 @@ import android.text.format.DateFormat;
 
 import java.util.Locale;
 
+import app.southstar21.extension.shared.settings.StoredValue;
+
 /** A time of day, picked with a time picker and stored as minutes after midnight. */
 public final class TimeSetting extends Setting {
     private final int defaultMinutes;
@@ -18,7 +20,7 @@ public final class TimeSetting extends Setting {
     /** Minutes after midnight. */
     public int get() {
         SharedPreferences prefs = Settings.preferencesOrNull();
-        int value = prefs == null ? defaultMinutes : prefs.getInt(key, defaultMinutes);
+        int value = prefs == null ? defaultMinutes : StoredValue.number(prefs, key, defaultMinutes);
         return value >= 0 && value < 24 * 60 ? value : defaultMinutes;
     }
 

@@ -37,6 +37,19 @@ public class ExpressiveLayoutTest {
     }
 
     @Test
+    public void theDockedBarKeepsItsWidthAndMovesItsTabsOutOfTheRoom() {
+        ExpressiveLayout whole = at(ExpressiveLayout.DOCKED, 4, 0f, 0f, 0f, -1, PHONE);
+        ExpressiveLayout l = new ExpressiveLayout();
+        l.dockedRoom = 84 * D;
+        l.set(ExpressiveLayout.DOCKED, 4, 0f, null, 1f, 0f, 0f, -1, CENTER, PHONE, NAMES, LONGEST, false, D);
+        assertEquals(whole.left, l.left, 0.01f);
+        assertEquals(whole.right, l.right, 0.01f);
+        float slot = l.icon[1] - l.icon[0];
+        assertEquals(whole.icon[1] - whole.icon[0] - 21 * D, slot, 0.01f);
+        assertTrue(l.icon[3] + slot / 2f <= l.right - 84 * D);
+    }
+
+    @Test
     public void sixTabsFitEveryBarOnAPhone() {
         float[] wanted = {44 * D, 41 * D, 74 * D, 52 * D, 49 * D, 60 * D};
         for (int kind = ExpressiveLayout.TOOLBAR; kind <= ExpressiveLayout.GLOW; kind++) {

@@ -6,6 +6,7 @@ import android.content.ContextWrapper;
 import android.content.res.Resources;
 import android.os.Handler;
 import android.os.Looper;
+import android.os.SystemClock;
 import android.util.Log;
 import android.view.View;
 
@@ -14,6 +15,7 @@ import java.util.List;
 import java.util.Map;
 
 import app.southstar21.extension.shared.bar.BarSettings;
+import app.southstar21.extension.shared.bar.BooleanSetting;
 import app.southstar21.extension.shared.bar.SideLook;
 import app.southstar21.extension.x.Safe;
 import app.southstar21.extension.x.XHooks;
@@ -27,6 +29,11 @@ import kotlin.jvm.functions.Function1;
  */
 @SuppressWarnings("unused")
 public final class NavBar {
+    /** On from the start: without it an unfolded phone has no bar at all, and nothing there says why. */
+    static final BooleanSetting ON_WIDE = new BooleanSetting("x_bar_on_wide_screens", "Bar on wide screens",
+            "On a tablet or an unfolded phone, X looks as on a phone, with this bar instead of tabs at the side.",
+            true, true).preview((activity, dark) -> new WideDemo(activity, dark, XApp.INSTANCE.previewTabs(activity)));
+
     private static final Latch LATCH = new Latch(NavBar::onFailed);
     /**
      * A Compose state: whether our view stands in the bar's place. The answer {@link #pill} gives is
@@ -37,6 +44,8 @@ public final class NavBar {
     private static Object ours;
     /** What {@link #ours} was last set to, for those who ask outside of the bar. */
     private static volatile boolean up;
+    /** Whether X takes every screen for a phone's in this run of the app. */
+    private static volatile boolean narrow;
     /** Whether the last bar X composed was ours. */
     private static volatile boolean shows;
     /** The bar, as long as something of X's holds the place it stands in. */
@@ -61,8 +70,10 @@ public final class NavBar {
         // Noted before the first frame with it: a crash of X's own code, on ours, is one nothing here can catch.
         if (on) LastRun.up(activity);
         up = on;
+        narrow = on && ON_WIDE.get();
         ours = Bridge.newState(on);
         PostButton.start();
+        ReplyBox.start();
         if (on) Safe.hook("Coloring the post button", () -> PostButton.dress(activity));
         Log.i(XHooks.TAG, "Navigation bar: " + (on ? "ours" : "X's own")); // i18n: skip
     }
@@ -72,6 +83,11 @@ public final class NavBar {
     /** Whether X lays its page out for its glass bar, which floats over the page: {@code theirs} is X's own answer. */
     public static boolean glassLayout(boolean theirs) {
         return hosts() || theirs;
+    }
+
+    /** Whether X has its tabs at the side and pages beside each other: {@code theirs} is X's own answer. */
+    public static boolean wide(boolean theirs) {
+        return theirs && !(narrow && LATCH.holds());
     }
 
     /** X composes the page with the bar. {@code badges} has the tabs and what's on them. */
@@ -91,6 +107,20 @@ public final class NavBar {
 
     private static final Handler MAIN = new Handler(Looper.getMainLooper());
     private static Map<?, ?> data;
+    static final OpenPages PAGES = new OpenPages();
+
+    /** X composes the open tab with these pages over it, the topmost last. */
+    public static void pages(List<?> pages) {
+        if (!hosts()) return;
+        try {
+            if (!PAGES.now(pages, SystemClock.uptimeMillis())) return;
+            // The bar itself may not be composed again for it.
+            LiveBar bar = live.get();
+            if (bar != null) MAIN.post(bar::openTab);
+        } catch (Throwable t) {
+            LATCH.stopped("Reading the open pages", t);
+        }
+    }
 
     /**
      * Whether X has to keep its bar open: while ours is there, which shrinks and hides by itself. What X puts
@@ -179,6 +209,29 @@ public final class NavBar {
             PostButton.draws(icon);
         } catch (Throwable t) {
             LATCH.stopped("Reading the post button's icon", t);
+        }
+    }
+
+    /**
+     * X composes its box for a reply, which stands above its bar.
+     *
+     * @param dock what the box knows of the bar, or null on a page without one
+     */
+    public static Object replyBox(Object modifier, Object dock) {
+        try {
+            return ReplyBox.composes(hosts() && dock != null, modifier);
+        } catch (Throwable t) {
+            LATCH.stopped("Shrinking the reply box", t);
+            return modifier;
+        }
+    }
+
+    /** Right after that: what's in the box. The picture X shows before the box is ready has nothing in it. */
+    public static void replyContent(Object content) {
+        try {
+            ReplyBox.has(content);
+        } catch (Throwable t) {
+            LATCH.stopped("Reading the reply box", t);
         }
     }
 
@@ -348,8 +401,9 @@ public final class NavBar {
         LATCH.stopped(where, t);
     }
 
+    /** In which step our bar stopped in this run, or null. */
     static String failure() {
-        return LATCH.why();
+        return LATCH.where();
     }
 
     private static void onFailed() {
@@ -367,6 +421,7 @@ public final class NavBar {
             Bridge.writeState(ours, false);
             PostButton.soon(false);
             PostButton.undress();
+            ReplyBox.whole();
             LiveBar bar = live.get();
             if (bar != null) bar.detach();
         })));

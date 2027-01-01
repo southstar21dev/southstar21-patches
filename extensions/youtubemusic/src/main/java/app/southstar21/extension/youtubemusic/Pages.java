@@ -69,13 +69,18 @@ public final class Pages {
      * reads views, so it can be asked from Litho's threads while YouTube Music builds a page.
      */
     public static String top(Activity activity) {
+        View page = topPage(activity);
+        Object fragment = page == null ? null : page.getTag(fragmentTagId);
+        return fragment != null ? tagOf(fragment) : null;
+    }
+
+    /** The page on top (the last one that shows), or null if that can't be told. */
+    public static View topPage(Activity activity) {
         ViewGroup container = container(activity);
         if (container == null) return null;
         for (int i = container.getChildCount() - 1; i >= 0; i--) {
             View page = container.getChildAt(i);
-            if (page == null || page.getVisibility() != View.VISIBLE) continue;
-            Object fragment = page.getTag(fragmentTagId);
-            return fragment != null ? tagOf(fragment) : null;
+            if (page != null && page.getVisibility() == View.VISIBLE) return page;
         }
         return null;
     }

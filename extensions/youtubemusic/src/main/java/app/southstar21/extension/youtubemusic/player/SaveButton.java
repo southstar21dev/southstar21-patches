@@ -24,7 +24,7 @@ import app.southstar21.extension.youtubemusic.liquidglass.LiquidGlassNavBarPatch
 import app.southstar21.extension.youtubemusic.settings.Settings;
 
 /**
- * Player tweaks: a Save button in the mini player, in the cast button's place. It opens YouTube
+ * Player tweaks: the mini player's cast button hidden, or a Save button in its place. That one opens YouTube
  * Music's own Save to playlist sheet for the song that's on, the way its widget opens a page: the
  * main activity is started with the command to run. Nothing is saved until a playlist is picked there.
  */
@@ -49,12 +49,19 @@ final class SaveButton {
 
     /** Puts the button there or takes it away, as set. YouTube Music's own mini player only: the glass one has no cast button. */
     static void apply(View root) {
-        boolean on = Settings.miniSave() && !LiquidGlassNavBarPatch.active();
+        boolean own = !LiquidGlassNavBarPatch.active();
+        boolean on = own && Settings.miniSave();
         ImageView save = button.get();
         if (!on) {
             if (save != null && save.getParent() instanceof ViewGroup) ((ViewGroup) save.getParent()).removeView(save);
             button.clear();
-            View cast = hidden.get();
+            // Hidden with nothing in its place, or back.
+            View cast = own && Settings.hideMiniCast() ? AlbumArt.find(root, PlayerTweaksPatch.castContainerId) : null;
+            if (cast != null) {
+                hideCast(cast);
+                return;
+            }
+            cast = hidden.get();
             if (cast != null) cast.setVisibility(View.VISIBLE);
             hidden.clear();
             return;
@@ -69,7 +76,13 @@ final class SaveButton {
             int size = Dims.dp(AlbumArt.density, 48);
             row.addView(save, row.indexOfChild(cast), new ViewGroup.LayoutParams(size, size));
         }
-        if (cast.getVisibility() != View.GONE) cast.setVisibility(View.GONE);
+        hideCast(cast);
+    }
+
+    private static void hideCast(View cast) {
+        // One that YouTube Music or another patch hid stays that way when this is switched off.
+        if (cast.getVisibility() == View.GONE) return;
+        cast.setVisibility(View.GONE);
         hidden = new WeakReference<>(cast);
     }
 
@@ -82,11 +95,12 @@ final class SaveButton {
         save.setScaleType(ImageView.ScaleType.CENTER);
         save.setBackground(new RippleDrawable(ColorStateList.valueOf(0x33FFFFFF), null, null));
         save.setContentDescription(Tr.t("Save to playlist"));
-        save.setOnClickListener(SaveButton::open);
+        save.setOnClickListener(v -> open(v, HapticFeedbackConstants.VIRTUAL_KEY));
         return save;
     }
 
-    private static void open(View view) {
+    /** Opens the sheet for the song that's on, with a short {@code haptic} on {@code view}. */
+    static void open(View view, int haptic) {
         try {
             Activity activity = PlayerTweaksPatch.installedOn.get();
             String song = PlayingSong.id();
@@ -95,7 +109,7 @@ final class SaveButton {
                 Toast.makeText(activity, Tr.t("Play the song first, then save it."), Toast.LENGTH_SHORT).show();
                 return;
             }
-            view.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY);
+            view.performHapticFeedback(haptic);
             activity.startActivity(new Intent(NAVIGATE).setClassName(activity, MAIN_ACTIVITY).putExtra(COMMAND, command(song)));
         } catch (Throwable t) {
             Log.e(YouTubeMusicHooks.TAG, "Save to playlist", t);

@@ -36,6 +36,14 @@ internal object MainActivityConstructorFingerprint : Fingerprint(
     parameters = listOf(),
 )
 
+/** Instagram's Application.onCreate: the first code of the process that is ours to run. */
+internal val ApplicationCreateFingerprint = Fingerprint(
+    definingClass = "Lcom/instagram/app/InstagramAppShell;",
+    name = "onCreate",
+    returnType = "V",
+    parameters = listOf(),
+)
+
 private const val SETTINGS_SCREEN_VIEW_MODEL = "Lcom/instagram/settings2/core/viewmodel/SettingsScreenViewModel;"
 
 /**

@@ -132,6 +132,43 @@ final class FullPlayerGlass implements TouchRouter.Watcher {
         controlsRow.page(progress);
     }
 
+    /** The play icon and the color YouTube Music gave it. */
+    private ImageView tinted;
+    private ColorStateList playTint;
+    /** The queue's tab strip, and the background it had. */
+    private View clearedStrip;
+    private Drawable stripBackground;
+
+    /** YouTube Music's own player again, whatever glass there was on it. */
+    void restore() {
+        hide();
+        topRow.restore();
+        controlsRow.restore();
+        switchGlass.restore();
+        if (tinted != null && tinted.getImageTintList() == WHITE) tinted.setImageTintList(playTint);
+        tinted = null;
+        if (ownThumb != null && ownThumb.getAlpha() == 0) {
+            ownThumb.setAlpha(255);
+            if (ownThumbOf != null) ownThumbOf.invalidate();
+        }
+        ownThumb = null;
+        ownThumbOf = null;
+        for (View chip : sheened) {
+            Glass g = sheens.remove(chip);
+            if (g != null) chip.getOverlay().remove(g);
+        }
+        sheened.clear();
+        chips.clear();
+        if (sheet != null && sheet.getBackground() instanceof SheetBackground) {
+            sheet.setBackground(((SheetBackground) sheet.getBackground()).original);
+        }
+        if (clearedStrip != null && clearedStrip.getBackground() == null) clearedStrip.setBackground(stripBackground);
+        clearedStrip = null;
+        stripBackground = null;
+        // Looked for again, should the glass come back.
+        top = null;
+    }
+
     /** Puts the glass on the full player's parts; cheap when it's all in place already. */
     void apply(boolean relayout, long now) {
         active = true;
@@ -154,7 +191,11 @@ final class FullPlayerGlass implements TouchRouter.Watcher {
         if (play instanceof ImageView) {
             // YouTube Music's icon is dark, for its white disc: white on the glass.
             ImageView image = (ImageView) play;
-            if (image.getImageTintList() != WHITE) image.setImageTintList(WHITE);
+            if (image.getImageTintList() != WHITE) {
+                playTint = image.getImageTintList();
+                tinted = image;
+                image.setImageTintList(WHITE);
+            }
         }
         switchGlass.apply(toggle instanceof ViewGroup ? (ViewGroup) toggle : null, relayout);
         if (toggle != null) {
@@ -236,7 +277,7 @@ final class FullPlayerGlass implements TouchRouter.Watcher {
                     && ((android.graphics.drawable.GradientDrawable) bg).getColor() != null) {
                 color = ((android.graphics.drawable.GradientDrawable) bg).getColor().getDefaultColor();
             }
-            sheet.setBackground(bg = new SheetBackground(color, 28 * density, density, cover));
+            sheet.setBackground(bg = new SheetBackground(bg, color, 28 * density, density, cover));
         }
         ((SheetBackground) bg).at(Math.round(sheet.getTop() + sheet.getTranslationY()));
         // Its tab strip paints the same color square over the rounded corners.
@@ -248,7 +289,11 @@ final class FullPlayerGlass implements TouchRouter.Watcher {
         for (int i = 0; i < group.getChildCount(); i++) {
             View child = group.getChildAt(i);
             if (child.getClass().getName().endsWith("TabLayout")) {
-                if (child.getBackground() instanceof ColorDrawable) child.setBackground(null);
+                if (child.getBackground() instanceof ColorDrawable) {
+                    clearedStrip = child;
+                    stripBackground = child.getBackground();
+                    child.setBackground(null);
+                }
                 return;
             }
             if (child instanceof ViewGroup) clearTabStrip((ViewGroup) child, depth + 1);
@@ -488,7 +533,11 @@ final class FullPlayerGlass implements TouchRouter.Watcher {
         private final FullScreenCover cover;
         private int top, version = -1;
 
-        SheetBackground(int color, float radius, float density, FullScreenCover cover) {
+        /** YouTube Music's own, for when the glass goes. */
+        final Drawable original;
+
+        SheetBackground(Drawable original, int color, float radius, float density, FullScreenCover cover) {
+            this.original = original;
             this.cover = cover;
             this.radius = radius;
             fillPaint.setColor(color);

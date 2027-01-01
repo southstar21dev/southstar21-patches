@@ -16,6 +16,7 @@ import app.southstar21.patches.x.shared.classWithString
 import app.southstar21.patches.x.shared.code
 import app.southstar21.patches.x.shared.field
 import app.southstar21.patches.x.shared.fillStub
+import app.southstar21.patches.x.shared.forEachOfXs
 import app.southstar21.patches.x.shared.hasString
 import app.southstar21.patches.x.shared.isStatic
 import app.southstar21.patches.x.shared.method
@@ -66,7 +67,7 @@ internal class PostButton(
     val shieldHeight: Int,
 )
 
-context(patchContext: BytecodePatchContext)
+context(_: BytecodePatchContext)
 internal fun findPostButton(look: TabLook, pill: Pill): PostButton {
     val name = "ComposerFabDockRow"
     val home = classWithString(name)
@@ -120,7 +121,7 @@ private fun findAnswers(anchor: ClassDef): Pair<Map<String, Method>, Method> {
 
     // The others only pass on what this one says: they hold another anchor.
     val found = mutableListOf<ClassDef>()
-    patchContext.classDefForEach { classDef ->
+    forEachOfXs { classDef ->
         if (anchor.type in classDef.interfaces && classDef.instanceFields.none { it.type == anchor.type }) found += classDef
     }
     val real = found.theOnly("anchor of the glass bar")
@@ -146,12 +147,11 @@ private fun findAnswers(anchor: ClassDef): Pair<Map<String, Method>, Method> {
     ) to notes
 }
 
-/** What draws any of X's icons. */
-context(patchContext: BytecodePatchContext)
+/** What draws any of X's icons. X's build moves it from class to class (in 12.54 out of X's own), so it's looked for in all of them. */
+context(_: BytecodePatchContext)
 private fun findIconDrawer(icon: String): Method {
     val found = mutableListOf<Method>()
-    patchContext.classDefForEach { classDef ->
-        if (!classDef.type.startsWith("Lcom/x/compose/core/")) return@classDefForEach
+    forEachOfXs { classDef ->
         found += classDef.methods.filter {
             it.isStatic && it.takes(icon, "Ljava/lang/String;", MODIFIER, "J", "Z", COMPOSER, "I", "I")
         }
@@ -165,22 +165,24 @@ private fun findColor(beside: ClassDef, color: FieldReference) = beside.method("
     method.isStatic && method.returnType == "J" && method.takes(COMPOSER) && method.code.any { it.field?.toString() == color.toString() }
 }
 
-/** The sizes and the opacity of a graphicsLayer: each notes its change with a bit of its own. */
-context(patchContext: BytecodePatchContext)
+/** The sizes, the opacity and the way down of a graphicsLayer: each notes its change with a bit of its own. */
+context(_: BytecodePatchContext)
 private fun findLayerSetters(): List<Method> {
     fun ClassDef.setters(bit: Int) = virtualMethods.filter { method ->
         method.takes("F") && method.returnType == "V" && method.implementation != null &&
             method.code.any { it.opcode == Opcode.OR_INT_LIT8 && (it as NarrowLiteralInstruction).narrowLiteral == bit }
     }
     val found = mutableListOf<ClassDef>()
-    patchContext.classDefForEach { classDef ->
-        if (classDef.type.startsWith("Landroidx/compose/ui/graphics/") && listOf(1, 2, 4).all { classDef.setters(it).size == 1 }) {
+    forEachOfXs { classDef ->
+        if (classDef.type.startsWith("Landroidx/compose/ui/graphics/") && LAYER_BITS.all { classDef.setters(it).size == 1 }) {
             found += classDef
         }
     }
     val scope = found.theOnly("layer whose size and opacity can be set")
-    return listOf(1, 2, 4).map { scope.setters(it).single() }
+    return LAYER_BITS.map { scope.setters(it).single() }
 }
+
+private val LAYER_BITS = listOf(1, 2, 4, 16)
 
 context(_: BytecodePatchContext)
 internal fun fillPostButtonStubs(button: PostButton) {

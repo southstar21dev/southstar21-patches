@@ -2,6 +2,8 @@ package app.southstar21.patches.instagram.layout.liquidglass
 
 import app.morphe.patcher.Fingerprint
 import com.android.tools.smali.dexlib2.AccessFlags
+import com.android.tools.smali.dexlib2.iface.ClassDef
+import com.android.tools.smali.dexlib2.iface.Method
 import com.android.tools.smali.dexlib2.iface.instruction.ReferenceInstruction
 import com.android.tools.smali.dexlib2.iface.instruction.WideLiteralInstruction
 import com.android.tools.smali.dexlib2.iface.reference.FieldReference
@@ -45,6 +47,34 @@ internal object UseSurfaceViewFingerprint : Fingerprint(
         } == true
     },
 )
+
+/**
+ * Making the view of the screen with a held message's reactions and actions (MessageActionsFragment).
+ * The class is the only fragment that names the argument its view model is under.
+ */
+internal object MessageActionsOnViewCreatedFingerprint : Fingerprint(
+    name = "onViewCreated",
+    returnType = "V",
+    parameters = listOf("Landroid/view/View;", "Landroid/os/Bundle;"),
+    classFingerprint = Fingerprint(
+        name = "onCreate",
+        returnType = "V",
+        parameters = listOf("Landroid/os/Bundle;"),
+        strings = listOf("MESSAGE_ACTIONS_VIEW_MODEL_KEY"),
+    ),
+)
+
+/**
+ * Instagram's small pop-up menu (IgdsContextMenu), a PopupWindow of its own: found by the name its
+ * helper logs a failed show under. Every menu is shown by one of the class's overrides of
+ * PopupWindow's methods, whose names can't be obfuscated.
+ */
+internal object ContextMenuFingerprint : Fingerprint(
+    returnType = "V",
+    strings = listOf("IgdsContextMenu_BadTokenException"),
+)
+
+internal val CONTEXT_MENU_SHOWS = setOf("showAsDropDown", "showAtLocation")
 
 /** A static `(View, int)V` call: Instagram's helper that sets a view's bottom margin. */
 internal fun MethodReference.isMarginSetter() = returnType == "V" && parameterTypes.map { it.toString() } == listOf("Landroid/view/View;", "I")
@@ -92,3 +122,31 @@ internal object TabBarScrollBehaviorFingerprint : Fingerprint(
             } == true
     },
 )
+
+/** From these widths in dp a screen is medium, and expanded. */
+private val WIDE_FROM = listOf(600L, 840L)
+
+private fun Method.isWideCheck(parameters: List<String>) = AccessFlags.STATIC.isSet(accessFlags) && returnType == "Z" &&
+    parameterTypes.map { it.toString() } == parameters &&
+    implementation?.instructions?.mapNotNull { (it as? WideLiteralInstruction)?.wideLiteral }?.containsAll(WIDE_FROM) == true
+
+/**
+ * Instagram's `isWide(int widthDp)`, which its tab bar, its pages and its players all ask. A wide
+ * screen has the tabs at the side. Its class has two more, see [wideChecks].
+ */
+internal object WideScreenFingerprint : Fingerprint(
+    returnType = "Z",
+    parameters = listOf("I"),
+    custom = { method, classDef ->
+        method.isWideCheck(listOf("I")) && classDef.methods.any { it.isWideCheck(listOf("F", "I", "I")) }
+    },
+)
+
+/** Every check for a wide screen in that class: by the width, by the density and the size in pixels, and by both sides in dp. */
+internal fun wideChecks(classDef: ClassDef) = classDef.methods.filter { method ->
+    method.isWideCheck(listOf("I")) || method.isWideCheck(listOf("F", "I", "I")) ||
+        (
+            AccessFlags.STATIC.isSet(method.accessFlags) && method.returnType == "Z" &&
+                method.parameterTypes.map { it.toString() } == listOf("I", "I")
+            )
+}

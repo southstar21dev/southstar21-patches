@@ -142,7 +142,7 @@ final class MenuPatchPages {
 
         View built = TextUtils.isEmpty(patch.aboutWhat)
                 ? menu.page("Patches", patch.title, list)
-                : menu.page("Patches", patch.title, list, menu.topButton("help", "What " + patch.title + " is",
+                : menu.page("Patches", patch.title, list, menu.topButton("help", Tr.t(patch.title) + ", " + Tr.t("Learn more"),
                 () -> menu.push(() -> buildAboutPage(patch), true)));
         return tagged(built, patch.title, tile);
     }

@@ -204,7 +204,7 @@ public final class GarageItem {
     }
 
     boolean isShown(Values garage) {
-        if (setting == BarStyle.BOTTOM_GAP && BarKit.app().padsBelow()) return false;
+        if ((setting == BarStyle.BOTTOM_GAP || setting == ExpressiveLook.GAP) && BarKit.app().padsBelow()) return false;
         return BarKit.app().offers(setting.key) && (shown == null || shown.test(garage));
     }
 

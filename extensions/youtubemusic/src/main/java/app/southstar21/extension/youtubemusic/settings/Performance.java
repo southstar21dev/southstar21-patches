@@ -17,7 +17,7 @@ final class Performance {
     /** Liquid Glass's lightweight style, as a switch: the same setting as Glass style on its page. */
     static final BooleanSetting LIGHTWEIGHT_GLASS = new BooleanSetting(Settings.LIGHTWEIGHT_GLASS.key,
             "Lightweight glass", "The glass that runs smoothly on any phone. The same as Glass style on the "
-            + "Liquid Glass page.", Settings.LIGHTWEIGHT_GLASS.defaultValue, Settings::lightweightGlass,
+            + "Navigation bar page.", Settings.LIGHTWEIGHT_GLASS.defaultValue, Settings::lightweightGlass,
             Settings::setLightweightGlass);
     static {
         // Redrawn right away, as from the Glass style row.

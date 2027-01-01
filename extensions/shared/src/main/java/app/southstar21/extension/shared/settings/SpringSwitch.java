@@ -65,7 +65,7 @@ public final class SpringSwitch extends View {
         this.dark = dark;
         this.knob = new GlassKnob(density);
         this.material = new MaterialControls(density);
-        this.card = new Fluid.Palette(dark).card;
+        this.card = Fluid.Palette.card(dark);
         if (GlassKnob.needsSoftwareLayer()) setLayerType(LAYER_TYPE_SOFTWARE, null);
         rimPaint.setStyle(Paint.Style.STROKE);
         rimPaint.setStrokeWidth(2 * density);

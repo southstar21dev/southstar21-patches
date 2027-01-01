@@ -8,6 +8,7 @@ import app.morphe.patcher.extensions.InstructionExtensions.replaceInstruction
 import app.morphe.patcher.patch.BytecodePatchContext
 import app.morphe.patcher.patch.bytecodePatch
 import app.southstar21.patches.instagram.misc.extension.sharedExtensionPatch
+import app.southstar21.patches.instagram.shared.ApplicationCreateFingerprint
 import app.southstar21.patches.instagram.shared.isOwnCode
 import app.southstar21.util.optionalHook
 import com.android.tools.smali.dexlib2.AccessFlags
@@ -28,14 +29,6 @@ private const val FILE_FONT =
 private const val FILE_FONT_ITALIC =
     "$LOOK_FONTS->fileFont(Landroid/graphics/Typeface;Ljava/lang/Object;Z)Landroid/graphics/Typeface;"
 private const val FONT_COMPOSE = "Lapp/southstar21/extension/instagram/look/FontCompose;"
-
-/** Instagram's Application.onCreate: the first code of the process that is ours to run. */
-private val ApplicationCreateFingerprint = Fingerprint(
-    definingClass = "Lcom/instagram/app/InstagramAppShell;",
-    name = "onCreate",
-    returnType = "V",
-    parameters = listOf(),
-)
 
 /**
  * The end of Instagram's activity configuration change: it runs the activity's own

@@ -22,7 +22,9 @@ import android.widget.FrameLayout;
 import android.widget.ImageView;
 import android.widget.TextView;
 
+import app.southstar21.extension.instagram.IgIds;
 import app.southstar21.extension.instagram.compat.Yields;
+import app.southstar21.extension.shared.Errors;
 import app.southstar21.extension.shared.liquidglass.BackdropSampler;
 import app.southstar21.extension.shared.liquidglass.Siblings;
 import app.southstar21.extension.shared.liquidglass.SurfaceSnapshots;
@@ -50,7 +52,7 @@ import java.util.function.BooleanSupplier;
  * fixed sizes (their 44dp diameter, gaps and margins, as on iOS). While this patch has hidden the
  * status bar, those two top measurements stay at the last values taken with the status bar shown.
  */
-final class HeaderBlurController {
+public final class HeaderBlurController {
     private static final long SCAN_INTERVAL_MS = 500;
     /** After a full screen page closes, look for the header every frame for this long. */
     private static final long EAGER_SCAN_MS = 600;
@@ -139,6 +141,8 @@ final class HeaderBlurController {
         final View divider;
         WeakReference<View> scroller;
         TopShift shift;
+        /** HushGram put its own discs behind the buttons: ours stay off until a restart. */
+        boolean otherDiscs;
         /** The icon buttons wearing glass circles, found again now and then. */
         final ArrayList<View> buttons = new ArrayList<>();
         final ArrayList<GlassButtonDrawable> glass = new ArrayList<>();
@@ -157,6 +161,10 @@ final class HeaderBlurController {
         View storiesOnScreen;
         /** When the page was last searched for its list (see {@link #scroller}). */
         long scrollerSearchedAt;
+        /** The page wasn't on screen last frame (another tab is open). */
+        boolean away;
+        /** Hide was the scroll choice last frame: there may be something of it to put back. */
+        boolean hides;
         /** Glass press springs still moving, so the button overlay has to draw again. */
         boolean glassMoving;
         /** Hide, scrolled off the top: the button rows are drawn by {@link #overlay}. */
@@ -172,14 +180,13 @@ final class HeaderBlurController {
         final ColorDrawable solid = new ColorDrawable();
         /** That fill's color while the tray is down, else 0: the glass circles refract it then. */
         int trayFill;
-        /** The white we give the title and its chevron. */
-        final ColorStateList titleWhite = ColorStateList.valueOf(Color.WHITE);
-        final PorterDuffColorFilter chevronWhite = new PorterDuffColorFilter(Color.WHITE, PorterDuff.Mode.SRC_IN);
         /** Instagram's own title colors and shadow, for the top of the feed. */
         ColorStateList titleOwn;
         float shadowRadius, shadowDx, shadowDy;
         int shadowColor;
         android.graphics.ColorFilter chevronOwn;
+        /** What cut the white title's shadow off at its edges, and does again without one. */
+        final ArrayList<ViewGroup> titleUnclipped = new ArrayList<>();
         /** The hairline's alpha before it was hidden (NaN: never hidden). */
         float dividerAlpha = Float.NaN;
 
@@ -233,6 +240,10 @@ final class HeaderBlurController {
         private int baseMargin, basePadding;
         private int appliedMargin = Integer.MIN_VALUE, appliedPadding = Integer.MIN_VALUE;
         private int appliedInset;
+        /** The inset before the applied one, to notice one that keeps switching back and forth. */
+        private int lastInset = -1;
+        /** Whether the app keeps undoing this: then the list stays where the app wants it. */
+        private final HostFight fight = new HostFight();
         /** A correction by {@link #keepInPlace} is on its way. */
         private boolean correcting;
 
@@ -247,6 +258,16 @@ final class HeaderBlurController {
             View l = list.get();
             if (c == null || l == null || !(c.getLayoutParams() instanceof ViewGroup.MarginLayoutParams)) return false;
             ViewGroup.MarginLayoutParams lp = (ViewGroup.MarginLayoutParams) c.getLayoutParams();
+            boolean wasLost = fight.lost();
+            fight.look(HostFight.putBack(lp.topMargin, appliedMargin, baseMargin)
+                    || HostFight.putBack(l.getPaddingTop(), appliedPadding, basePadding)
+                    || inset != appliedInset && inset == lastInset);
+            if (fight.lost()) {
+                if (!wasLost) {
+                    android.util.Log.w(LiquidGlassNavBarPatch.TAG, "The list keeps being moved back: left where it was");
+                }
+                inset = 0;
+            }
             if (lp.topMargin != appliedMargin) baseMargin = lp.topMargin;
             if (l.getPaddingTop() != appliedPadding) basePadding = l.getPaddingTop();
             int margin = baseMargin - inset;
@@ -254,6 +275,7 @@ final class HeaderBlurController {
             boolean insetChanged = inset != appliedInset;
             appliedMargin = margin;
             appliedPadding = padding;
+            if (insetChanged) lastInset = appliedInset;
             appliedInset = inset;
             if (l.getPaddingTop() == padding && lp.topMargin == margin) return false;
             // A list keeps its items' coordinates across a padding change, which scrolls it by the
@@ -317,7 +339,13 @@ final class HeaderBlurController {
                         if (item == null) return;
                         int drift = item.getTop() - v.getPaddingTop() - before;
                         int fix = correction(drift, added, v.canScrollVertically(-1) ? scrollOffsetPx(v) : 0);
-                        if (fix != 0) v.scrollBy(0, fix);
+                        if (fix == 0) return;
+                        try {
+                            v.scrollBy(0, fix);
+                        } catch (Throwable e) {
+                            // The list stays where it is.
+                            Errors.caught("Liquid Glass: Header glass", e);
+                        }
                     });
                 }
             });
@@ -401,7 +429,7 @@ final class HeaderBlurController {
     }
 
     private static int id(Resources res, String name) {
-        return res.getIdentifier(name, "id", "com.instagram.android");
+        return res.getIdentifier(name, "id", IgIds.packageOf(res));
     }
 
     /**
@@ -534,6 +562,22 @@ final class HeaderBlurController {
             h.page.addView(h.blur, h.page.indexOfChild(wrapper));
         }
 
+        // Nothing of a page behind another tab or off to the side draws. Its list stays as it is,
+        // so neither going nor coming back lays the feed out again.
+        if (!h.page.isShown() || !onScreen(h.page)) {
+            if (!h.away) {
+                h.away = true;
+                h.blur.setVisibility(View.GONE);
+                clearScrollHide(h);
+            }
+            // The hold on the status bar's height ends by its own clock, whatever page is open.
+            if (statusBarHold) statusBarInset(h.page);
+            // A press let go as the tab changed comes to rest, not on the way back.
+            if (h.glassMoving) enforceButtons(h, dark);
+            return;
+        }
+        h.away = false;
+
         // Instagram paints the header white/black; keep it see-through so the blur shows. Not
         // while its stories tray hangs below the header, though: the tray is a solid panel, and
         // a see-through header above it showed the feed scrolled behind it as a smeared band.
@@ -552,7 +596,7 @@ final class HeaderBlurController {
             h.dividerAlpha = h.divider.getAlpha();
             h.divider.setAlpha(0f);
         }
-        if (glassButtons && !buttonsYield(h)) enforceButtons(h, dark);
+        if (glassButtons && !h.otherDiscs && !buttonsYield(h)) enforceButtons(h, dark);
 
         int inset = statusBarInset(h.page);
         // A story (or any full screen view) hides the status bar for a while: keep the list's shift
@@ -575,6 +619,7 @@ final class HeaderBlurController {
         // The header row sits over the content itself (its buttons have their glass circles).
         // Its tail follows the Glass studio's Reach, so read that before sizing it.
         h.blur.syncLook();
+        h.blur.setPlain(NavbarStyle.get().lightweight);
         // Edge only covers the status bar and eases out over 16dp. Thin top edge is 16dp from
         // the physical edge, so the status bar stays uncovered. The bottom lip is elsewhere.
         int cover = inset + cameraBottom(h.page);
@@ -611,6 +656,8 @@ final class HeaderBlurController {
         h.blur.setDark(dark);
         h.blur.setSolid(tray);
         if (tray != 0) return;
+        // It fades into its own color, whatever moves under it.
+        if (NavbarStyle.get().lightweight) return;
         h.blur.setBackgroundColorBehind(colorBehind(h.page, dark));
         if (h.snapshots == null) {
             if (live) h.blur.invalidate();
@@ -647,6 +694,17 @@ final class HeaderBlurController {
         }
         if (h.buttons.isEmpty()) {
             h.glassMoving = false;
+            return;
+        }
+        // Its switch turned on while Instagram runs, where Yields still has the answer from the
+        // start: it puts its disc back every 400 ms, and replacing it each time flashed (#109).
+        for (int i = 0; i < h.buttons.size(); i++) {
+            android.graphics.drawable.Drawable bg = h.buttons.get(i).getBackground();
+            if (bg == null || bg == h.glass.get(i) || !bg.getClass().getName().startsWith("app.hushgram.")) continue;
+            h.otherDiscs = true;
+            h.glassMoving = false;
+            releaseButtonProxy(h, true);
+            releaseButtons(h);
             return;
         }
         float diameter = buttonDiameter(h);
@@ -1181,6 +1239,9 @@ final class HeaderBlurController {
      */
     private void applyScrollHide(Header h) {
         boolean hide = hideActive.getAsBoolean();
+        // Shrink moves nothing here, and what Hide moved went back on the first frame without it.
+        if (!hide && !h.hides) return;
+        h.hides = hide;
         float progress = hideProgress.getAsFloat();
         if (progress < 0f) progress = 0f;
         else if (progress > 1f) progress = 1f;
@@ -1792,31 +1853,33 @@ final class HeaderBlurController {
      */
     private void enforceTitle(Header h, View scroller, boolean trayShown) {
         if (h.header == h.wrapper) return;
-        boolean white = LiquidGlassNavBarPatch.WHITE_HEADER_TITLE.get()
-                && !trayShown && !storiesUnderHeader(h, scroller);
         View title = titleTextId != 0 ? h.header.findViewById(titleTextId) : null;
+        boolean white = LiquidGlassNavBarPatch.WHITE_HEADER_TITLE.get()
+                && !trayShown && !storiesUnderHeader(h, scroller) && !feedTopBehind(title, scroller);
         if (title instanceof TextView) {
             TextView text = (TextView) title;
-            if (text.getTextColors() != h.titleWhite) h.titleOwn = text.getTextColors();
-            if (white && text.getTextColors() != h.titleWhite) {
+            if (text.getTextColors() != TITLE_WHITE) h.titleOwn = text.getTextColors();
+            if (white && text.getTextColors() != TITLE_WHITE) {
                 h.shadowRadius = text.getShadowRadius();
                 h.shadowDx = text.getShadowDx();
                 h.shadowDy = text.getShadowDy();
                 h.shadowColor = text.getShadowColor();
-                text.setTextColor(h.titleWhite);
+                text.setTextColor(TITLE_WHITE);
                 text.setShadowLayer(4f * density, 0f, 0.5f * density, 0x59000000);
-            } else if (!white && text.getTextColors() == h.titleWhite && h.titleOwn != null) {
+                unclipTitle(h, text);
+            } else if (!white && text.getTextColors() == TITLE_WHITE && h.titleOwn != null) {
                 text.setTextColor(h.titleOwn);
                 text.setShadowLayer(h.shadowRadius, h.shadowDx, h.shadowDy, h.shadowColor);
+                clipTitle(h);
             }
         }
         View view = titleChevronId != 0 ? h.header.findViewById(titleChevronId) : null;
         if (view instanceof ImageView) {
             ImageView chevron = (ImageView) view;
-            if (chevron.getColorFilter() != h.chevronWhite) h.chevronOwn = chevron.getColorFilter();
-            if (white && chevron.getColorFilter() != h.chevronWhite) {
-                chevron.setColorFilter(h.chevronWhite);
-            } else if (!white && chevron.getColorFilter() == h.chevronWhite) {
+            if (chevron.getColorFilter() != CHEVRON_WHITE) h.chevronOwn = chevron.getColorFilter();
+            if (white && chevron.getColorFilter() != CHEVRON_WHITE) {
+                chevron.setColorFilter(CHEVRON_WHITE);
+            } else if (!white && chevron.getColorFilter() == CHEVRON_WHITE) {
                 chevron.setColorFilter(h.chevronOwn);
             }
         }
@@ -1825,15 +1888,85 @@ final class HeaderBlurController {
     /** Gives the title Instagram's color and shadow back, and the chevron its own tint, if they're ours. */
     private void titleBack(Header h) {
         View title = titleTextId != 0 ? h.header.findViewById(titleTextId) : null;
-        if (title instanceof TextView && ((TextView) title).getTextColors() == h.titleWhite && h.titleOwn != null) {
+        if (title instanceof TextView && ((TextView) title).getTextColors() == TITLE_WHITE && h.titleOwn != null) {
             TextView text = (TextView) title;
             text.setTextColor(h.titleOwn);
             text.setShadowLayer(h.shadowRadius, h.shadowDx, h.shadowDy, h.shadowColor);
+            clipTitle(h);
         }
         View view = titleChevronId != 0 ? h.header.findViewById(titleChevronId) : null;
-        if (view instanceof ImageView && ((ImageView) view).getColorFilter() == h.chevronWhite) {
+        if (view instanceof ImageView && ((ImageView) view).getColorFilter() == CHEVRON_WHITE) {
             ((ImageView) view).setColorFilter(h.chevronOwn);
         }
+    }
+
+    /** The white the title and its chevron get over posts. */
+    private static final ColorStateList TITLE_WHITE = ColorStateList.valueOf(Color.WHITE);
+    private static final PorterDuffColorFilter CHEVRON_WHITE = new PorterDuffColorFilter(Color.WHITE, PorterDuff.Mode.SRC_IN);
+
+    /** Whether a title wears that white now, which Look's color leaves alone. */
+    public static boolean isTitleWhite(Object colors) {
+        return colors == TITLE_WHITE || colors == CHEVRON_WHITE;
+    }
+
+    /** Gives the title's shadow the room its blur takes: whatever is no larger than the text cut it off there. */
+    private void unclipTitle(Header h, View title) {
+        int room = Math.round(8f * density);
+        int left = 0, top = 0;
+        for (View v = title; v != h.header && v.getParent() instanceof ViewGroup; v = (View) v.getParent()) {
+            if (left >= room && top >= room && v.getWidth() - left - title.getWidth() >= room
+                    && v.getHeight() - top - title.getHeight() >= room) return;
+            ViewGroup parent = (ViewGroup) v.getParent();
+            left += v.getLeft();
+            top += v.getTop();
+            if (!parent.getClipChildren()) continue;
+            parent.setClipChildren(false);
+            h.titleUnclipped.add(parent);
+        }
+    }
+
+    private static void clipTitle(Header h) {
+        for (ViewGroup group : h.titleUnclipped) group.setClipChildren(true);
+        h.titleUnclipped.clear();
+    }
+
+    /**
+     * Whether the title lies over the very top of the feed: the space above its first item, or a low first item,
+     * the stories. Told by where that is rather than by its name, which Instagram doesn't use in every account.
+     */
+    private boolean feedTopBehind(View title, View scroller) {
+        if (title == null || !(scroller instanceof ViewGroup)) return false;
+        ViewGroup list = (ViewGroup) scroller;
+        title.getLocationInWindow(location);
+        int middle = location[1] + title.getHeight() / 2;
+        list.getLocationInWindow(location);
+        middle -= location[1];
+        int first = Integer.MAX_VALUE, bottom = 0;
+        for (int i = 0; i < list.getChildCount(); i++) {
+            View item = list.getChildAt(i);
+            if (item.getHeight() == 0) continue;
+            first = Math.min(first, item.getTop());
+            if (item.getTop() <= middle && item.getBottom() > middle) bottom = item.getBottom();
+        }
+        if (first == Integer.MAX_VALUE) return false;
+        return feedTop(middle, first, bottom, list.getPaddingTop(), scrollOffsetPx(list), Math.round(STORIES_MAX_DP * density));
+    }
+
+    /** No stories row is taller, and hardly a post lower. */
+    private static final float STORIES_MAX_DP = 200f;
+
+    /**
+     * All in px from the list's top.
+     *
+     * @param middle  the title's middle
+     * @param first   the top of the first item on screen
+     * @param bottom  the bottom of the item behind the title, 0 for none
+     * @param padding the list's space above its first item
+     * @param offset  how far the list is scrolled, below 0 when it doesn't say
+     */
+    static boolean feedTop(int middle, int first, int bottom, int padding, int offset, int low) {
+        if (middle < first) return true;
+        return offset >= 0 && bottom > 0 && offset + bottom - padding <= low;
     }
 
     /** The feed is at its top: nothing above it, or its on-screen stories row still reaches under the header. */

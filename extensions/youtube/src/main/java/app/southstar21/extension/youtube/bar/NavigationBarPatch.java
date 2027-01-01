@@ -12,6 +12,7 @@ import java.util.WeakHashMap;
 
 import app.southstar21.extension.shared.bar.BarSettings;
 import app.southstar21.extension.shared.bar.FloatingBar;
+import app.southstar21.extension.shared.bar.Setting;
 import app.southstar21.extension.youtube.YouTubeHooks;
 import app.southstar21.extension.youtube.compat.Compatibility;
 
@@ -29,7 +30,7 @@ public final class NavigationBarPatch {
      */
     static volatile Boolean active;
     /** Ours failed and YouTube's bar is back. The flags stay as they were: its pages are laid out by them. */
-    private static boolean stopped;
+    static boolean stopped;
     /** For the height, which is asked for without one. */
     private static Context context;
     /** Whether the page on screen goes on behind the bar. Shorts doesn't. */
@@ -83,6 +84,14 @@ public final class NavigationBarPatch {
      */
     public static boolean coversSystemButtons(boolean original) {
         return original || (active() && Build.VERSION.SDK_INT >= Build.VERSION_CODES.VANILLA_ICE_CREAM);
+    }
+
+    /**
+     * Shorts runs on under a see-through bar in newer versions, on accounts that have it. Ours tells Shorts by
+     * the page ending above it: there it stays dark and in place, whatever the theme and the swipe.
+     */
+    public static boolean shortsBehindBar(boolean original) {
+        return !active() && original;
     }
 
     // endregion
@@ -205,6 +214,16 @@ public final class NavigationBarPatch {
 
     public static void onMainActivityReady(Activity activity) {
         if (active() && !stopped) YouTubeNavBar.putUp(activity);
+    }
+
+    /** The switch for the miniplayer in the bar's look. */
+    public static Setting glassMiniplayer() {
+        return MiniplayerGlass.ON;
+    }
+
+    /** What the bar stopped over in this run, or null. */
+    public static String failure() {
+        return stopped ? "The floating bar took itself away" : null; // i18n: skip
     }
 
     static void onStopped() {

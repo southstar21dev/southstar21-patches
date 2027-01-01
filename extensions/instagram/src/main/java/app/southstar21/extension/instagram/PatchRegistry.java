@@ -6,6 +6,7 @@ import java.util.List;
 
 import app.southstar21.extension.instagram.ads.HideAdsPatch;
 import app.southstar21.extension.instagram.consciousgate.ConsciousGatePatch;
+import app.southstar21.extension.instagram.download.DownloadPatch;
 import app.southstar21.extension.instagram.liquidglass.LiquidGlassNavBarPatch;
 import app.southstar21.extension.instagram.look.LookPatch;
 import app.southstar21.extension.instagram.mascot.MascotPatch;
@@ -36,7 +37,8 @@ public final class PatchRegistry {
                 HideAdsPatch.SETTINGS,
                 ConsciousGatePatch.SETTINGS,
                 MascotPatch.SETTINGS,
-                ViewProfilePicturePatch.SETTINGS
+                ViewProfilePicturePatch.SETTINGS,
+                DownloadPatch.SETTINGS
         );
     }
 

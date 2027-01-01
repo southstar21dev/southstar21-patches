@@ -146,16 +146,36 @@ public final class LibraryTweaksPatch {
     /** Called by the patch as a page opens from a tab or a link. */
     public static void onNavigate(Object command) {
         try {
-            if (!isIncluded() || command == null) return;
+            if (!isIncluded() || !Settings.rememberLibraryFilter() || command == null) return;
             String id = browseId(command, null, 0);
             scrolls = 0;
             taps = 0;
             MAIN.post(UNCOVER);
-            openedAt = LIBRARY.equals(id) && Settings.rememberLibraryFilter() && Settings.libraryChip() >= 0
+            openedAt = LIBRARY.equals(id) && Settings.libraryChip() >= 0
                     ? System.currentTimeMillis() : 0;
         } catch (Throwable t) {
             Log.e(YouTubeMusicHooks.TAG, "Library filter", t);
         }
+    }
+
+    /** "Remember the filter" was switched on or off. */
+    public static void onRememberFilterChanged() {
+        Activity activity = watched.get();
+        rememberFilterChanged(Settings.rememberLibraryFilter(), () -> {
+            if (activity != null) activity.getWindow().getDecorView().requestLayout();
+        });
+    }
+
+    /**
+     * The pick noted is forgotten, off and on alike: it may have been switched off without this
+     * running (an import, an older version). On asks for a layout: an open Library's chips are
+     * watched at once.
+     */
+    static void rememberFilterChanged(boolean on, Runnable layout) {
+        openedAt = 0;
+        uncover();
+        Settings.setLibraryChip(-1, null);
+        if (on) layout.run();
     }
 
     /** Watches the activity's layouts for the Library's chips. */
@@ -167,7 +187,7 @@ public final class LibraryTweaksPatch {
         ViewTreeObserver.OnGlobalLayoutListener listener = () -> {
             try {
                 SearchStart.onLayout(activity);
-                if (headerId != 0) onLayout(activity);
+                if (headerId != 0 && Settings.rememberLibraryFilter()) onLayout(activity);
             } catch (Throwable t) {
                 openedAt = 0;
                 uncover();
@@ -212,14 +232,18 @@ public final class LibraryTweaksPatch {
     }
 
     private static void onStrip(Activity activity, ViewGroup strip, boolean filtered) {
-        for (int i = 0; i < strip.getChildCount(); i++) {
-            View chip = chipOf(strip.getChildAt(i));
-            if (chip != null && !(chip.getAccessibilityDelegate() instanceof ChipWatcher)) {
-                chip.setAccessibilityDelegate(new ChipWatcher(chip.getAccessibilityDelegate()));
+        // Before Android 10 a chip's own delegate can't be read, and replacing it unread would take
+        // away YouTube Music's accessibility: picks aren't noted there.
+        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.Q) {
+            for (int i = 0; i < strip.getChildCount(); i++) {
+                View chip = chipOf(strip.getChildAt(i));
+                if (chip != null && !(chip.getAccessibilityDelegate() instanceof ChipWatcher)) {
+                    chip.setAccessibilityDelegate(new ChipWatcher(chip.getAccessibilityDelegate()));
+                }
             }
         }
         if (openedAt == 0) return;
-        if (System.currentTimeMillis() - openedAt > WAIT_MS || !Settings.rememberLibraryFilter()) {
+        if (System.currentTimeMillis() - openedAt > WAIT_MS) {
             openedAt = 0;
             return;
         }
@@ -449,8 +473,9 @@ public final class LibraryTweaksPatch {
 
     /** Notes the chip tapped: one from the unfiltered row, or the clear button. */
     private static void onChipClicked(View chip) {
-        // This one's own tap, which may land on another chip if the strip changed meanwhile.
-        if (replaying) return;
+        // Off (a chip watched since it was on), or this one's own tap, which may land on another
+        // chip if the strip changed meanwhile.
+        if (!Settings.rememberLibraryFilter() || replaying) return;
         if (!(chip.getParent() instanceof View) || !(((View) chip.getParent()).getParent() instanceof ViewGroup)) return;
         View wrapper = (View) chip.getParent();
         ViewGroup strip = (ViewGroup) wrapper.getParent();

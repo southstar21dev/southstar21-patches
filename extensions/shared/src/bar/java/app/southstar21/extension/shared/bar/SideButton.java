@@ -404,7 +404,7 @@ final class SideButton {
     }
 
     /** The light of a press on it, and its icon. {@code scale} is the bar's. */
-    void drawIcon(Canvas canvas, float scale) {
+    void drawIcon(Canvas canvas, float scale, float turn) {
         if (press.value > 0.01f) {
             paint.setShader(null);
             paint.setColor(ink);
@@ -412,17 +412,19 @@ final class SideButton {
             button(canvas, 0f, paint);
         }
         float in = Melt.smooth(Melt.ramp(melt.value(), 0.3f, 0.75f)) * (fades ? Math.min(1f, 2f * fade) : 1f);
-        if (before != null) icon(canvas, before, scale, in * (1f - changed));
-        icon(canvas, shown, scale, in * changed);
+        if (before != null) icon(canvas, before, scale, in * (1f - changed), turn);
+        icon(canvas, shown, scale, in * changed, turn);
     }
 
-    private void icon(Canvas canvas, BarSide of, float scale, float alpha) {
+    private void icon(Canvas canvas, BarSide of, float scale, float alpha, float turn) {
         if (alpha <= 0.01f) return;
         int size = Math.round(ICON_DP * density);
         float k = scale * (0.7f + 0.3f * alpha) * (1f - 0.05f * Math.max(0f, press.value));
         int save = canvas.save();
         canvas.translate(at.centerX(), at.centerY());
         canvas.scale(k, k);
+        // Upright, whichever way the bar is turned.
+        canvas.rotate(-turn);
         canvas.translate(-size / 2f, -size / 2f);
         if (alpha < 1f) canvas.saveLayerAlpha(0f, 0f, size, size, Math.round(255 * alpha));
         try {

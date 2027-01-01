@@ -744,6 +744,7 @@ final class Garage {
             });
             categoryRow.addView(tab, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
         }
+        GarageTab.fit(categoryRow);
         strip.addView(categoryRow, new android.widget.HorizontalScrollView.LayoutParams(
                 ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
         return strip;

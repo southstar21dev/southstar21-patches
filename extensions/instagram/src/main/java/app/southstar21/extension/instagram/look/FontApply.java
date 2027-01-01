@@ -40,7 +40,11 @@ final class FontApply {
 
     /** The chosen font, once swapped; null while Instagram's own is in use. */
     static volatile Typeface base;
-    /** The bold of [base], what Typeface.DEFAULT_BOLD stands for. */
+    /** Only the emoji change: every font stays, made again with the picked emoji. [base] is null then. */
+    static volatile boolean emojiOnly;
+    /** What Typeface.DEFAULT stands for with a swap of either kind; null without one. */
+    static volatile Typeface plain;
+    /** The bold of [plain], what Typeface.DEFAULT_BOLD stands for. */
     static volatile Typeface bold;
 
     private static ReflectedCache cache;
@@ -78,12 +82,30 @@ final class FontApply {
             note("keeping the originals failed", t);
         }
         base = family;
+        plain = family;
         bold = weight(700, false);
         try {
             swapSystem(family);
         } catch (Throwable t) {
             note("the system fonts could not be swapped", t);
         }
+        onActivities(app, pkg);
+    }
+
+    /** Puts the picked emoji into Android's fonts and Instagram's, which stay as they are otherwise. */
+    static void applyEmoji(Application app) {
+        try {
+            emojiOnly = true;
+            plain = EmojiFont.with(Typeface.DEFAULT);
+            bold = EmojiFont.with(Typeface.DEFAULT_BOLD);
+            swapSystem(null);
+        } catch (Throwable t) {
+            note("the system fonts could not get the emoji", t);
+        }
+        onActivities(app, app.getPackageName());
+    }
+
+    private static void onActivities(Application app, String pkg) {
         // The rest needs hidden API limits Instagram lifts a little after the application starts,
         // so it waits for the first activity, and adds each activity's asset manager as it comes.
         app.registerActivityLifecycleCallbacks(new Application.ActivityLifecycleCallbacks() {
@@ -155,13 +177,28 @@ final class FontApply {
         return FontApply.class;
     }
 
-    /** Android's named sans fonts and the per-style defaults. */
+    private static final java.util.List<String> ALIASES = java.util.Arrays.asList(
+            "roboto", "roboto-flex", "arial", "helvetica", "tahoma", "verdana");
+
+    /** Android's named sans fonts and the per-style defaults. Only the emoji in them with [emojiOnly]. */
     @SuppressWarnings("unchecked")
     private static void swapSystem(Typeface family) throws Exception {
         Field mapField = Typeface.class.getDeclaredField("sSystemFontMap");
         mapField.setAccessible(true);
         Map<String, Typeface> map = (Map<String, Typeface>) mapField.get(null);
         Map<String, Typeface> named = new HashMap<>();
+        if (emojiOnly) {
+            for (Map.Entry<String, Typeface> e : map.entrySet()) {
+                if (e.getKey().startsWith("sans-serif") || ALIASES.contains(e.getKey())) {
+                    named.put(e.getKey(), EmojiFont.with(e.getValue()));
+                }
+            }
+            synchronized (fontMapLock()) {
+                map.putAll(named);
+            }
+            swapDefaults();
+            return;
+        }
         named.put("sans-serif", family);
         named.put("sans-serif-thin", weight(100, false));
         named.put("sans-serif-light", weight(300, false));
@@ -170,9 +207,7 @@ final class FontApply {
         named.put("sans-serif-condensed", family);
         named.put("sans-serif-condensed-light", weight(300, false));
         named.put("sans-serif-condensed-medium", weight(500, false));
-        for (String alias : new String[]{"roboto", "roboto-flex", "arial", "helvetica", "tahoma", "verdana"}) {
-            named.put(alias, family);
-        }
+        for (String alias : ALIASES) named.put(alias, family);
         synchronized (fontMapLock()) {
             map.putAll(named);
         }
@@ -189,6 +224,11 @@ final class FontApply {
             defaults.setAccessible(true);
             synchronized (fontMapLock()) {
                 Typeface[] list = (Typeface[]) defaults.get(null);
+                if (emojiOnly) {
+                    for (int i = 0; i < list.length; i++) list[i] = EmojiFont.with(list[i]);
+                    defaultsDone = true;
+                    return;
+                }
                 list[0] = base;
                 list[1] = bold;
                 list[2] = weight(400, true);
@@ -206,7 +246,7 @@ final class FontApply {
         try {
             Method setDefault = Typeface.class.getDeclaredMethod("setDefault", Typeface.class);
             setDefault.setAccessible(true);
-            setDefault.invoke(null, base);
+            setDefault.invoke(null, plain);
             nativeDone = true;
         } catch (Throwable t) {
             nativeDone = true;
@@ -214,11 +254,21 @@ final class FontApply {
         }
     }
 
-    /** The typeface for Instagram font [i] in text style [style], from the table made once. */
-    private static Typeface wanted(int i, int style) {
+    /**
+     * The typeface for Instagram font [i] in text style [style], from the table made once. [res] still
+     * answers with Instagram's own then: the table is made before the caches are filled in from it.
+     */
+    private static Typeface wanted(Resources res, String pkg, int i, int style) {
         if (wanted == null) {
             Typeface[][] w = new Typeface[RES_NAMES.length][4];
             for (int n = 0; n < RES_NAMES.length; n++) {
+                if (emojiOnly) {
+                    int id = res.getIdentifier(RES_NAMES[n], "font", pkg);
+                    if (id == 0) continue;
+                    Typeface own = EmojiFont.with(res.getFont(id));
+                    for (int st = 0; st < 4; st++) w[n][st] = st == 0 ? own : Typeface.create(own, st);
+                    continue;
+                }
                 for (int st = 0; st < 4; st++) {
                     int wt = (st & 1) != 0 ? Math.max(RES_WEIGHTS[n], 700) : RES_WEIGHTS[n];
                     w[n][st] = st == 0 && wt == 400 ? base : weight(wt, (st & 2) != 0);
@@ -261,7 +311,7 @@ final class FontApply {
                 String key = (String) cache.createUid.invoke(null, assets, value.string.toString(), 0, null, -1, -1,
                         "sans-serif");
                 if (key == null) continue;
-                Typeface want = wanted(i, 0);
+                Typeface want = wanted(res, pkg, i, 0);
                 if (cache.lru.get(key) != want) cache.lru.put(key, want);
             }
         } catch (Throwable t) {
@@ -302,7 +352,7 @@ final class FontApply {
                         composeFailed = true;
                         return;
                     }
-                    Typeface want = wanted(i, style);
+                    Typeface want = wanted(res, pkg, i, style);
                     if (FontCompose.get(lru, key) != want) FontCompose.put(lru, key, want);
                 }
             }

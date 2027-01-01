@@ -56,6 +56,17 @@ final class ExpressiveBar {
     private int[] which = new int[0];
     private int count;
 
+    /** Search, when it stands on its own beside the bar and isn't one of {@link #tabs}, or null. */
+    private View search;
+    /** Whether it is at the left end, in right to left languages. */
+    private boolean searchLeft;
+    /** With Search on its own: the middles of all the places Instagram laid tabs out in, from left to right. */
+    private float[] middles = new float[0];
+    /** The tab the folded bar keeps while Search is the open one. */
+    private View kept;
+    private float searchX, searchOn, searchPress;
+    private final RectF searchBounds = new RectF();
+
     private CharSequence[] names = new CharSequence[0];
     private float[] nameWidths = new float[0];
     private float longestName;
@@ -96,14 +107,58 @@ final class ExpressiveBar {
     }
 
     private int id(String name) {
-        Resources res = bar.getResources();
-        int id = res.getIdentifier(name, "id", "com.instagram.android");
-        return id != 0 ? id : res.getIdentifier(name, "id", bar.getContext().getPackageName());
+        return app.southstar21.extension.instagram.IgIds.find(bar.getContext(), name);
     }
 
     // region Tabs
 
-    private void findTabs() {
+    private void findTabs(NavbarStyle style) {
+        search = apart(style);
+        findAll();
+        if (search == null) return;
+        // The others move up into the places Search leaves, and Search has the one at the end: a
+        // selection on its way there passes every place once, in the order they are drawn in.
+        searchLeft = bar.getLayoutDirection() == View.LAYOUT_DIRECTION_RTL;
+        if (middles.length < count) middles = new float[count];
+        int k = 0;
+        for (int i = 0; i < count; i++) {
+            middles[i] = tabs[i].getLeft() + tabs[i].getWidth() / 2f;
+            if (tabs[i] == search) continue;
+            tabs[k] = tabs[i];
+            which[k++] = which[i];
+        }
+        // Not laid out yet: it is one of the tabs until it is.
+        if (k == count) search = null;
+        count = k;
+    }
+
+    /** The Search tab if it stands on its own in {@code style}: it shows, and there's room for the others. */
+    View apart(NavbarStyle style) {
+        if (!style.searchApart || style.docked()) return null;
+        View found = null;
+        int others = 0;
+        for (int i = 0; i < bar.getChildCount(); i++) {
+            View child = bar.getChildAt(i);
+            if (child.getVisibility() != View.VISIBLE) continue;
+            if (found == null && whichTab(child) == ExpressivePainter.SEARCH) found = child;
+            else others++;
+        }
+        if (found == null || others < 2) return null;
+        float left = bar.getWidth() - SplitBar.taken(style.heightDp * screen, SplitBar.GAP_DP * screen)
+                - 2 * screen * (style.tabInsetDp + (style.expressive == ExpressiveLayout.NONE ? style.sideMarginDp : MARGIN_DP));
+        return left / others >= SplitBar.LEAST_TAB_DP * screen ? found : null;
+    }
+
+    void setKept(View tab) {
+        kept = tab;
+    }
+
+    /** What Search beside the bar takes of its room. */
+    private float taken(int kind) {
+        return search == null ? 0f : SplitBar.taken(ExpressiveLayout.heightDp(kind) * density, SplitBar.GAP_DP * density);
+    }
+
+    private void findAll() {
         int n = bar.getChildCount();
         if (tabs.length < n) {
             tabs = new View[n];
@@ -199,12 +254,12 @@ final class ExpressiveBar {
     int width(NavbarStyle style, float usable) {
         int kind = style.expressive;
         setLook(style.expressiveLook);
-        findTabs();
-        float available = room = available(kind, usable);
+        findTabs(style);
+        float beside = taken(kind), available = room = available(kind, usable) - beside;
         // Before the first layout no tab has a width yet: their number is what counts.
         int n = Math.max(1, count > 0 ? count : shownTabs());
         if (kind == ExpressiveLayout.NAMED && count > 0) measureNames(kind, available);
-        return Math.round(ExpressiveLayout.restWidth(kind, n, available, longestName, look.spread, density));
+        return Math.round(ExpressiveLayout.restWidth(kind, n, available, longestName, look.spread, density) + beside);
     }
 
     private void setLook(ExpressiveLook now) {
@@ -223,22 +278,40 @@ final class ExpressiveBar {
 
     // endregion
 
+    /** Search's piece in the bar view's coordinates. Empty while it is one of the bar's tabs. */
+    RectF searchBounds() {
+        return searchBounds;
+    }
+
     /** How far along the tabs {@code x} is, in the bar's coordinates: 0 on the first, 1 on the second. */
     private float position(float x) {
-        if (count <= 1) return 0f;
-        for (int i = 0; i < count - 1; i++) {
-            float a = middle(tabs[i]), b = middle(tabs[i + 1]);
-            if (x < b || i == count - 2) return b > a ? i + (x - a) / (b - a) : i;
+        int places = search == null ? count : count + 1;
+        if (places <= 1) return 0f;
+        for (int i = 0; i < places - 1; i++) {
+            float a = place(i), b = place(i + 1);
+            if (x < b || i == places - 2) return b > a ? i + (x - a) / (b - a) : i;
         }
         return 0f;
     }
 
-    private static float middle(View tab) {
+    private float place(int i) {
+        return search == null ? tabs[i].getLeft() + tabs[i].getWidth() / 2f : middles[i];
+    }
+
+    /** Where the selection is while it's on {@code tab}, in the bar's coordinates. */
+    float middle(View tab) {
+        if (search != null) {
+            if (tab == search) return middles[searchLeft ? 0 : count];
+            for (int i = 0; i < count; i++) if (tabs[i] == tab) return middles[searchLeft ? i + 1 : i];
+        }
         return tab.getLeft() + tab.getWidth() / 2f;
     }
 
     /** The tab drawn at {@code x} in the bar's coordinates, or null. */
     View tabAt(float x) {
+        if (search != null && (searchLeft ? x < (searchBounds.right + at.left) / 2f : x > (searchBounds.left + at.right) / 2f)) {
+            return search;
+        }
         int i = at.tabAt(x);
         return i >= 0 && i < count ? tabs[i] : null;
     }
@@ -250,10 +323,11 @@ final class ExpressiveBar {
      */
     void step(float dt, View target, boolean dragged, boolean jump) {
         if (at.kind == ExpressiveLayout.GLOW && shown && painter.glow.step(dt, target, dragged, jump)) moved = true;
-        for (int i = 0; i < count; i++) {
-            Spring s = springs.get(tabs[i]);
+        for (int i = search == null ? 0 : -1; i < count; i++) {
+            View tab = i < 0 ? search : tabs[i];
+            Spring s = springs.get(tab);
             if (s == null) continue;
-            s.target = tabs[i] == target ? 1f : 0f;
+            s.target = tab == target ? 1f : 0f;
             if (s.isAtRest()) continue;
             moved = true;
             if (jump) s.snap(s.target);
@@ -264,8 +338,8 @@ final class ExpressiveBar {
     /** Whether no tab is opening or closing. */
     boolean atRest() {
         if (at.kind == ExpressiveLayout.GLOW && shown && !painter.glow.atRest()) return false;
-        for (int i = 0; i < count; i++) {
-            Spring s = springs.get(tabs[i]);
+        for (int i = search == null ? 0 : -1; i < count; i++) {
+            Spring s = springs.get(i < 0 ? search : tabs[i]);
             if (s != null && !s.isAtRest()) return false;
         }
         return true;
@@ -275,19 +349,21 @@ final class ExpressiveBar {
     private float[] opened(int kind, View target) {
         if (kind == ExpressiveLayout.TOOLBAR) return null;
         if (opened.length < count) opened = new float[count];
+        for (int i = 0; i < count; i++) opened[i] = opened(kind, tabs[i], target);
+        return opened;
+    }
+
+    private float opened(int kind, View tab, View target) {
         // Material's springs: the default one for the pill with a name, the fast one for the rest.
         boolean fast = kind != ExpressiveLayout.NAMED;
-        for (int i = 0; i < count; i++) {
-            Spring s = springs.get(tabs[i]);
-            if (s == null) {
-                s = new Spring(1f, 1f, 0.002f);
-                s.snap(tabs[i] == target ? 1f : 0f);
-                springs.put(tabs[i], s);
-            }
-            s.tune(look.stiffness(fast ? 800f : 380f), look.damping(fast ? 0.6f : 0.8f));
-            opened[i] = s.value;
+        Spring s = springs.get(tab);
+        if (s == null) {
+            s = new Spring(1f, 1f, 0.002f);
+            s.snap(tab == target ? 1f : 0f);
+            springs.put(tab, s);
         }
-        return opened;
+        s.tune(look.stiffness(fast ? 800f : 380f), look.damping(fast ? 0.6f : 0.8f));
+        return s.value;
     }
 
     /**
@@ -305,15 +381,15 @@ final class ExpressiveBar {
         usedFold = fold;
         usedPress = press;
         moved = false;
-        findTabs();
+        setLook(style.expressiveLook);
+        findTabs(style);
         if (count == 0 || full.isEmpty()) return false;
         shown = true;
         int kind = style.expressive;
-        setLook(style.expressiveLook);
         rtl = bar.getLayoutDirection() == View.LAYOUT_DIRECTION_RTL;
         docksNames = style.expressiveNames;
         // The named bar changes its width within the room it has; the rest fill what they were given.
-        float available = kind == ExpressiveLayout.NAMED ? Math.max(room, full.width()) : full.width();
+        float available = kind == ExpressiveLayout.NAMED ? Math.max(room, full.width() - taken(kind)) : full.width() - taken(kind);
         if (kind == ExpressiveLayout.NAMED || kind == ExpressiveLayout.DOCKED) measureNames(kind, available);
         long colorKey = (long) style.expressiveSeed << 32 | style.expressiveColors * 2L + (dark ? 1 : 0);
         if (colors == null || colorKey != colorsFor) {
@@ -321,17 +397,42 @@ final class ExpressiveBar {
             colors = ExpressiveColors.of(bar.getContext(), style.expressiveColors, style.expressiveSeed, dark);
         }
         int held = -1;
-        for (int i = 0; i < count; i++) if (tabs[i] == pressed) held = i;
+        at.kept = -1;
+        for (int i = 0; i < count; i++) {
+            if (tabs[i] == pressed) held = i;
+            if (search != null && tabs[i] == kept) at.kept = i;
+        }
         boolean glows = kind == ExpressiveLayout.GLOW;
         if (glows) {
             fold = painter.glow.fold(fold, android.animation.ValueAnimator.areAnimatorsEnabled());
             at.split = painter.glow.split();
         }
-        at.set(kind, count, position(x), opened(kind, target), selected ? 1f : 0f, fold, press, held, full.centerX(),
+        float position = position(x), left = selected ? 1f : 0f, center = full.centerX();
+        if (search != null) {
+            // The two stand together around the middle, whatever the bar's width is just now.
+            center += (searchLeft ? taken(kind) : -taken(kind)) / 2f;
+            float past = Math.max(0f, Math.min(1f, searchLeft ? 1f - position : position - (count - 1)));
+            searchOn = !selected ? 0f : kind == ExpressiveLayout.TOOLBAR ? past
+                    : Math.max(0f, Math.min(1f, opened(kind, search, target)));
+            if (searchLeft) position--;
+            // Its one shape doesn't cross the gap: it goes from the bar's last tab as Search's own comes.
+            if (kind == ExpressiveLayout.TOOLBAR) {
+                position = Math.max(0f, Math.min(count - 1, position));
+                left *= 1f - past;
+            }
+        }
+        at.set(kind, count, position, opened(kind, target), left, fold, press, held, center,
                 available, nameWidths, longestName, rtl, density);
         top = full.top;
         bottom = kind == ExpressiveLayout.DOCKED || glows ? bar.getHeight() + Math.max(0, belowScreen.getAsInt()) : full.bottom;
         bounds.set(at.left, top, at.right, kind == ExpressiveLayout.DOCKED ? bar.getHeight() : full.bottom);
+        if (search != null) {
+            float height = full.height(), gap = SplitBar.GAP_DP * density;
+            searchX = searchLeft ? at.left - gap - height / 2f : at.right + gap + height / 2f;
+            searchBounds.set(searchX - height / 2f, top, searchX + height / 2f, full.bottom);
+        } else {
+            searchBounds.setEmpty();
+        }
         placeTabs(kind);
 
         int key = 31 * style.version + Long.hashCode(colorKey);
@@ -345,6 +446,12 @@ final class ExpressiveBar {
         key = 31 * key + Float.floatToIntBits(at.right);
         key = 31 * key + Float.floatToIntBits(bottom);
         key = 31 * key + (selected ? 1 : 0);
+        if (search != null) {
+            searchPress = search == pressed ? press : 0f;
+            key = 31 * key + Float.floatToIntBits(searchOn);
+            key = 31 * key + Float.floatToIntBits(searchPress);
+            key = 31 * key + at.kept;
+        }
         // Every frame of it is a new one, up to the one that ends it.
         boolean alive = glows && !painter.glow.atRest();
         if (alive) key = 31 * key + ++frames;
@@ -363,33 +470,40 @@ final class ExpressiveBar {
         float cy = top + ExpressivePainter.iconCenterDp(kind, docksNames) * density;
         float scale = look.size * look.icons;
         ExpressiveColors.Bar ink = colors.bar(kind, look.fill);
+        boolean glows = kind == ExpressiveLayout.GLOW;
         for (int i = 0; i < count; i++) {
-            View tab = tabs[i];
-            View icon = iconOf(tab);
-            float ix = tab.getWidth() / 2f, iy = tab.getHeight() / 2f;
-            if (icon != null) {
-                // Where the icon sits in its tab, whatever Instagram put around it.
-                ix = icon.getWidth() / 2f;
-                iy = icon.getHeight() / 2f;
-                for (View v = icon; v != tab && v != null; v = v.getParent() instanceof View ? (View) v.getParent() : null) {
-                    ix += v.getLeft();
-                    iy += v.getTop();
-                }
-            }
-            float alpha = at.alpha[i];
-            // Gone with the bar folded: moved out of the way too, or it would still take touches.
-            float dx = alpha <= 0.01f ? -3f * bar.getRootView().getWidth() : at.icon[i] - tab.getLeft() - ix;
-            // Scaled around its icon, which stays where it's put.
-            tab.setPivotX(ix);
-            tab.setPivotY(iy);
-            tab.setScaleX(scale);
-            tab.setScaleY(scale);
-            tab.setTranslationX(dx);
-            tab.setTranslationY(cy - tab.getTop() - iy);
-            tab.setAlpha(alpha);
-            color(icon, kind == ExpressiveLayout.GLOW ? colors.glowIcon(at.on[i], ExpressiveGlow.shape(at))
-                    : ink.icon(at.on[i]));
+            placeTab(tabs[i], at.icon[i], cy, scale, at.alpha[i],
+                    glows ? colors.glowIcon(at.on[i], ExpressiveGlow.shape(at)) : ink.icon(at.on[i]));
         }
+        if (search != null) {
+            placeTab(search, searchX, cy, scale, 1f, glows ? colors.glowIcon(searchOn, 0f) : ink.icon(searchOn));
+        }
+    }
+
+    /** Puts {@code tab}'s icon at {@code x}, {@code cy} in the bar's coordinates. */
+    private void placeTab(View tab, float x, float cy, float scale, float alpha, int color) {
+        View icon = iconOf(tab);
+        float ix = tab.getWidth() / 2f, iy = tab.getHeight() / 2f;
+        if (icon != null) {
+            // Where the icon sits in its tab, whatever Instagram put around it.
+            ix = icon.getWidth() / 2f;
+            iy = icon.getHeight() / 2f;
+            for (View v = icon; v != tab && v != null; v = v.getParent() instanceof View ? (View) v.getParent() : null) {
+                ix += v.getLeft();
+                iy += v.getTop();
+            }
+        }
+        // Gone with the bar folded: moved out of the way too, or it would still take touches.
+        float dx = alpha <= 0.01f ? -3f * bar.getRootView().getWidth() : x - tab.getLeft() - ix;
+        // Scaled around its icon, which stays where it's put.
+        tab.setPivotX(ix);
+        tab.setPivotY(iy);
+        tab.setScaleX(scale);
+        tab.setScaleY(scale);
+        tab.setTranslationX(dx);
+        tab.setTranslationY(cy - tab.getTop() - iy);
+        tab.setAlpha(alpha);
+        color(icon, color);
     }
 
     private View iconOf(View tab) {
@@ -431,6 +545,8 @@ final class ExpressiveBar {
         shown = false;
         drawnFor = 0;
         bounds.setEmpty();
+        searchBounds.setEmpty();
+        search = null;
         for (int i = 0; i < bar.getChildCount(); i++) {
             View tab = bar.getChildAt(i);
             tab.setTranslationX(0f);
@@ -462,6 +578,7 @@ final class ExpressiveBar {
             bar.getLocationInWindow(place);
             painter.glow.drawEdges(canvas, colors.dark, -place[0], -place[1], bar.getRootView().getWidth() - place[0], bottom);
         }
+        if (search != null) painter.drawSearch(canvas, at.kind, colors, searchX, top, searchOn, searchPress);
         painter.draw(canvas, at, colors, which, shownNames, fontScale(), rtl, top, bottom);
     }
 }

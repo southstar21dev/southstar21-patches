@@ -35,17 +35,21 @@ internal fun <T> Collection<T>.theOnly(what: String): T = singleOrNull() ?: thro
 /** What must be there, or a failed patch run that names [what] is missing. */
 internal fun <T : Any> T?.orChanged(what: String): T = this ?: throw PatchException("Reddit changed: $what isn't there. This version of Reddit isn't supported.")
 
-/** The only class holding the string [text], and matching [filter]. */
+/** The only class of the app holding the string [text], and matching [filter]. Those that patches bring along don't count. */
 context(patchContext: BytecodePatchContext)
-internal fun classWithString(text: String, filter: (ClassDef) -> Boolean = { true }): ClassDef = patchContext.classDefByStrings(text, StringComparisonType.EQUALS).distinctBy { it.type }.filter(filter)
+internal fun classWithString(text: String, filter: (ClassDef) -> Boolean = { true }): ClassDef = patchContext.classDefByStrings(text, StringComparisonType.EQUALS).distinctBy { it.type }
+    .filter { !it.type.startsWith("Lapp/") && filter(it) }
     .theOnly("class with \"$text\"")
 
 /** The class of [type], which something found earlier refers to. */
 context(patchContext: BytecodePatchContext)
 internal fun classOf(type: String): ClassDef = patchContext.classDefByOrNull(type).orChanged("class $type")
 
-/** The only method of this class matching [filter]. Those Morphe Patches add to Reddit's classes don't count. */
-internal fun ClassDef.method(what: String, filter: (Method) -> Boolean): Method = methods.filter { !it.name.startsWith("patch_") && filter(it) }.theOnly("$what in $type")
+/** Whether other patches added this method to one of Reddit's classes, by how Morphe Patches and bin0culars name theirs. */
+internal val Method.isAdded get() = name.startsWith("patch_") || name.startsWith("bin0_")
+
+/** The only method of this class matching [filter]. Those other patches add to Reddit's classes don't count. */
+internal fun ClassDef.method(what: String, filter: (Method) -> Boolean): Method = methods.filter { !it.isAdded && filter(it) }.theOnly("$what in $type")
 
 /** The only instance field of [fieldType]. */
 internal fun ClassDef.fieldOfType(fieldType: String): Field = instanceFields.filter { it.type == fieldType }.theOnly("$fieldType field in $type")

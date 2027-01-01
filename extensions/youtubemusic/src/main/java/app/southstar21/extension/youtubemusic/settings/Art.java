@@ -64,6 +64,8 @@ abstract class Art extends View implements Changes {
     private Object demoValue;
     private int demoStep;
     private static final long DEMO_EVERY_MS = 2000;
+    /** When the demo's value last changed (uptime ms). */
+    private long demoAt = SystemClock.uptimeMillis();
 
     protected Art(Context context, PatchSettings patch, Setting demo) {
         super(context);
@@ -121,10 +123,15 @@ abstract class Art extends View implements Changes {
         }
         if (demo instanceof IntSetting) {
             IntSetting n = (IntSetting) demo;
-            int[] stops = {n.min, n.min + (n.max - n.min) / 2, n.max};
+            int[] stops = demoStops(n);
             return stops[step % stops.length];
         }
         return null;
+    }
+
+    /** What a number's demo goes through. */
+    protected int[] demoStops(IntSetting n) {
+        return new int[]{n.min, n.min + (n.max - n.min) / 2, n.max};
     }
 
     /** The demo's caption: the value it shows now. */
@@ -142,16 +149,27 @@ abstract class Art extends View implements Changes {
         return "";
     }
 
+    /** How long a demo shows each value, in ms. */
+    protected long demoEvery() {
+        return DEMO_EVERY_MS;
+    }
+
+    /** Seconds since the demo's value changed, for what it acts out with each; {@code still} where nothing moves. */
+    protected float sinceDemo(float still) {
+        return animating() ? (SystemClock.uptimeMillis() - demoAt) / 1000f : still;
+    }
+
     private final Runnable nextDemo = new Runnable() {
         @Override
         public void run() {
             demoStep++;
+            demoAt = SystemClock.uptimeMillis();
             demoValue = demoValue(demoStep);
             update(demo);
             captionPop.snap(0.9f);
             captionPop.to(1f);
             invalidate();
-            postDelayed(this, DEMO_EVERY_MS);
+            postDelayed(this, demoEvery());
         }
     };
 
@@ -533,7 +551,8 @@ abstract class Art extends View implements Changes {
         super.onAttachedToWindow();
         getViewTreeObserver().addOnPreDrawListener(wake);
         lastFrame = 0;
-        if (demo != null) postDelayed(nextDemo, DEMO_EVERY_MS);
+        demoAt = SystemClock.uptimeMillis();
+        if (demo != null) postDelayed(nextDemo, demoEvery());
         invalidate();
     }
 

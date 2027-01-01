@@ -1,5 +1,8 @@
 package app.southstar21.extension.reddit.compat;
 
+import android.app.Activity;
+import android.content.Context;
+import android.content.Intent;
 import android.util.Log;
 
 import java.lang.reflect.Method;
@@ -39,9 +42,33 @@ final class MorpheSettings {
 
     /** Turns their switch {@code key} off, as their own menu does. */
     static void turnOff(String key) {
+        set(key, false);
+    }
+
+    static void turnOn(String key) {
+        set(key, true);
+    }
+
+    /** Opens their settings screen, as their own row does; false when it couldn't. */
+    static boolean open(Activity activity) {
+        try {
+            Class<?> row = Class.forName("app.morphe.extension.reddit.settings.RedditActivityHook");
+            try {
+                row.getMethod("showSettingsDialog", Activity.class).invoke(null, activity);
+            } catch (NoSuchMethodException older) {
+                activity.startActivity((Intent) row.getMethod("initializeByIntent", Context.class).invoke(null, activity));
+            }
+            return true;
+        } catch (Throwable t) {
+            Log.w(RedditHooks.TAG, "Morphe Patches' settings couldn't be opened", t);
+            return false;
+        }
+    }
+
+    private static void set(String key, boolean on) {
         try {
             Object setting = find(key);
-            if (setting != null) save.invoke(setting, false);
+            if (setting != null) save.invoke(setting, on);
         } catch (Throwable t) {
             Log.e(RedditHooks.TAG, "Morphe Patches' " + key + " couldn't be set", t);
         }
@@ -62,6 +89,8 @@ final class MorpheSettings {
             get = setting.getMethod("get");
             save = setting.getMethod("save", Object.class);
             fromPath = setting.getMethod("getSettingFromPath", String.class);
+        } catch (ClassNotFoundException notThere) {
+            // No Morphe Patches in this app, which is fine.
         } catch (Throwable t) {
             Log.w(RedditHooks.TAG, "Morphe Patches' settings can't be read", t);
         }

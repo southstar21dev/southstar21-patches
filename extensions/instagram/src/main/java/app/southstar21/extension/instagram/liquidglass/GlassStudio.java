@@ -38,6 +38,8 @@ import java.util.Map;
 import app.southstar21.extension.instagram.settings.BooleanSetting;
 import app.southstar21.extension.shared.settings.BottomSheet;
 import app.southstar21.extension.shared.settings.Fluid;
+import app.southstar21.extension.instagram.menu.HelpSheet;
+import app.southstar21.extension.instagram.menu.MenuSearch;
 import app.southstar21.extension.instagram.settings.IntSetting;
 import app.southstar21.extension.shared.settings.RestartSplash;
 import app.southstar21.extension.instagram.settings.Setting;
@@ -89,13 +91,17 @@ final class GlassStudio extends StudioBase {
     private final List<NavbarPreview> allPreviews = new ArrayList<>();
     /** Each place's page, built the first time it opens; the Chats page is the last. */
     private final LinearLayout[] partPages = new LinearLayout[5];
-    /** The places' rows on the home page, and the tab bar's and the screen edges'. */
+    /** The places' rows on the home page, and the tab bar's, the menus' and the screen edges'. */
     private final LinearLayout[] placeRows = new LinearLayout[5];
-    private LinearLayout tabRow, edgesRow;
+    private LinearLayout tabRow, menusRow, edgesRow;
     /** The Own feel row on each place's page, once it's built. */
     private final LinearLayout[] ownRows = new LinearLayout[4];
+    /** On each place's page: that all of Liquid Glass is off, so its switches do nothing. By place. */
+    private final TextView[] offNotes = new TextView[CHATS + 1];
     /** Every switch for a setting: a place's switch is on its row and on its page, and they move together. */
     private final Map<BooleanSetting, List<SpringSwitch>> switches = new HashMap<>();
+    /** Each setting's row, to show the one a search opened the studio for. */
+    private final Map<String, View> settingRows = new HashMap<>();
     /** Sets each slider from the draft again, after a reset. */
     private final List<Runnable> refreshers = new ArrayList<>();
     /** The preview in the middle of the home page's carousel. */
@@ -128,17 +134,22 @@ final class GlassStudio extends StudioBase {
         settings.add(LiquidGlassNavBarPatch.REELS_FROSTED_STRIP);
         settings.add(LiquidGlassNavBarPatch.REELS_CLEAR_GLASS);
         settings.add(LiquidGlassNavBarPatch.REELS_LIGHT_BAR);
+        settings.add(LiquidGlassNavBarPatch.REELS_WHOLE_VIDEO);
         settings.add(LiquidGlassNavBarPatch.REELS_FULL_SCREEN);
         settings.add(LiquidGlassNavBarPatch.REELS_GLASS_SEEK);
         settings.add(LiquidGlassNavBarPatch.REELS_GLASS_BUTTONS);
         settings.add(LiquidGlassNavBarPatch.REELS_SEEK_ALWAYS);
         settings.add(LiquidGlassNavBarPatch.REELS_SEEK_HAPTICS);
+        settings.add(LiquidGlassNavBarPatch.REELS_SEEK_THICK);
+        settings.add(LiquidGlassNavBarPatch.REELS_SEEK_FLOATING);
         settings.add(GlassLook.SHARE_ROUND);
         settings.add(GlassLook.SHARE_BUTTONS);
         settings.add(GlassLook.COMMENTS_ROUND);
         settings.add(GlassLook.COMMENTS_FIELD);
         settings.add(LiquidGlassNavBarPatch.GLASS_CHATS);
         settings.add(LiquidGlassNavBarPatch.CHATS_BLUR);
+        settings.add(LiquidGlassNavBarPatch.HELD_MESSAGE);
+        settings.add(LiquidGlassNavBarPatch.GLASS_MENUS);
         settings.add(LiquidGlassNavBarPatch.FROSTED_EDGES);
         settings.add(LiquidGlassNavBarPatch.JELLY);
         for (Setting s : settings) stored.put(s.key, read(s));
@@ -155,14 +166,31 @@ final class GlassStudio extends StudioBase {
                 fromIcon);
         studio.show();
         if (page >= 0) studio.root.postDelayed(() -> studio.openPart(page), 480);
+        if (focus != null) studio.root.postDelayed(() -> studio.reveal(focus), 480);
+    }
+
+    /** Shows {@code s}'s row once the page it's on has slid in, as the menu's own pages do. */
+    private void reveal(Setting s) {
+        if (closing) return;
+        if (pageMoving) {
+            root.postDelayed(() -> reveal(s), 60);
+            return;
+        }
+        View row = settingRows.get(s.key);
+        // Folded away while the switch it belongs to is off: that switch then.
+        while (row != null && row.getVisibility() != View.VISIBLE && parents.get(row) != null) {
+            row = settingRows.get(parents.get(row).key);
+        }
+        MenuSearch.reveal(scroll, row, p.accent);
     }
 
     /** The place whose page has {@code s}, or -1 for a setting on the home page. */
     private static int pageOf(Setting s) {
         if (s == null || s == LiquidGlassNavBarPatch.EFFECTS.enabled || s == GlassLook.FROST || s == GlassLook.MILK
-                || s == GlassLook.RIM || s == LiquidGlassNavBarPatch.FROSTED_EDGES
+                || s == GlassLook.RIM || s == LiquidGlassNavBarPatch.FROSTED_EDGES || s == LiquidGlassNavBarPatch.GLASS_MENUS
                 || s == LiquidGlassNavBarPatch.JELLY) return -1;
-        if (s == LiquidGlassNavBarPatch.GLASS_CHATS || s == LiquidGlassNavBarPatch.CHATS_BLUR) return CHATS;
+        if (s == LiquidGlassNavBarPatch.GLASS_CHATS || s == LiquidGlassNavBarPatch.CHATS_BLUR
+                || s == LiquidGlassNavBarPatch.HELD_MESSAGE) return CHATS;
         for (int i = 0; i < 4; i++) {
             if (s == GlassLook.PART_OWN[i] || s == GlassLook.PART_FROST[i] || s == GlassLook.PART_MILK[i]
                     || s == GlassLook.PART_RIM[i]) return i;
@@ -173,12 +201,14 @@ final class GlassStudio extends StudioBase {
     private static int partOf(Setting s) {
         if (s == null) return GlassLook.HEADER;
         if (s == LiquidGlassNavBarPatch.REELS_BLUR || s == LiquidGlassNavBarPatch.REELS_FULL_SCREEN
-                || s == LiquidGlassNavBarPatch.REELS_FROSTED_STRIP
+                || s == LiquidGlassNavBarPatch.REELS_FROSTED_STRIP || s == LiquidGlassNavBarPatch.REELS_WHOLE_VIDEO
                 || s == LiquidGlassNavBarPatch.REELS_CLEAR_GLASS || s == LiquidGlassNavBarPatch.REELS_GLASS_SEEK
                 || s == LiquidGlassNavBarPatch.REELS_LIGHT_BAR
                 || s == LiquidGlassNavBarPatch.REELS_GLASS_BUTTONS
                 || s == LiquidGlassNavBarPatch.REELS_SEEK_ALWAYS
                 || s == LiquidGlassNavBarPatch.REELS_SEEK_HAPTICS
+                || s == LiquidGlassNavBarPatch.REELS_SEEK_THICK
+                || s == LiquidGlassNavBarPatch.REELS_SEEK_FLOATING
                 || s == GlassLook.REELS_STRIP) return GlassLook.REELS;
         if (s == LiquidGlassNavBarPatch.GLASS_SHARE_MENU || s == GlassLook.SHARE_ROUND || s == GlassLook.SHARE_BUTTONS) {
             return GlassLook.SHARE;
@@ -232,7 +262,19 @@ final class GlassStudio extends StudioBase {
             boolean on = b(e.getKey());
             for (SpringSwitch sw : e.getValue()) if (sw.isChecked() != on) sw.setChecked(on, true);
         }
+        updateFullScreenRow();
         updatePlaces();
+    }
+
+    /** The Reels page's Full screen, unless the whole page is grey (see {@link #greyed}). */
+    private View fullScreenRow;
+
+    /** Full screen does nothing with Whole video on: grey until that's off again. */
+    private void updateFullScreenRow() {
+        if (fullScreenRow == null) return;
+        boolean works = !b(LiquidGlassNavBarPatch.REELS_WHOLE_VIDEO);
+        fullScreenRow.setAlpha(works ? 1f : GREY);
+        enable(fullScreenRow, works);
     }
 
     /** Rows that only mean something while another switch is on, and that switch (see {@link #shownWhen}). */
@@ -531,10 +573,17 @@ final class GlassStudio extends StudioBase {
             placeRows[i].setContentDescription(Tr.f("%s, opens its page", Tr.t(PAGE_NAMES[i])));
             places.addView(placeRows[i]);
         }
+        SpringSwitch menus = syncedSwitch(LiquidGlassNavBarPatch.GLASS_MENUS, "Menus");
+        menusRow = openRow("layers", "Menus", menus, menus::toggle, false);
+        addHelp((LinearLayout) menusRow.getChildAt(1), LiquidGlassNavBarPatch.GLASS_MENUS,
+                LiquidGlassNavBarPatch.GLASS_MENUS.title);
+        places.addView(menusRow);
+        settingRows.put(LiquidGlassNavBarPatch.GLASS_MENUS.key, menusRow);
         SpringSwitch edges = syncedSwitch(LiquidGlassNavBarPatch.FROSTED_EDGES, "Screen edges");
         // No page of its own: the row flips its switch.
         edgesRow = openRow("blur", "Screen edges", edges, edges::toggle, false);
         places.addView(edgesRow);
+        settingRows.put(LiquidGlassNavBarPatch.FROSTED_EDGES.key, edgesRow);
         list.addView(places, cardLp(0));
         TextView note = Fluid.text(activity, "Tap a place with an arrow to change its settings. The switch turns it "
                 + "on or off. The tab bar has its own editor, the Glass garage.", 13, p.sub, Typeface.DEFAULT);
@@ -578,6 +627,7 @@ final class GlassStudio extends StudioBase {
             markStyles();
         });
         refreshers.add(() -> slider.setValue(v(s)));
+        settingRows.put(s.key, slider);
         return slider;
     }
 
@@ -586,6 +636,7 @@ final class GlassStudio extends StudioBase {
         slider.setStock(defaultOf(s));
         slider.setListener((value, fromUser) -> put(s, value));
         refreshers.add(() -> slider.setValue(v(s)));
+        settingRows.put(s.key, slider);
         return slider;
     }
 
@@ -612,27 +663,47 @@ final class GlassStudio extends StudioBase {
     }
 
     private LinearLayout toggle(BooleanSetting s, String name, String sub) {
-        return Fluid.switchRow(activity, p, name, sub, syncedSwitch(s, name));
+        LinearLayout row = Fluid.switchRow(activity, p, name, sub, syncedSwitch(s, name));
+        addHelp((LinearLayout) row.getChildAt(0), s, name);
+        settingRows.put(s.key, row);
+        return row;
+    }
+
+    /** A "?" after the name on top of {@code words}, for an option with something to say or show. */
+    private void addHelp(LinearLayout words, Setting s, String name) {
+        if (android.text.TextUtils.isEmpty(s.help)) return;
+        View help = HelpSheet.button(activity, p, name, () -> {
+            if (!closing) HelpSheet.show(activity, p, LiquidGlassNavBarPatch.EFFECTS, s, name);
+        });
+        // Taller than the name: the lines under it stay where they are.
+        LinearLayout.LayoutParams lp = (LinearLayout.LayoutParams) help.getLayoutParams();
+        lp.topMargin = lp.bottomMargin = -dp(4);
+        nameRow(words).addView(help);
+    }
+
+    /** The line of the name on top of {@code words}, with room for more after it. */
+    private LinearLayout nameRow(LinearLayout words) {
+        View name = words.getChildAt(0);
+        if (name instanceof LinearLayout) return (LinearLayout) name;
+        words.removeViewAt(0);
+        LinearLayout row = new LinearLayout(activity);
+        row.setGravity(Gravity.CENTER_VERTICAL);
+        // Only the name gives way when not everything fits.
+        row.addView(name, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        words.addView(row, 0, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT));
+        return row;
     }
 
     /** Jelly mode's switch, with its tag after the name. */
     private View jellyRow() {
         BooleanSetting s = LiquidGlassNavBarPatch.JELLY;
         LinearLayout row = toggle(s, s.title, s.summary);
-        LinearLayout words = (LinearLayout) row.getChildAt(0);
-        View name = words.getChildAt(0);
-        words.removeViewAt(0);
-        LinearLayout titleRow = new LinearLayout(activity);
-        titleRow.setGravity(Gravity.CENTER_VERTICAL);
-        // Only the name gives way when both don't fit.
-        titleRow.addView(name, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT,
-                ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
         LinearLayout.LayoutParams badgeLp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT,
                 ViewGroup.LayoutParams.WRAP_CONTENT);
         badgeLp.setMarginStart(dp(8));
-        titleRow.addView(Fluid.badge(activity, p, s.badge), badgeLp);
-        words.addView(titleRow, 0, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT,
-                ViewGroup.LayoutParams.WRAP_CONTENT));
+        nameRow((LinearLayout) row.getChildAt(0)).addView(Fluid.badge(activity, p, s.badge), 1, badgeLp);
         return row;
     }
 
@@ -652,15 +723,18 @@ final class GlassStudio extends StudioBase {
     /** The title's line, the Apply button and the master card, from the draft. */
     private void updateStatus() {
         int count = changes();
-        subtitle.setText(count == 0 ? Tr.t("Glass on the header, Reels, sheets and chats. Most of it shows right away.")
+        Fluid.setWords(subtitle, count == 0 ? Tr.t("Glass on the header, Reels, sheets and chats. Most of it shows right away.")
                 : Tr.n(count, "1 change not applied yet", "%s changes not applied yet"));
-        apply.setText(count == 0 ? Tr.t("Apply") : Tr.n(count, "Apply 1 change", "Apply %s changes"));
+        Fluid.setWords(apply, count == 0 ? Tr.t("Apply") : Tr.n(count, "Apply 1 change", "Apply %s changes"));
         apply.setTextColor(count == 0 ? p.sub : Color.WHITE);
         apply.setBackground(Fluid.pill(count == 0 ? p.idle : p.accent));
     }
 
     /** What each place's row says it has, and which places keep a feel of their own. */
     private void updatePlaces() {
+        for (TextView note : offNotes) {
+            if (note != null) note.setVisibility(b(LiquidGlassNavBarPatch.EFFECTS.enabled) ? View.GONE : View.VISIBLE);
+        }
         if (tabRow == null) return;
         setRowValue(tabRow, !LiquidGlassNavBarPatch.SETTINGS.isActive() ? "Off, on the Navigation bar page"
                 : LiquidGlassNavBarPatch.solidNow() ? "Solid, picked on the Navigation bar page" : "Glass garage");
@@ -670,10 +744,11 @@ final class GlassStudio extends StudioBase {
         }
         setRowValue(placeRows[CHATS], !b(LiquidGlassNavBarPatch.GLASS_CHATS) ? "Off"
                 : b(LiquidGlassNavBarPatch.CHATS_BLUR) ? "Top and message bars, messages blurred" : "Top and message bars");
+        setRowValue(menusRow, b(LiquidGlassNavBarPatch.GLASS_MENUS) ? "The small ones that pop up" : "Off");
         setRowValue(edgesRow, b(LiquidGlassNavBarPatch.FROSTED_EDGES) ? "Home and Search, top and bottom" : "Off");
         List<String> own = new ArrayList<>();
         for (int i = 0; i < 4; i++) if (b(GlassLook.PART_OWN[i])) own.add(Tr.t(NAMES[i]));
-        feelNote.setText(own.isEmpty() ? Tr.t("Every place uses this feel. Chats take the header's.")
+        Fluid.setWords(feelNote, own.isEmpty() ? Tr.t("Every place uses this feel. Chats take the header's.")
                 : Tr.f(own.size() == 1 ? "%s has a feel of its own, set on its page."
                 : "%s have a feel of its own, set on their pages.", Tr.list(own)));
     }
@@ -696,7 +771,8 @@ final class GlassStudio extends StudioBase {
             case GlassLook.REELS:
                 if (!glassBar()) return "Needs the Liquid Glass bar";
                 if (!LiquidGlassNavBarPatch.BLUR_VIDEOS.get()) return "Needs Blur videos behind the bar";
-                on.add(Tr.t(b(LiquidGlassNavBarPatch.REELS_FULL_SCREEN) ? "Full screen" : "Under the clock"));
+                on.add(Tr.t(b(LiquidGlassNavBarPatch.REELS_WHOLE_VIDEO) ? "Whole video"
+                        : b(LiquidGlassNavBarPatch.REELS_FULL_SCREEN) ? "Full screen" : "Under the clock"));
                 if (b(LiquidGlassNavBarPatch.REELS_FROSTED_STRIP)) on.add(Tr.t("frosted strip"));
                 if (b(LiquidGlassNavBarPatch.REELS_GLASS_SEEK)) on.add(Tr.t("glass seek bar"));
                 break;
@@ -738,16 +814,21 @@ final class GlassStudio extends StudioBase {
     /** Greys out a row that does nothing with the bar as it is. */
     private static View greyed(View row, boolean grey) {
         if (!grey) return row;
-        row.setAlpha(0.45f);
-        disable(row);
+        row.setAlpha(GREY);
+        enable(row, false);
         return row;
     }
 
-    private static void disable(View view) {
-        view.setEnabled(false);
+    /** How much of a row that does nothing still shows. */
+    private static final float GREY = 0.45f;
+
+    private static void enable(View view, boolean enabled) {
+        // What an option does is worth reading while it does nothing, too.
+        if (HelpSheet.TAG.equals(view.getTag())) return;
+        view.setEnabled(enabled);
         if (!(view instanceof ViewGroup)) return;
         ViewGroup group = (ViewGroup) view;
-        for (int i = 0; i < group.getChildCount(); i++) disable(group.getChildAt(i));
+        for (int i = 0; i < group.getChildCount(); i++) enable(group.getChildAt(i), enabled);
     }
 
     /** The tab bar's editor, the Glass garage, while the bar is Liquid Glass. */
@@ -793,6 +874,13 @@ final class GlassStudio extends StudioBase {
             why.setPadding(dp(32), dp(14), dp(32), dp(4));
             page.addView(why);
         }
+        // The page opens straight from the Style page too, past the switch for all of it.
+        TextView off = Fluid.text(activity, "Off for now: the header, Reels, sheets and chats look like Instagram's own.",
+                13, p.sub, Typeface.DEFAULT);
+        off.setPadding(dp(32), dp(14), dp(32), dp(4));
+        off.setVisibility(b(LiquidGlassNavBarPatch.EFFECTS.enabled) ? View.GONE : View.VISIBLE);
+        offNotes[which] = off;
+        page.addView(off);
         LinearLayout onCard = card();
         onCard.addView(toggle(which == CHATS ? LiquidGlassNavBarPatch.GLASS_CHATS : ON[which],
                 which == CHATS ? "Glass chats" : ON_NAMES[which], null));
@@ -818,10 +906,19 @@ final class GlassStudio extends StudioBase {
                     "The bar turns clearer over a reel"), LiquidGlassNavBarPatch.REELS_BLUR), inert));
             settingsCard.addView(toggle(LiquidGlassNavBarPatch.REELS_LIGHT_BAR, "Light bar on Reels",
                     "In light mode, with dark icons"));
-            settingsCard.addView(greyed(shownWhen(toggle(LiquidGlassNavBarPatch.REELS_FULL_SCREEN, "Full screen",
-                    "Up behind the status bar"), LiquidGlassNavBarPatch.REELS_BLUR), inert));
+            settingsCard.addView(greyed(shownWhen(toggle(LiquidGlassNavBarPatch.REELS_WHOLE_VIDEO, "Whole video",
+                    "Not zoomed, with black above and below"), LiquidGlassNavBarPatch.REELS_BLUR), inert));
+            View fullScreen = shownWhen(toggle(LiquidGlassNavBarPatch.REELS_FULL_SCREEN, "Full screen",
+                    "Up behind the status bar"), LiquidGlassNavBarPatch.REELS_BLUR);
+            settingsCard.addView(greyed(fullScreen, inert));
+            fullScreenRow = inert ? null : fullScreen;
+            updateFullScreenRow();
             settingsCard.addView(greyed(shownWhen(toggle(LiquidGlassNavBarPatch.REELS_GLASS_SEEK, "Glass seek bar",
                     "With a lens as you drag it"), LiquidGlassNavBarPatch.REELS_BLUR), inert));
+            settingsCard.addView(greyed(shownWhen(toggle(LiquidGlassNavBarPatch.REELS_SEEK_THICK, "Thicker seek bar",
+                    "And easier to take hold of"), LiquidGlassNavBarPatch.REELS_GLASS_SEEK), inert));
+            settingsCard.addView(greyed(shownWhen(toggle(LiquidGlassNavBarPatch.REELS_SEEK_FLOATING, "Floating seek bar",
+                    "Thin, and clear of the screen's edges"), LiquidGlassNavBarPatch.REELS_GLASS_SEEK), inert));
             settingsCard.addView(greyed(shownWhen(toggle(LiquidGlassNavBarPatch.REELS_SEEK_HAPTICS, "Seek bar haptics",
                     "Ticks as you drag it"), LiquidGlassNavBarPatch.REELS_GLASS_SEEK), inert));
             settingsCard.addView(toggle(LiquidGlassNavBarPatch.REELS_SEEK_ALWAYS, "Seek bar on every reel",
@@ -837,6 +934,8 @@ final class GlassStudio extends StudioBase {
         } else {
             settingsCard.addView(shownWhen(toggle(LiquidGlassNavBarPatch.CHATS_BLUR, "Blur messages",
                     "Frosts the messages behind the chat bars"), LiquidGlassNavBarPatch.GLASS_CHATS));
+            settingsCard.addView(toggle(LiquidGlassNavBarPatch.HELD_MESSAGE, "Blur behind a held message",
+                    "Holding a message blurs the rest of the chat."));
         }
         page.addView(heading("Glass", ""));
         page.addView(settingsCard, cardLp(0));
@@ -1092,7 +1191,12 @@ final class GlassStudio extends StudioBase {
 
             @Override
             public boolean fullScreen() {
-                return b(LiquidGlassNavBarPatch.REELS_FULL_SCREEN);
+                return b(LiquidGlassNavBarPatch.REELS_FULL_SCREEN) && !wholeVideo();
+            }
+
+            @Override
+            public boolean wholeVideo() {
+                return b(LiquidGlassNavBarPatch.REELS_WHOLE_VIDEO);
             }
 
             @Override
@@ -1164,7 +1268,7 @@ final class GlassStudio extends StudioBase {
 
     /** The name and the dots for {@code which}, also while it's only being dragged to. */
     private void showName(int which) {
-        partName.setText(Tr.t(NAMES[which]));
+        Fluid.setWords(partName, Tr.t(NAMES[which]));
         markDots(which);
     }
 
@@ -1672,7 +1776,8 @@ final class GlassStudio extends StudioBase {
         }
         words.addView(under);
         row.addView(words, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
-        row.addView(Fluid.text(activity, valueText(s, stored.get(s.key)) + "  →  ", 15, p.sub, Typeface.DEFAULT));
+        String was = Tr.t(valueText(s, stored.get(s.key)));
+        row.addView(Fluid.text(activity, was + "  →  ", 15, p.sub, Typeface.DEFAULT));
         row.addView(Fluid.text(activity, valueText(s, draft.get(s.key)), 15, p.accent, Fluid.BOLD));
         return row;
     }
@@ -1704,7 +1809,9 @@ final class GlassStudio extends StudioBase {
         }
         if (s == GlassLook.FROST || s == GlassLook.MILK || s == GlassLook.RIM
                 || s == LiquidGlassNavBarPatch.EFFECTS.enabled || s == LiquidGlassNavBarPatch.JELLY) return "Every place";
-        if (s == LiquidGlassNavBarPatch.GLASS_CHATS || s == LiquidGlassNavBarPatch.CHATS_BLUR) return "Chats";
+        if (s == LiquidGlassNavBarPatch.GLASS_CHATS || s == LiquidGlassNavBarPatch.CHATS_BLUR
+                || s == LiquidGlassNavBarPatch.HELD_MESSAGE) return "Chats";
+        if (s == LiquidGlassNavBarPatch.GLASS_MENUS) return "Menus";
         if (s == LiquidGlassNavBarPatch.FROSTED_EDGES) return "Screen edges";
         return NAMES[partOf(s)];
     }
@@ -1754,6 +1861,7 @@ final class GlassStudio extends StudioBase {
             {{"Reels glass", "A frosted strip under each reel's caption, which scrolls away with the reel."},
                     {"Strip height", "How tall that strip is."},
                     {"Clear glass", "The tab bar turns clearer glass over a reel."},
+                    {"Whole video", "Reels aren't zoomed, and the rest of the screen stays black."},
                     {"Full screen", "Reels fill the whole screen, up behind the clock. Off, the status bar "
                             + "stays black above them."}},
             {{"Glass share menu", "The share sheet becomes frosted glass."},

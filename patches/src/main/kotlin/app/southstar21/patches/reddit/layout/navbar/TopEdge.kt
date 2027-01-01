@@ -4,7 +4,6 @@ import app.morphe.patcher.extensions.InstructionExtensions.addInstructions
 import app.morphe.patcher.extensions.InstructionExtensions.instructions
 import app.morphe.patcher.extensions.InstructionExtensions.replaceInstruction
 import app.morphe.patcher.patch.BytecodePatchContext
-import app.morphe.patcher.patch.PatchException
 import app.morphe.patcher.util.proxy.mutableTypes.MutableMethod
 import app.southstar21.patches.reddit.shared.FUNCTION0
 import app.southstar21.patches.reddit.shared.OBJECT
@@ -26,7 +25,6 @@ import com.android.tools.smali.dexlib2.iface.instruction.OneRegisterInstruction
 import com.android.tools.smali.dexlib2.iface.instruction.RegisterRangeInstruction
 import com.android.tools.smali.dexlib2.iface.instruction.TwoRegisterInstruction
 import com.android.tools.smali.dexlib2.iface.reference.MethodReference
-import java.util.logging.Logger
 
 private const val TOP_EDGE = "Lapp/southstar21/extension/reddit/bar/TopEdge;"
 private const val BRIDGE = "Lapp/southstar21/extension/reddit/Bridge;"
@@ -54,20 +52,14 @@ internal class TopPages(
     val state: String,
 )
 
-/** Where such a page is kept below the status bar, where its title is composed, and the registers with the state and the title's height. */
-internal class TitledPage(val method: Method, val inset: Int, val title: Int, val state: Int, val height: Int)
-
-/** The top pages, or null if this Reddit's are others: they stay as they are then. */
-context(_: BytecodePatchContext)
-internal fun findTopPages(modifier: String): TopPages? = try {
-    find(modifier)
-} catch (missing: PatchException) {
-    Logger.getLogger("TopEdge").warning("The pages stay below the status bar: ${missing.message}")
-    null
-}
+/**
+ * Where such a page is kept below the status bar, where its title is composed, and the registers with the
+ * state and the title's height, which the page above the title gets too, and the title's own.
+ */
+internal class TitledPage(val method: Method, val inset: Int, val title: Int, val state: Int, val height: Int, val titleHeight: Int)
 
 context(patchContext: BytecodePatchContext)
-private fun find(modifier: String): TopPages {
+internal fun findTopPages(modifier: String): TopPages {
     val homeScreen = classOf(HOME)
     val home = homeScreen.methods.filter { it.implementation != null }.flatMap { it.code }.mapNotNull { it.call }
         .filter { it.returnType == "V" && it.parameterTypes.any { type -> type.toString() == modifier } }
@@ -147,18 +139,27 @@ private fun titledPage(method: Method, modifier: String): TitledPage {
     val inset = method.insets(modifier).single()
     val title = code.indices.single { at -> code[at].call?.let(::isTitle) == true }
     val first = (code[title] as? RegisterRangeInstruction).orChanged("registers of a title").startRegister
-    // The state is moved there after the page; before it, it is where that came from.
-    val moved = (title downTo inset).firstOrNull { code[it].writes(first + 1) }.orChanged("state of a title")
-    val state = (code[moved] as? TwoRegisterInstruction)?.takeIf { code[moved].opcode == Opcode.MOVE_OBJECT }
-        .orChanged("state of a title").registerB
-    val height = first + 2
-    if ((inset..moved).any { code[it].writes(state) } || (inset..title).any { code[it].writes(height) }) {
-        null.orChanged("order a page with a title is composed in")
-    }
-    return TitledPage(method, inset, title, state, height)
+    return TitledPage(method, inset, title, code.before(first + 1, inset, title), code.before(first + 2, inset, title), first + 2)
 }
 
-private fun Instruction.writes(register: Int): Boolean {
+/** Where what is in [register] at [to] is at [from]: there already, or moved from another one between those. */
+private fun List<Instruction>.before(register: Int, from: Int, to: Int): Int {
+    val moved = (to - 1 downTo from).firstOrNull { this[it].writes(register) } ?: return register
+    val source = (this[moved] as? TwoRegisterInstruction)?.takeIf { this[moved].opcode in MOVES }.orChanged("state of a title").registerB
+    if ((from..moved).any { this[it].writes(source) }) null.orChanged("order a page with a title is composed in")
+    return source
+}
+
+private val MOVES = setOf(
+    Opcode.MOVE,
+    Opcode.MOVE_FROM16,
+    Opcode.MOVE_16,
+    Opcode.MOVE_OBJECT,
+    Opcode.MOVE_OBJECT_FROM16,
+    Opcode.MOVE_OBJECT_16,
+)
+
+internal fun Instruction.writes(register: Int): Boolean {
     if (!opcode.setsRegister()) return false
     val first = (this as? OneRegisterInstruction)?.registerA ?: return false
     return first == register || (opcode.setsWideRegister() && first + 1 == register)
@@ -196,8 +197,8 @@ internal fun raiseTopPages(pages: TopPages, modifier: String) {
             addInstructions(
                 page.title,
                 """
-                    invoke-static/range { v$height .. v$height }, $TOP_EDGE->titleHeight(F)F
-                    move-result v$height
+                    invoke-static/range { v${page.titleHeight} .. v${page.titleHeight} }, $TOP_EDGE->titleHeight(F)F
+                    move-result v${page.titleHeight}
                 """,
             )
             addInstructions(

@@ -25,7 +25,7 @@ import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 
-import app.southstar21.extension.youtubemusic.liquidglass.GlassGarage;
+import app.southstar21.extension.youtubemusic.liquidglass.BarStyles;
 import app.southstar21.extension.youtubemusic.logo.CustomLogoPatch;
 import app.southstar21.extension.youtubemusic.notification.NotificationTweaksPatch;
 import app.southstar21.extension.shared.settings.Dims;
@@ -218,9 +218,21 @@ final class CustomRows {
 
     // region Lock screen wallpaper
 
-    /** The bar and mini player as they look now, opening the garage (see {@link GlassGarage#card}). */
-    static View glassLook(SettingsMenu menu, Setting setting) {
-        return GlassGarage.card(menu.activity(), menu::replaceTop);
+    /** The bar as it looks now, opening the garage of its style (see {@link BarStyles#card}). */
+    static View look(SettingsMenu menu, Setting setting) {
+        return BarStyles.card(menu.activity(), menu::replaceTop);
+    }
+
+    /** Solid, Liquid Glass or Material 3 Expressive: the page and the menu's controls follow the one picked. */
+    static View barStyle(SettingsMenu menu, Setting setting) {
+        Object before = setting.value();
+        View choice = BarStyles.choice(menu.activity(), () -> {
+            menu.patchPages.changed(setting, before);
+            // The tapped tile's ring first.
+            menu.root.postDelayed(menu::replaceTop, 90);
+        });
+        choice.setPadding(menu.dp(8), menu.dp(10), menu.dp(8), menu.dp(12));
+        return choice;
     }
 
     /**

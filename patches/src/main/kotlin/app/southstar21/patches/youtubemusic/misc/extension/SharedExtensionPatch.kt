@@ -68,6 +68,10 @@ val youTubeMusicSharedExtensionPatch = bytecodePatch {
     extendWith("extensions/youtubemusic.mpe")
 
     execute {
+        MusicActivityOnCreateFingerprint.method.addInstruction(
+            0,
+            "invoke-static/range { p0 .. p0 }, $YOUTUBE_MUSIC_HOOKS_CLASS->onMainActivityCreate(Landroid/app/Activity;)V",
+        )
         MusicActivityWindowFocusFingerprint.method.addInstruction(
             0,
             "invoke-static { p0 }, $YOUTUBE_MUSIC_HOOKS_CLASS->onMainActivityWindowFocusChanged(Landroid/app/Activity;)V",
@@ -108,24 +112,24 @@ internal fun youTubeMusicPatch(
  * after every patch of the run, from every source. (Not from this shared patch: Morphe Manager only stops the build when
  * a patch the user selected fails, and nobody selects a dependency.)
  *
- * That patch adds a call to its checkGmsCore(Activity) at the start of MusicActivity.onCreate.
- * Only the method is matched, not its class, which was renamed along with the patch. Its extension
- * classes alone prove nothing: Morphe Patches add them whenever any of its patches is used.
+ * That patch adds a call to its checkGmsCore(Activity) at the start of MusicActivity.onCreate, and
+ * PatchLab's own patch for it one whose name ends the same. Only the method is matched, not its class,
+ * which was renamed along with the patch. Morphe's extension classes alone prove nothing: Morphe
+ * Patches add them whenever any of its patches is used.
  */
 context(patchContext: BytecodePatchContext)
 internal fun requireGmsCoreSupport() {
     val hasGmsCoreSupport = MusicActivityOnCreateFingerprint.method.instructions.any { instruction ->
         val reference = (instruction as? ReferenceInstruction)?.reference as? MethodReference
-        reference != null && reference.name == "checkGmsCore" &&
+        reference != null && reference.name.endsWith("checkGmsCore") &&
             reference.parameterTypes.map { it.toString() } == listOf("Landroid/app/Activity;")
     }
     if (!hasGmsCoreSupport) {
         throw PatchException(
-            "YouTube Music can't sign in without the MicroG support patch from Morphe Patches " +
-                "(called GmsCore support in older versions). In Morphe Manager, turn on Expert mode " +
-                "and patch YouTube Music with both Morphe Patches (with MicroG support) and " +
-                "southstar21 Patches. YouTube Music 9.40.51 is the stable version and needs Morphe " +
-                "Patches 2.9 or newer; with Morphe Patches 2.8 use 9.35.54. 9.51.51 is experimental.",
+            "MicroG support is missing, and YouTube Music can't sign in without it. In Morphe Manager, " +
+                "turn on Expert mode, add Morphe Patches and select their MicroG support patch too. " +
+                "(If it isn't offered there, your Morphe Patches don't support this YouTube Music version: update them, or patch " +
+                "a version they support.)",
         )
     }
 }

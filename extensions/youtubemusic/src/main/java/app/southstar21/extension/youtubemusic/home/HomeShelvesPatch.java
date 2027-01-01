@@ -39,10 +39,8 @@ import app.southstar21.extension.youtubemusic.settings.Settings;
  * header's title near its start or its end (before or after its items), so that's where the
  * title is looked for: the same words as an item's name in the middle don't count.
  * <p>
- * The speed dial keeps its shelf, with only its spacing: its content (the grid and its controls,
- * the shelf's parts) goes instead. An empty first item would leave the next shelf right under
- * the chips, and YouTube Music, whose list then guesses it's scrolled, shows the line under the
- * top bar it keeps for a scrolled Home.
+ * The speed dial goes by its name, whatever the language. When the first shelf is a hidden one,
+ * {@link TopShelfSpace} gives its space under the chips back.
  * <p>
  * Premium's smart downloads prompts come two ways. On Home, a "Turn on Smart downloads" banner
  * (music_compact_banner.eml, smart_downloads_promo) in the Your downloads shelf, which goes like
@@ -53,8 +51,6 @@ import app.southstar21.extension.youtubemusic.settings.Settings;
 public final class HomeShelvesPatch {
     private static final String HEADER = LithoPaths.MUSIC_SHELF_HEADER;
     private static final String SPEED_DIAL = LithoPaths.MUSIC_SPEED_DIAL_SHELF;
-    /** What the names of the speed dial's parts start with. */
-    private static final String SPEED_DIAL_PART = "music_speed_dial_shelf_";
     /** "Your downloads", which YouTube Music builds itself; its header and banner sit one level deeper. */
     private static final String DOWNLOADS = LithoPaths.MUSIC_DOWNLOADS_SHELF;
     private static final String BANNER = LithoPaths.MUSIC_COMPACT_BANNER;
@@ -79,6 +75,9 @@ public final class HomeShelvesPatch {
         }
     };
 
+    /** Whether a whole shelf was hidden since the app started. */
+    private static volatile boolean shelfHidden;
+    private static boolean scrollPending;
     private static WeakReference<Activity> installedOn = new WeakReference<>(null);
     private static boolean layoutPending = true;
     /** Frames skipped in a row (see onPreDraw): a few at most, so a fight can never freeze the app. */
@@ -122,7 +121,8 @@ public final class HomeShelvesPatch {
             if (builder.lastIndexOf("Type|") != length - 5) return false;
             int bars = 0;
             for (int i = 0; i < length; i++) if (builder.charAt(i) == '|') bars++;
-            if (builder.indexOf(SPEED_DIAL) == 0) return ask(state, false, bars == 3 && Settings.hideSpeedDial());
+            // It has a setting of its own, so its title isn't one to pick.
+            if (builder.indexOf(SPEED_DIAL) == 0) return false;
             if (bars == 4) {
                 return builder.indexOf(DOWNLOADS) == 0 && ask(state, onHome(componentContext), true);
             }
@@ -156,28 +156,32 @@ public final class HomeShelvesPatch {
             if (data == null || asked == NOT_ASKED) return false;
             boolean home = asked == ASKED_ON_HOME;
             String start = new String(data, 0, Math.min(80, data.length), StandardCharsets.ISO_8859_1);
+            if (start.contains(SPEED_DIAL)) return hidden(Settings.hideSpeedDial());
             if (start.contains(HEADER)) {
                 String title = headerTitle(data);
                 if (home && title != null && !title.isEmpty()) Settings.noteShelf(title);
                 return false;
             }
-            // The speed dial's parts (music_speed_dial_shelf_with_controller.eml, its content);
-            // the shelf itself stays.
-            if (start.contains(SPEED_DIAL_PART) && !start.contains(SPEED_DIAL)) return Settings.hideSpeedDial();
             // The "Turn on Smart downloads" banner in Your downloads.
             if (start.contains(BANNER)) return Settings.hideSmartDownloads() && contains(data, SMART_DOWNLOADS_PROMO);
             if (!home) return false;
             // Your downloads by its own name, whatever its title is in the phone's language.
             if (start.contains(DOWNLOADS)) {
-                if (Settings.hideYourDownloads()) return true;
+                if (Settings.hideYourDownloads()) return hidden(true);
             }
             for (String title : Settings.hiddenShelves()) {
-                if (hasTitle(data, title)) return true;
+                if (hasTitle(data, title)) return hidden(true);
             }
         } catch (Throwable t) {
             Log.e(YouTubeMusicHooks.TAG, "Home shelves", t);
         }
         return false;
+    }
+
+    /** Notes that a whole shelf is hidden, which could be Home's first. */
+    private static boolean hidden(boolean hide) {
+        if (hide) shelfHidden = true;
+        return hide;
     }
 
     /**
@@ -312,14 +316,20 @@ public final class HomeShelvesPatch {
             if (installedOn.get() == activity) return;
             installedOn = new WeakReference<>(activity);
             smartDownloadsId = Res.id(activity, "music_auto_offline_education_shelf");
-            if (smartDownloadsId == 0) return;
             ViewTreeObserver observer = activity.getWindow().getDecorView().getViewTreeObserver();
             observer.addOnGlobalLayoutListener(() -> layoutPending = true);
-            // Before the frame is drawn; a frame with the card still in it is skipped.
+            observer.addOnScrollChangedListener(() -> scrollPending = true);
+            // Before the frame is drawn; a frame with the card still in it is skipped, and so is one
+            // without the space above the first shelf.
             observer.addOnPreDrawListener(() -> {
-                if (!layoutPending) return true;
+                boolean layout = layoutPending, scroll = scrollPending;
                 layoutPending = false;
-                if (apply(activity) && skippedFrames < 2) {
+                scrollPending = false;
+                if (!layout && !(scroll && shelfHidden)) return true;
+                boolean changed = layout && apply(activity);
+                if (shelfHidden) changed |= layout ? TopShelfSpace.afterLayout(activity) : TopShelfSpace.afterScroll();
+                if (TopShelfSpace.unsettled) scrollPending = true;
+                if (changed && skippedFrames < 2) {
                     skippedFrames++;
                     return false;
                 }

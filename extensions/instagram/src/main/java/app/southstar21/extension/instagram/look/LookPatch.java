@@ -19,7 +19,7 @@ public final class LookPatch {
             new SettingsGroup("Background", LookSettings.DARK, LookSettings.LIGHT, LookSettings.TINT),
             new SettingsGroup("Shapes", LookSettings.CORNERS, LookSettings.BUTTONS, LookSettings.AVATARS,
                     LookSettings.POST_CORNERS, LookSettings.POST_CARDS),
-            new SettingsGroup("Type", LookSettings.FONT, LookSettings.TEXT_SIZE),
+            new SettingsGroup("Type", LookSettings.FONT, LookSettings.EMOJI, LookSettings.TEXT_SIZE),
             new SettingsGroup("Layout", LookSettings.DENSITY, LookSettings.LARGE_STORIES,
                     LookSettings.THICK_STORY_BAR, LookSettings.HEADER, LookSettings.HEADER_CUSTOM),
             new SettingsGroup("Glow", LookSettings.GLOW, LookSettings.GLOW_REELS, LookSettings.GLOW_CHATS,
@@ -40,7 +40,7 @@ public final class LookPatch {
                             + "story rings, badges, the like heart and your chat bubbles. Pick a whole look in a "
                             + "tap, or set it yourself: dark mode pure black or tinted, light mode white, "
                             + "paper or tinted, rounder or squarer corners and buttons, rounded profile pictures, "
-                            + "one font for the whole app, text size, tighter or roomier spacing, larger stories, "
+                            + "one font for the whole app, the style of emoji, text size, tighter or roomier spacing, larger stories, "
                             + "a thicker story bar and a greeting or your own text at the top of Home. Posts can "
                             + "have rounded corners, sit on cards and glow in the colors of their own picture, also "
                             + "on Reels and in chats. Look needs Android 11 or newer.",

@@ -161,8 +161,8 @@ final class GarageControls {
             }
             row.setVisibility(mask != null ? View.VISIBLE : View.GONE);
             if (mask == null) return;
-            why.setText(Tr.f(mask.why, garage.format(mask.by, garage.value(mask.by))));
-            fix.setText(Tr.t(mask.fix));
+            Fluid.setWords(why, Tr.f(mask.why, garage.format(mask.by, garage.value(mask.by))));
+            Fluid.setWords(fix, Tr.t(mask.fix));
         });
         return row;
     }

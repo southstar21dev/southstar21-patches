@@ -15,6 +15,7 @@ import android.view.Menu;
 import android.view.MenuItem;
 import android.view.View;
 import android.view.ViewGroup;
+import android.widget.LinearLayout;
 import android.widget.PopupMenu;
 import android.widget.Space;
 import android.widget.TextView;
@@ -42,12 +43,13 @@ public final class PlaybackSpeed {
     private static final int[] CHOICES = {50, 75, 90, 100, 110, 125, 150, 175, 200};
     /** Morphe Patches' Playback speed sets the player's speed itself, under this app's controls. */
     private static final String MORPHE_KEY = "morphe_music_playback_speed_enabled";
+    /** The speed picked there. At normal speed theirs passes on whatever the player is given. */
+    private static final String MORPHE_SPEED_KEY = "morphe_music_playback_speed_factor";
     /** A speed that doesn't take (while casting, say) isn't set again sooner than this. */
     private static final long RETRY_MS = 1000;
 
     private static final Handler MAIN = new Handler(Looper.getMainLooper());
     private static volatile boolean checkPending;
-    private static Boolean morphe;
     private static SpeedMemory songs;
     private static long triedAt;
     /** What was set by this, so switching it off puts the normal speed back. */
@@ -55,6 +57,8 @@ public final class PlaybackSpeed {
 
     private static WeakReference<TextView> button = new WeakReference<>(null);
     private static WeakReference<View> gap = new WeakReference<>(null);
+    /** The gap's own width, for when it gets its room back. */
+    private static int gapWidth;
     private static WeakReference<View> podcastButton = new WeakReference<>(null), podcastText = new WeakReference<>(null);
 
     private PlaybackSpeed() {
@@ -92,10 +96,13 @@ public final class PlaybackSpeed {
 
     // endregion
 
-    /** Whether Morphe Patches' own speed is in the app and on: this one stands down for it. */
+    /**
+     * Whether Morphe Patches' own speed is in the app and in use: this one stands down for it. Theirs is
+     * on from the start, so on alone says nothing, and its speed can change at any time.
+     */
     public static boolean morpheOn() {
-        if (morphe == null) morphe = Compatibility.morpheOn(MORPHE_KEY);
-        return morphe;
+        return Compatibility.morpheOn(MORPHE_KEY)
+                && SpeedMemory.otherThanNormal(Compatibility.morpheText(MORPHE_SPEED_KEY, "1.0"));
     }
 
     private static boolean on() {
@@ -179,8 +186,7 @@ public final class PlaybackSpeed {
         if (!on()) {
             if (view != null && view.getParent() instanceof ViewGroup) ((ViewGroup) view.getParent()).removeView(view);
             button.clear();
-            View space = gap.get();
-            if (space != null) space.setVisibility(View.VISIBLE);
+            room(gap.get(), true);
             gap.clear();
             return;
         }
@@ -199,13 +205,54 @@ public final class PlaybackSpeed {
         boolean podcast = podcast();
         int shown = podcast ? View.GONE : View.VISIBLE;
         if (view.getVisibility() != shown) view.setVisibility(shown);
-        View space = row.getChildAt(row.indexOfChild(view) + 1);
-        if (space instanceof Space) {
-            // The space balances the row, so the button takes its place and nothing moves.
-            int spaceShown = podcast ? View.VISIBLE : View.GONE;
-            if (space.getVisibility() != spaceShown) space.setVisibility(spaceShown);
-            gap = new WeakReference<>(space);
+        View space = podcast ? null : space(row, view);
+        if (space == gap.get()) {
+            room(space, false);
+            return;
         }
+        // The space balances the row, so the button takes its place and nothing moves.
+        room(gap.get(), true);
+        room(space, false);
+        gap = new WeakReference<>(space);
+    }
+
+    /** The space whose place the button takes, null when none is shown. */
+    private static View space(ViewGroup row, View button) {
+        int start = row.indexOfChild(button) + 1, count = row.getChildCount();
+        boolean[] spaces = new boolean[count], shown = new boolean[count], fills = new boolean[count];
+        for (int i = start; i < count; i++) {
+            View child = row.getChildAt(i);
+            ViewGroup.LayoutParams params = child.getLayoutParams();
+            spaces[i] = child instanceof Space;
+            shown[i] = child.getVisibility() != View.GONE;
+            fills[i] = params instanceof LinearLayout.LayoutParams && ((LinearLayout.LayoutParams) params).weight > 0;
+        }
+        return row.getChildAt(slot(spaces, shown, fills, start));
+    }
+
+    /**
+     * The first space that is shown, up to the song and video switch, which fills the rest of the row. -1 when
+     * there is none. Not simply the next one: Morphe's Soundproof has a button of its own before the space, and
+     * while that one shows, only the space that makes up for the Ask button is left.
+     */
+    static int slot(boolean[] spaces, boolean[] shown, boolean[] fills, int start) {
+        for (int i = start; i < spaces.length && !fills[i]; i++) if (spaces[i] && shown[i]) return i;
+        return -1;
+    }
+
+    /**
+     * Gives the space its room in the row, or takes it. By its width: YouTube Music and Morphe show and hide the
+     * spaces themselves.
+     */
+    private static void room(View space, boolean own) {
+        if (space == null) return;
+        ViewGroup.LayoutParams params = space.getLayoutParams();
+        if (params == null) return;
+        if (params.width > 0) gapWidth = params.width;
+        int width = own ? gapWidth : 0;
+        if (params.width == width) return;
+        params.width = width;
+        space.setLayoutParams(params);
     }
 
     private static TextView create(Activity activity) {

@@ -430,6 +430,19 @@ public final class Palette {
     /** Meta's own blues in its design system (not Instagram's): primary buttons, and their dark mode partner. */
     private static final int[] META_BLUES = {0x0064E0, 0x0082FB};
 
+    /**
+     * Your chat bubbles from the top of the screen to its bottom in Instagram's default chat theme:
+     * pink, violet and its indigo. The theme holds them as text, and only the indigo is one of the
+     * accent colors, so by itself it was the only stop that changed (#263).
+     */
+    static final int[] CHAT_GRADIENT = {0xD300C5, 0x7638FA, 0x4A5DF9};
+
+    /** How light each stop is in your color: palest at the top, as the studio's preview shows a bubble. */
+    private static final int[] BUBBLE_TONES = {BUBBLE_TOP, BUBBLE_MIDDLE, INDIGO_BASE};
+
+    /** Marks a key of {@link #codeColors} as a stop of {@link #CHAT_GRADIENT}: above any RGB, so no literal finds it. */
+    static final int BUBBLE_KEY = 0x1000000;
+
     /** Code colors this close to gray stay as they are: Instagram uses one value for text and backgrounds. */
     private static final int NEUTRAL_SPREAD = 24;
 
@@ -497,6 +510,12 @@ public final class Palette {
             int nightBg = darker(night.bg, night.bg0) == night.bg ? night.bg0 : night.bg;
             int fill = new Mode(values, dayBg, nightBg).fill & 0xFFFFFF;
             for (int blue : META_BLUES) map.put(blue, fill);
+            // Your bubbles in a chat with no theme of its own.
+            Mode chat = new Mode(values, dayBg, nightBg);
+            for (int i = 0; i < CHAT_GRADIENT.length; i++) {
+                int stop = CHAT_GRADIENT[i];
+                map.put(BUBBLE_KEY | stop, (values.bubbles ? chat.bubble(BUBBLE_TONES[i]) : stop) & 0xFFFFFF);
+            }
         }
         // Compose screens such as the DM inbox paint Instagram's dark background from a literal.
         // It is a neutral, so the rules above skip it. Light mode draws its text with the same

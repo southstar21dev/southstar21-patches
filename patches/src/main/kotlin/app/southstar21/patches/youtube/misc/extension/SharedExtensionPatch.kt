@@ -99,22 +99,23 @@ val youTubeSharedExtensionPatch = bytecodePatch {
  * every source. (Not from the shared patch: Morphe Manager only stops the build when a patch the
  * user selected fails, and nobody selects a dependency.)
  *
- * That patch adds a call to its checkGmsCore(Activity) at the start of MainActivity.onCreate. Its
- * extension classes alone prove nothing: Morphe Patches add them whenever any of its patches is used.
+ * That patch adds a call to its checkGmsCore(Activity) at the start of MainActivity.onCreate, and
+ * PatchLab's own patch for it one whose name ends the same. Morphe's extension classes alone prove
+ * nothing: Morphe Patches add them whenever any of its patches is used.
  */
 context(patchContext: BytecodePatchContext)
 internal fun requireMicroGSupport() {
     val hasMicroGSupport = MainActivityOnCreateFingerprint.method.instructions.any { instruction ->
         val reference = (instruction as? ReferenceInstruction)?.reference as? MethodReference
-        reference != null && reference.name == "checkGmsCore" &&
+        reference != null && reference.name.endsWith("checkGmsCore") &&
             reference.parameterTypes.map { it.toString() } == listOf("Landroid/app/Activity;")
     }
     if (!hasMicroGSupport) {
         throw PatchException(
-            "YouTube closes itself without the MicroG support patch from Morphe Patches. In Morphe " +
-                "Manager, turn on Expert mode and patch YouTube with both Morphe Patches (with MicroG " +
-                "support) and southstar21 Patches. YouTube 21.40.166 needs Morphe Patches 2.9 or " +
-                "newer; with Morphe Patches 2.8 use 21.35.448.",
+            "MicroG support is missing, and YouTube closes itself without it. In Morphe Manager, turn on " +
+                "Expert mode, add Morphe Patches and select their MicroG support patch too. " +
+                "(If it isn't offered there, your Morphe Patches don't support this YouTube version: update them, or patch " +
+                "a version they support.)",
         )
     }
 }

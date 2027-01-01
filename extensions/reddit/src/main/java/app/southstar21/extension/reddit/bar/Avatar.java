@@ -21,9 +21,14 @@ import java.util.Objects;
 import app.southstar21.extension.reddit.Bridge;
 import app.southstar21.extension.reddit.RedditHooks;
 import app.southstar21.extension.shared.bar.BarIcon;
+import app.southstar21.extension.shared.bar.BooleanSetting;
 
 /** The account's picture for its tab, round, loaded the way Reddit loads its own. */
 final class Avatar {
+    static final BooleanSetting PLAIN = new BooleanSetting("reddit_profile_icon",
+            "Profile icon", "Shows a person in the bar instead of your account's picture.", false, false)
+            .preview(AvatarDemo::new);
+
     /** Bigger than the bar ever shows it. */
     private static final int SIZE_PX = 144;
 
@@ -31,7 +36,7 @@ final class Avatar {
     private static Context context;
     private static Target target;
     private static BarIcon icon;
-    private static boolean changed;
+    private static boolean changed, wasPlain;
 
     private Avatar() {
     }
@@ -46,6 +51,11 @@ final class Avatar {
             changed = true;
             load();
         });
+    }
+
+    /** Whether Reddit has named an account: every one has a picture, if only a drawn one. */
+    static boolean signedIn() {
+        return url != null;
     }
 
     static void start(Activity activity) {
@@ -64,12 +74,17 @@ final class Avatar {
         }
     }
 
-    /** Null until it's there. */
+    /** Null until it's there, and for Reddit's icon. */
     static BarIcon icon() {
-        return icon;
+        return PLAIN.get() ? null : icon;
     }
 
     static boolean takeChanged() {
+        boolean plain = PLAIN.get();
+        if (plain != wasPlain) {
+            wasPlain = plain;
+            return true;
+        }
         boolean was = changed;
         changed = false;
         return was;

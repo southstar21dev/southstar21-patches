@@ -44,6 +44,7 @@ jobs:
             :extensions:instagram:compileDebugJavaWithJavac :extensions:youtubemusic:compileDebugJavaWithJavac \
             :extensions:reddit:compileDebugJavaWithJavac :extensions:x:compileDebugJavaWithJavac \
             :extensions:youtube:compileDebugJavaWithJavac :extensions:pinterest:compileDebugJavaWithJavac \
+            :extensions:chrome:compileDebugJavaWithJavac \
             2>&1 | tee "$RUNNER_TEMP/javac.txt" || true
           grep -q 'BUILD SUCCESSFUL' "$RUNNER_TEMP/javac.txt" || echo "::warning title=Java lint::The extensions did not compile, so the warning count is incomplete"
           warnings=$(grep -cE '^/.*: warning:' "$RUNNER_TEMP/javac.txt" || true)
@@ -67,14 +68,14 @@ jobs:
         run: |
           ./gradlew --console=plain --no-daemon :extensions:instagram:lintDebug :extensions:youtubemusic:lintDebug \
             :extensions:reddit:lintDebug :extensions:x:lintDebug \
-            :extensions:youtube:lintDebug :extensions:pinterest:lintDebug \
+            :extensions:youtube:lintDebug :extensions:pinterest:lintDebug :extensions:chrome:lintDebug \
             || echo "::warning title=Android lint::Lint did not finish, so the report is incomplete"
           {
             echo "## Android lint"
             echo
             echo "| App | Kind | Check | Found |"
             echo "|---|---|---|---|"
-            for app in instagram youtubemusic reddit x youtube pinterest; do
+            for app in instagram youtubemusic reddit x youtube pinterest chrome; do
               report="extensions/$app/build/reports/lint-results-debug.txt"
               [ -f "$report" ] || continue
               { grep -oE ': (Error|Warning): .*\[[A-Za-z]+\]' "$report" || true; } \

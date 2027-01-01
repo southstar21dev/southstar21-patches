@@ -21,6 +21,7 @@ import app.southstar21.patches.reddit.shared.theOnly
 import com.android.tools.smali.dexlib2.AccessFlags
 import com.android.tools.smali.dexlib2.Opcode
 import com.android.tools.smali.dexlib2.iface.Method
+import com.android.tools.smali.dexlib2.iface.instruction.Instruction
 import com.android.tools.smali.dexlib2.iface.instruction.OneRegisterInstruction
 import com.android.tools.smali.dexlib2.iface.instruction.ReferenceInstruction
 import com.android.tools.smali.dexlib2.iface.reference.MethodReference
@@ -28,6 +29,7 @@ import com.android.tools.smali.dexlib2.iface.reference.MethodReference
 private const val CARD = "Lapp/southstar21/extension/reddit/SettingsCard;"
 private const val ROW = "Lapp/southstar21/extension/reddit/SettingsCard\$Row;"
 private const val BRIDGE = "Lapp/southstar21/extension/reddit/Bridge;"
+private const val STRING = "Ljava/lang/String;"
 private const val SECTION = "section_header_"
 private const val COMPOSED_VIEWS = "Landroidx/compose/ui/viewinterop/"
 
@@ -52,20 +54,21 @@ internal class SettingsList(
 
 context(patchContext: BytecodePatchContext)
 internal fun findSettingsList(modifier: String): SettingsList {
-    val lists = classWithString(SECTION).method("list of settings") { it.hasString(SECTION) }
+    val names = classWithString(SECTION).methods.filter { it.implementation != null && it.hasString(SECTION) }.theOnly("name of a section")
+    // Newer versions have a function for the name, which others ask too.
+    val (lists, header) = (if (names.returnType == STRING) names.callers() else listOf(names to names.code.indexOfFirst { it.string == SECTION }))
+        .filter { (method, name) -> method.rowAfter(name) != null }.theOnly("list of settings")
     val code = lists.code
-    val header = code.indexOfFirst { it.string == SECTION }
-    val item = code.drop(header).mapNotNull { it.call }.firstOrNull { call ->
-        val types = call.parameterTypes.map(Any::toString)
-        call.returnType == "V" && types.size == 5 && types[0] == call.definingClass && types[1] == OBJECT && types[4] == "I"
-    }.orChanged("a row of the settings")
+    val item = lists.rowAfter(header).orChanged("a row of the settings")
     val type = item.parameterTypes[0].toString()
     val at = code.take(header).indexOfLast { it.call?.let { call -> call.name == "iterator" && call.parameterTypes.isEmpty() } == true }
     val cast = code.take(maxOf(at, 0)).indexOfLast {
         it.opcode == Opcode.CHECK_CAST && (it as ReferenceInstruction).reference.toString() == type
     }
-    // Close together, or the list was something else in between.
-    if (at < 0 || cast < 0 || at - cast > 3) null.orChanged("the start of the settings")
+    if (at < 0 || cast < 0 || code[at + 1].opcode != Opcode.MOVE_RESULT_OBJECT) null.orChanged("the start of the settings")
+    val register = (code[cast] as OneRegisterInstruction).registerA
+    // Still the list, and in the same of the things this method does.
+    if (code.subList(cast + 1, at + 2).any { it.ends || it.writes(register) }) null.orChanged("the start of the settings")
     classOf(item.parameterTypes[3].toString()).method("invoke") {
         it.name == "invoke" && it.parameters1 == listOf(OBJECT, OBJECT, OBJECT) && it.returnType == OBJECT
     }
@@ -78,8 +81,35 @@ internal fun findSettingsList(modifier: String): SettingsList {
                 types[2] == FUNCTION1 && types[4] == "I" && types[5] == "I"
         }
     }
-    return SettingsList(lists, at, (code[cast] as OneRegisterInstruction).registerA, item, views.theOnly("way to compose a view"))
+    return SettingsList(lists, at, register, item, views.theOnly("way to compose a view"))
 }
+
+/** What adds a row to the list right after its name is made at [name]. */
+private fun Method.rowAfter(name: Int): MethodReference? = code.drop(name).take(12).mapNotNull { it.call }.firstOrNull { call ->
+    val types = call.parameterTypes.map(Any::toString)
+    call.returnType == "V" && types.size == 5 && types[0] == call.definingClass && types[1] == OBJECT && types[4] == "I"
+}
+
+/** Every place that calls this. */
+context(patchContext: BytecodePatchContext)
+private fun Method.callers(): List<Pair<Method, Int>> {
+    val found = mutableListOf<Pair<Method, Int>>()
+    patchContext.classDefForEach { classDef ->
+        for (method in classDef.methods) {
+            if (method.implementation == null) continue
+            method.code.forEachIndexed { at, it ->
+                if (it.call?.let { call -> call.definingClass == definingClass && call.name == name && call.parameterTypes.map(Any::toString) == parameters1 } == true) {
+                    found += method to at
+                }
+            }
+        }
+    }
+    return found
+}
+
+/** After this comes something else. */
+private val Instruction.ends get() = opcode == Opcode.THROW || opcode == Opcode.RETURN_OBJECT || opcode == Opcode.RETURN ||
+    opcode == Opcode.RETURN_VOID || opcode == Opcode.GOTO || opcode == Opcode.GOTO_16 || opcode == Opcode.GOTO_32
 
 context(patchContext: BytecodePatchContext)
 internal fun addSettingsCard(list: SettingsList) {
@@ -120,8 +150,9 @@ internal fun addSettingsCard(list: SettingsList) {
     )
     mutable(list.lists).apply {
         check(instructions[list.at].call?.name == "iterator")
+        // Behind the call and its result: a jump may lead to the call, and would skip what is put before it.
         addInstructions(
-            list.at,
+            list.at + 2,
             "invoke-static/range { v${list.register} .. v${list.register} }, $CARD->add($OBJECT)V",
         )
     }

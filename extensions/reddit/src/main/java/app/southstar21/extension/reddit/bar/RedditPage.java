@@ -2,10 +2,14 @@ package app.southstar21.extension.reddit.bar;
 
 import android.app.Activity;
 import android.app.Application;
+import android.graphics.drawable.ColorDrawable;
+import android.graphics.drawable.Drawable;
+import android.os.Build;
 import android.os.Bundle;
 import android.util.Log;
 import android.view.View;
 import android.view.ViewTreeObserver;
+import android.view.WindowInsets;
 import android.widget.FrameLayout;
 
 import java.lang.ref.WeakReference;
@@ -30,7 +34,7 @@ public final class RedditPage implements FloatingBar.Listener {
     private static final long LONGEST_WAIT_MS = 2_000;
     private static final float NOTHING = 0.02f;
 
-    private static WeakReference<RedditPage> shown = new WeakReference<>(null);
+    static WeakReference<RedditPage> shown = new WeakReference<>(null);
 
     private final Activity activity;
     private final TabIcons icons;
@@ -39,11 +43,15 @@ public final class RedditPage implements FloatingBar.Listener {
     private FrameLayout host;
     private View compose;
     private FloatingBar floating;
+    private SearchButton search;
     private boolean stopped, waiting;
     private Boolean darkBefore;
+    /** What {@link #colorBeside} last put under the page, 0 for what was there before: that is kept here. */
+    private int besideColor;
+    private Drawable stockBackground;
     private BarHooks.Own own;
 
-    private RedditPage(Activity activity) {
+    RedditPage(Activity activity) {
         this.activity = activity;
         this.icons = new TabIcons(activity);
         this.density = activity.getResources().getDisplayMetrics().density;
@@ -138,7 +146,15 @@ public final class RedditPage implements FloatingBar.Listener {
         return true;
     };
 
-    private void eachFrame() {
+    void eachFrame() {
+        try {
+            followPage();
+        } catch (Throwable t) {
+            fail("The floating bar stopped", t); // i18n: skip
+        }
+    }
+
+    private void followPage() {
         // One that a link opened over this one has Reddit's bar now.
         if (stopped || shown.get() != this) return;
         // Reddit's bar is up, out of sight, and there's nothing in its place: that may only be for a moment.
@@ -147,15 +163,8 @@ public final class RedditPage implements FloatingBar.Listener {
             decor.postDelayed(tooLate, LONGEST_WAIT_MS);
         }
         if (!findHost()) return;
-        if (BarHooks.isOn()) {
-            try {
-                followBar();
-            } catch (Throwable t) {
-                fail("The floating bar stopped", t); // i18n: skip
-            }
-        } else if (floating != null) {
-            takeDown();
-        }
+        if (BarHooks.isOn()) followBar();
+        else if (floating != null) takeDown();
     }
 
     private boolean nobodysBar() {
@@ -186,14 +195,17 @@ public final class RedditPage implements FloatingBar.Listener {
     private void followBar() {
         boolean changed = BarHooks.tabs.takeChanged() | Avatar.takeChanged();
         if (!BarHooks.tabs.complete()) return;
-        // Morphe can leave Reddit's bar with a single tab, or seven: that one stays Reddit's.
+        // Other patches can leave Reddit's bar with a single tab, or seven: that one stays Reddit's.
         boolean ours = BarHooks.tabs.fit();
         StockBar.setAway(ours);
         if (!ours) {
             if (floating != null) {
                 floating.setHidden(true);
                 floating.setTopEdge(0);
+                search.follow();
             }
+            PageSide.set(0f);
+            colorBeside(0);
             TopEdge.end();
             return;
         }
@@ -202,6 +214,7 @@ public final class RedditPage implements FloatingBar.Listener {
             floating = FloatingBar.attach(host, this);
             // It can fail right there, and has said so by now.
             if (floating == null || !BarHooks.isOn()) return;
+            search = new SearchButton(floating, host);
             changed = true;
         }
         if (changed) showTabs();
@@ -218,7 +231,32 @@ public final class RedditPage implements FloatingBar.Listener {
         boolean covered = covered(), hidden = !there || covered || away >= 1f;
         floating.setHidden(hidden);
         floating.setAway(hidden ? 0f : away);
-        TopEdge.follow(floating, compose, covered);
+        search.follow();
+        TopEdge.follow(floating, compose, covered, besideBar(covered || !hidden));
+    }
+
+    /**
+     * The page beside a bar that stands at the side of a wide screen. Under a page over it, it stays as it is.
+     * Returns where the page starts then, in px from the left.
+     */
+    private int besideBar(boolean shows) {
+        floating.setAtSide(PageSide.wanted());
+        int px = floating.beside();
+        float whole = FloatingBar.height(activity) / density;
+        // There's nothing of the bar at the bottom of the page then.
+        if (px > 0) StockBar.setHeightDp(0f);
+        else if (StockBar.heightDp() == 0f) StockBar.setHeightDp(whole);
+        PageSide.set(shows ? px / density : 0f);
+        if (shows || px == 0) colorBeside(px > 0 ? TopEdge.besideColor() : 0);
+        return shows && host.getLayoutDirection() != View.LAYOUT_DIRECTION_RTL ? px : 0;
+    }
+
+    /** Under the bar beside the page goes on what is between Home's posts; there would be the window's white or black. */
+    private void colorBeside(int color) {
+        if (color == besideColor) return;
+        if (besideColor == 0) stockBackground = compose.getBackground();
+        besideColor = color;
+        compose.setBackground(color == 0 ? stockBackground : new ColorDrawable(color));
     }
 
     private void showTabs() {
@@ -234,6 +272,33 @@ public final class RedditPage implements FloatingBar.Listener {
         Object screen = BarHooks.screen();
         Object own = screen == null ? null : Bridge.stackOfScreen(screen);
         return own != null && !Bridge.overlays(own).isEmpty();
+    }
+
+    /** The one in front, or null. */
+    static RedditPage shown() {
+        return shown.get();
+    }
+
+    /** The page over or above the bar, or null while something else is in front of it. */
+    Object front() {
+        Object screen = BarHooks.screen();
+        Object own = screen == null || covered() ? null : Bridge.stackOfScreen(screen);
+        List<?> open = own == null ? null : Bridge.pages(own);
+        return open == null || open.isEmpty() ? null : Bridge.screenOf(open.get(open.size() - 1));
+    }
+
+    /** How much of the screen is left below {@code bottom}, a place in Reddit's Compose view in px. */
+    float belowDp(float bottom) {
+        return compose == null ? 0f : (compose.getHeight() - bottom) / density;
+    }
+
+    /** The height of Android's navigation bar over Reddit's pages. */
+    @SuppressWarnings("deprecation")
+    float navigationBarDp() {
+        WindowInsets insets = compose == null ? null : compose.getRootWindowInsets();
+        if (insets == null) return 0f;
+        return (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R ? insets.getInsets(WindowInsets.Type.navigationBars()).bottom
+                : insets.getSystemWindowInsetBottom()) / density;
     }
 
     /** How far Reddit has slid its bar out: 0 at rest, where it ends at or above the screen's bottom, 1 out of it. */
@@ -255,14 +320,19 @@ public final class RedditPage implements FloatingBar.Listener {
         });
     }
 
-    /** Reddit's own where it has one (the accounts, on the profile). Home, where it has none, opens our menu. */
+    /**
+     * Reddit's own where it has one (the accounts, on the profile). Home, where it has none, opens our menu, or
+     * the sidebar with the switch for that on.
+     */
     @Override
     public boolean onHold(BarTab tab) {
         boolean[] did = new boolean[1];
         guarded(() -> {
             Tabs.Tab theirs = BarHooks.tabs.find(tab.id);
             if (theirs == null) return;
-            if (theirs.hold != null) {
+            if ("Home".equals(theirs.kind) && SidebarOpener.HOLD_HOME.get()) {
+                did[0] = SidebarOpener.open(activity);
+            } else if (theirs.hold != null) {
                 theirs.hold.invoke();
                 did[0] = true;
             } else if ("Home".equals(theirs.kind)) {
@@ -283,6 +353,8 @@ public final class RedditPage implements FloatingBar.Listener {
     @Override
     public void onStopped() {
         BarHooks.giveUp("The floating bar took itself away", null); // i18n: skip
+        if (search != null) search.remove();
+        search = null;
         floating = null;
         TopEdge.end();
     }
@@ -309,6 +381,8 @@ public final class RedditPage implements FloatingBar.Listener {
 
     private void dropBar() {
         FloatingBar bar = floating;
+        if (search != null) attempt("The search button can't be taken away", search::remove); // i18n: skip
+        search = null;
         floating = null;
         if (bar != null) attempt("The floating bar can't be taken away", bar::detach); // i18n: skip
     }

@@ -9,7 +9,9 @@ import app.southstar21.util.extensionMethod
 import app.southstar21.util.optionalHook
 import com.android.tools.smali.dexlib2.AccessFlags
 import com.android.tools.smali.dexlib2.Opcode
+import com.android.tools.smali.dexlib2.iface.ClassDef
 import com.android.tools.smali.dexlib2.iface.instruction.ReferenceInstruction
+import com.android.tools.smali.dexlib2.iface.reference.FieldReference
 import com.android.tools.smali.dexlib2.iface.reference.MethodReference
 
 private const val EXTENSION_CLASS = "Lapp/southstar21/extension/youtubemusic/player/PlayingSong;"
@@ -70,6 +72,44 @@ internal val playingSongPatch = bytecodePatch {
                     return-object p0
                 """,
             )
+
+            // What the server said of that song (its video details), as it sent it: the message the
+            // video id is read from.
+            optionalHook("Playback", "song details") {
+                val model = mutableListOf<ClassDef>()
+                classDefForEach { if (response in it.interfaces) model += it }
+                val read = model.single().methods.single { it.name == videoId.name && it.parameterTypes.isEmpty() && it.returnType == videoId.returnType }
+                    .implementation!!.instructions.mapNotNull { instruction ->
+                    ((instruction as? ReferenceInstruction)?.reference as? FieldReference)?.takeIf { instruction.opcode == Opcode.IGET_OBJECT }
+                }
+                val details = read.first { it.definingClass != model.single().type }
+                if (!details.type.startsWith("L") || details.type.startsWith("Ljava/")) throw PatchException("Couldn't find a song's details")
+                val message = classDefBy(response).methods.singleOrNull { it.parameterTypes.isEmpty() && it.returnType == details.definingClass }
+                    ?: throw PatchException("Couldn't find a player response's message")
+                extensionMethod(EXTENSION_CLASS, "details", "[B", listOf("Ljava/lang/Object;")).method.addInstructions(
+                    0,
+                    """
+                        check-cast p0, $service
+                        invoke-virtual { p0 }, $playing
+                        move-result-object p0
+                        if-eqz p0, :none
+                        invoke-interface { p0 }, $playerResponse
+                        move-result-object p0
+                        if-eqz p0, :none
+                        invoke-interface { p0 }, $message
+                        move-result-object p0
+                        if-eqz p0, :none
+                        iget-object p0, p0, $details
+                        if-eqz p0, :none
+                        invoke-interface { p0 }, Lcom/google/protobuf/MessageLite;->toByteArray()[B
+                        move-result-object p0
+                        return-object p0
+                        :none
+                        const/4 p0, 0x0
+                        return-object p0
+                    """,
+                )
+            }
         }
     }
 }

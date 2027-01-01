@@ -42,7 +42,7 @@ final class ChangeWatch {
     private static final long STALE_MS = 1000;
 
     /** Per group looked into: its children's layout and transforms when it was last looked at. */
-    private final WeakHashMap<View, Long> states = new WeakHashMap<>();
+    private final WeakHashMap<View, long[]> states = new WeakHashMap<>();
     private final RectF[] regions = new RectF[MAX_DEPTH + 1];
     private final Matrix inverse = new Matrix();
     private final Rect clip = new Rect();
@@ -149,8 +149,14 @@ final class ChangeWatch {
             Animation a = c.getAnimation();
             if (a != null && !a.hasEnded()) animating = true;
         }
-        Long last = states.put(g, state);
-        return animating || last == null || last != state;
+        long[] last = states.get(g);
+        if (last == null) {
+            states.put(g, new long[]{state});
+            return true;
+        }
+        boolean same = last[0] == state;
+        last[0] = state;
+        return animating || !same;
     }
 
     /**

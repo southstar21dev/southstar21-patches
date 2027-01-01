@@ -98,6 +98,39 @@ final class ExpressivePainter {
         }
     }
 
+    /**
+     * Search beside a bar that stands on its own: round, in the bar's color, with that bar's own mark for an open tab.
+     *
+     * @param on    how open Search is, 0 to 1
+     * @param press 1 while it is held
+     */
+    void drawSearch(Canvas canvas, int kind, ExpressiveColors colors, float cx, float top, float on, float press) {
+        float height = ExpressiveLayout.heightDp(kind) * density, cy = top + height / 2f;
+        ExpressiveColors.Bar c = colors.bar(kind, look.fill);
+        boolean tile = kind == ExpressiveLayout.GROUP, glows = kind == ExpressiveLayout.GLOW;
+        float held = Math.max(0f, Math.min(1.5f, press)), half = height / 2f * (tile ? 1f - 0.06f * held : 1f);
+        float round = glows ? half : round(half);
+        int bar = glows ? colors.glowTop() : c.bar;
+        rect.set(cx - half, cy - half, cx + half, cy + half);
+        canvas.drawRoundRect(rect, round, round, shadow(tile ? ColorMath.mix(bar, c.mark, on) : bar, 1f));
+        if (tile || on <= 0.01f) return;
+        fill.setStyle(Paint.Style.FILL);
+        if (kind == ExpressiveLayout.TOOLBAR) {
+            float radius = ExpressiveLayout.SHAPE_DP / 2f * density * (1f - 0.1f * held) * ExpressiveLayout.lerp(0.45f, 1f, on);
+            int shape = shape(SEARCH);
+            ExpressiveShapes.path(path, shape, shape, 0f, cx, cy, radius, look.spin ? 90f * (1f - on) : 0f);
+            fill.setColor(ColorMath.mix(bar, c.mark, Math.min(1f, on * 1.4f)));
+            canvas.drawPath(path, fill);
+            return;
+        }
+        float mark = glows ? ExpressiveGlow.MARK_DP / 2f * density : half - ExpressiveLayout.NAMED_PAD_DP * density;
+        mark *= ExpressiveLayout.lerp(0.45f, 1f, on) * (1f - 0.08f * held);
+        rect.set(cx - mark, cy - mark, cx + mark, cy + mark);
+        round = glows ? mark : round(mark);
+        fill.setColor(ColorMath.mix(bar, glows ? colors.mark : c.mark, Math.min(1f, on * 1.4f)));
+        canvas.drawRoundRect(rect, round, round, fill);
+    }
+
     private int shape(int tab) {
         return look.shape >= 0 ? look.shape : SHAPES[tab];
     }
@@ -129,7 +162,7 @@ final class ExpressivePainter {
             for (int i = 0; i < at.count; i++) {
                 float width = at.tabRight[i] - at.tabLeft[i];
                 if (width <= 0f || at.alpha[i] <= 0f) continue;
-                float inner = round(ExpressiveLayout.lerp(TILE_ROUND_DP, ROUND_DP, at.on[i]) * density);
+                float inner = round(ExpressiveLayout.lerp(TILE_ROUND_DP, ROUND_DP, Math.max(at.on[i], at.fold * at.stays(i))) * density);
                 float l = i == 0 ? round(ROUND_DP * density) : inner, r = i == at.count - 1 ? round(ROUND_DP * density) : inner;
                 corners[0] = corners[1] = corners[6] = corners[7] = l;
                 corners[2] = corners[3] = corners[4] = corners[5] = r;

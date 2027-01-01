@@ -3,14 +3,22 @@
 Shared extension/settings row: ok
 Liquid Glass navigation bar/SurfaceView check: ok
 Liquid Glass navigation bar/Reels viewer created: ok
+Liquid Glass navigation bar/held message: ok
+Liquid Glass navigation bar/pop-up menus: ok
+Liquid Glass navigation bar/chats from the start: ok
 Liquid Glass navigation bar/seek bar on every reel: ok
 Liquid Glass navigation bar/navigation gap: ok
 Liquid Glass navigation bar/Instagram's tab bar scroll behavior: ok
+Liquid Glass navigation bar/wide screens: ok
 Hide ads/group chat button: ok
 Look/theme qualified styles: ok
 Look/theme color files: ok
 Look/theme: ok
 Look/corners: ok
+Look/corners in qualified dimens: ok
+Look/corners in drawables: ok
+Look/corners in layouts: ok
+Look/corners in styles: ok
 Look/post rows: ok
 Look/post mounts: ok
 Look/post outlines: ok
@@ -28,16 +36,21 @@ Look/spacing post rows: ok
 Look/large stories: ok
 Look/avatar outline: ok
 Look/avatar border: ok
-Look/avatar drawables: ok
-Look/circle pictures: ok
+Look/avatar border drawable: ok
+Look/avatar picture drawable: ok
+Look/facepile pictures: ok
+Look/circle rounding: ok
 Look/feed header mask: ok
 Look/compose picture shape: ok
 Look/compose pictures: ok
 Look/compose picture styles: ok
-Look/compose picture clips: ok
+Look/compose picture sized clips: ok
+Look/compose picture plain clips: ok
 Look/story ring: ok
 Look/button styles: ok
 Look/follow buttons: ok
+Look/new follow button: ok
+Look/discover people button: ok
 Look/repost icon: ok
 Look/BasePrismColors: ok
 Look/BasePrismColorsV2: ok
@@ -45,7 +58,11 @@ Look/BaseColors: ok
 Look/indigo button style: ok
 Look/indigo link: ok
 Look/chat theme colors: ok
+Look/chat bubbles: ok
 Look/Meta blue: ok
 Look/glow carousel pages: ok
 Look/glow: ok
 Disable Reels/quiet shared reels: ok
+Download button/button parts: ok
+Download button/feed: ok
+Download button/reels: ok

@@ -115,4 +115,13 @@ public class GlassLookTest {
         assertEquals("", GlassLook.state());
         assertTrue(Settings.lightweightGlass());
     }
+
+    @Test
+    public void aValueKeptAsAnotherTypeCountsAsNotStored() {
+        TestPreferences prefs = TestPreferences.load(new HashMap<>());
+        prefs.edit().putBoolean("glass_look_bottom_blur", false).putInt("glass_look_opacity", 80).apply();
+        java.util.Map<String, Integer> look = GlassLook.stored();
+        assertEquals(1, (int) look.get(GlassLook.BOTTOM_BLUR));
+        assertEquals(80, (int) look.get(GlassLook.OPACITY));
+    }
 }

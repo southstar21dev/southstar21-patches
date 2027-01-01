@@ -135,8 +135,24 @@ final class EdgeBlurView extends View {
         invalidate();
     }
 
+    /** Drawing failed once: nothing of it is drawn again. */
+    private boolean broken;
+
     @Override
     protected void onDraw(Canvas canvas) {
+        if (broken) return;
+        int saves = canvas.getSaveCount();
+        try {
+            drawEdge(canvas);
+        } catch (Throwable t) {
+            // Never take the app down over a cosmetic patch.
+            broken = true;
+            canvas.restoreToCount(saves);
+            app.southstar21.extension.shared.Errors.caught("The bar's edge blur", t); // i18n: skip
+        }
+    }
+
+    private void drawEdge(Canvas canvas) {
         int w = getWidth();
         int h = getHeight();
         if (w <= 0 || h <= 0) return;

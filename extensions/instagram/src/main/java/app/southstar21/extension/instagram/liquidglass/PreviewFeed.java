@@ -318,7 +318,7 @@ final class PreviewFeed {
 
     /** Instagram's home: the top row (unless a scene has its own), stories, then posts. */
     private void drawInstagramHome(Canvas c, float scroll) {
-        float d = stage.density, w = stage.getWidth(), h = stage.getHeight();
+        float d = stage.density, w = stage.feed.getWidth(), h = stage.getHeight();
         int ink = igInk(), sub = igSub();
         c.drawColor(stage.dark ? Color.BLACK : Color.WHITE);
         float y = 68 * d - scroll;
@@ -525,7 +525,7 @@ final class PreviewFeed {
             // Scene demos use bold colors, so there's always something to see under the glass.
             // The studio's previews show Instagram's own screens, as the glass sits on them there.
             int kind = stage.demo != null ? (stage.demo.video ? 3 : stage.studio != null ? 6 : stage.scene != null ? 2 : 0)
-                    : stage.garageBackdrop >= 0 ? stage.garageBackdrop : backdrop;
+                    : stage.home ? 6 : stage.garageBackdrop >= 0 ? stage.garageBackdrop : backdrop;
             if (stage.demo != null && stage.demo.reels) {
                 drawReels(canvas);
                 return stage.studio == null;
@@ -954,6 +954,13 @@ final class PreviewFeed {
             if (stage.studio != null) {
                 // A photo, darker towards the bottom where the words sit, as on Instagram.
                 igPhoto(canvas, 0, 0, w, h, index + 1);
+                if (stage.studio.wholeVideo()) {
+                    // The video at its own size: black above and below it.
+                    paint.setShader(null);
+                    paint.setColor(Color.BLACK);
+                    canvas.drawRect(0, 0, w, h * 0.1f, paint);
+                    canvas.drawRect(0, h * 0.9f, w, h, paint);
+                }
                 paint.setShader(new LinearGradient(0, h * 0.55f, 0, h, 0, 0x73000000, Shader.TileMode.CLAMP));
                 canvas.drawRect(0, h * 0.55f, w, h, paint);
                 paint.setShader(null);

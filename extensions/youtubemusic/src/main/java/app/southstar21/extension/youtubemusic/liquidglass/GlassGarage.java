@@ -4,10 +4,8 @@ import android.app.Activity;
 import android.content.Context;
 import android.content.SharedPreferences;
 import android.graphics.Bitmap;
-import android.view.View;
 
 import java.util.Arrays;
-import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -17,7 +15,6 @@ import java.util.function.Supplier;
 
 import app.southstar21.extension.shared.bar.BarApp;
 import app.southstar21.extension.shared.bar.BarKit;
-import app.southstar21.extension.shared.bar.BarMenu;
 import app.southstar21.extension.shared.bar.BarTab;
 import app.southstar21.extension.shared.bar.BooleanSetting;
 import app.southstar21.extension.shared.bar.ChoiceSetting;
@@ -84,23 +81,12 @@ public final class GlassGarage extends GarageSource {
         return new GlassGarage(activity);
     }
 
-    /**
-     * The card at the top of the Liquid Glass page: the bar and mini player as they look now,
-     * which the garage grows out of. {@code refresh} runs once the garage has closed.
-     */
-    public static View card(Activity activity, Runnable refresh) {
-        View card = BarMenu.garageCard(activity, of(activity), refresh);
-        // It sits in the page's own card.
-        card.setBackground(null);
-        return card;
-    }
-
-    /** The kit is only used for the garage here: the app's bar and mini player draw themselves. */
+    /** The kit draws the solid and the Expressive bar ({@link KitBar}); the glass one and the mini player draw themselves. */
     static void init(Context context) {
         BarKit.init(context, app());
     }
 
-    private static BarApp app() {
+    static BarApp app() {
         return new App();
     }
 
@@ -115,10 +101,16 @@ public final class GlassGarage extends GarageSource {
             return 'M';
         }
 
-        /** The kit's own previews aren't used: {@link LookStage} is the preview. */
+        /** For the solid and the Expressive bar: the glass one is previewed by {@link LookStage}, with these tabs too. */
         @Override
         public List<BarTab> previewTabs(Activity activity) {
-            return Collections.emptyList();
+            return LookStage.tabs(activity);
+        }
+
+        /** A file of its own: the kit's Edge only is stored under the glass look's key, as another type. */
+        @Override
+        public SharedPreferences settings(Context application) {
+            return application.getSharedPreferences("southstar21_patches_bar", Context.MODE_PRIVATE);
         }
 
         @Override
@@ -160,7 +152,13 @@ public final class GlassGarage extends GarageSource {
 
     @Override
     public String home() {
-        return "Liquid Glass";
+        return "Navigation bar";
+    }
+
+    @Override
+    public String note() {
+        return BarStyles.glass() ? null
+                : "Your bar isn't Liquid Glass now: what you apply here shows once you pick it under Style.";
     }
 
     @Override
@@ -209,10 +207,10 @@ public final class GlassGarage extends GarageSource {
                         new GarageItem(toggle(GlassLook.HAPTICS, "Vibrate on a new tab")).act(GarageItem.HOP)),
                 new GarageItem.Category("Mini player", "note",
                         new GarageItem(slider(GlassLook.SONG_HEIGHT, "Song bar height", "dp"))
-                                .when(g -> Dock.widthDp() > 0),
+                                .when(g -> Dock.widthDp() > 0 || Dock.artInBar()),
                         new GarageItem(slider(GlassLook.SONG_OPACITY, "Song bar tint", "%")),
                         new GarageItem(choice(GlassLook.RING, "Progress ring", GlassLook.RING_RED, "Red", "White", "Off"))
-                                .when(g -> Dock.widthDp() > 0)),
+                                .when(g -> Dock.widthDp() > 0 || Dock.artInBar())),
                 new GarageItem.Category("Light", "light",
                         new GarageItem(slider(GlassLook.SHADOW, "Shadow", "%"))));
     }

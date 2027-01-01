@@ -34,6 +34,11 @@ public class PinterestBarTest {
     public void previewsStartWithTheThreeTabsEveryAccountHas() {
         assertEquals(3, PinterestApp.kinds.size());
         assertEquals('P', PinterestApp.INSTANCE.codeLetter());
-        assertNull(PinterestApp.MENU.overlaps(null));
+    }
+
+    @Test
+    public void compatibilityIsListedWithoutTheOthersInTheApp() {
+        assertEquals(6, PinterestApp.MENU.overlaps(null).size());
+        assertEquals(3, PinterestApp.MENU.partners().size());
     }
 }

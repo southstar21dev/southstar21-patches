@@ -2,6 +2,7 @@ package app.southstar21.extension.pinterest.bar;
 
 import android.annotation.SuppressLint;
 import android.app.Activity;
+import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.ViewParent;
@@ -17,6 +18,8 @@ import app.southstar21.extension.pinterest.Res;
 public final class PageHost extends FrameLayout {
     /** The floating bar in this window, or null while there's none. */
     PinterestNavBar bar;
+    /** A finger is on the page. */
+    boolean touched;
 
     private PageHost(Activity activity) {
         super(activity);
@@ -43,6 +46,18 @@ public final class PageHost extends FrameLayout {
             parent.addView(pages, at, place);
             throw t;
         }
+    }
+
+    @Override
+    public boolean dispatchTouchEvent(MotionEvent event) {
+        int action = event.getActionMasked();
+        if (action == MotionEvent.ACTION_DOWN) touched = true;
+        else if (action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_CANCEL) {
+            touched = false;
+            // What waited for the finger to go is done with the next frame.
+            invalidate();
+        }
+        return super.dispatchTouchEvent(event);
     }
 
     /** Only the pages again, whatever a bar that failed on its way up left over them. */

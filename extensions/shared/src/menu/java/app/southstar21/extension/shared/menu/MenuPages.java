@@ -23,19 +23,22 @@ import java.util.List;
 
 import app.southstar21.extension.shared.bar.BarMenu;
 import app.southstar21.extension.shared.bar.BarSettings;
+import app.southstar21.extension.shared.bar.Performance;
 import app.southstar21.extension.shared.bar.Setting;
 import app.southstar21.extension.shared.community.Community;
 import app.southstar21.extension.shared.community.Reports;
+import app.southstar21.extension.shared.settings.CompatModel;
+import app.southstar21.extension.shared.settings.CompatPage;
 import app.southstar21.extension.shared.settings.Fluid;
 import app.southstar21.extension.shared.settings.Motion;
 import app.southstar21.extension.shared.settings.SpringSwitch;
 import app.southstar21.extension.shared.settings.SystemColors;
 import app.southstar21.extension.shared.settings.Tr;
 
-/** The menu's pages behind the first one: Navigation bar, Compatibility and About. */
+/** The menu's pages behind the first one: Navigation bar, Performance, Compatibility and About. */
 @SuppressWarnings("deprecation")
 final class MenuPages {
-    static final String BAR = "Navigation bar", COMPATIBILITY = "Compatibility", ABOUT = "About";
+    static final String BAR = "Navigation bar", PERFORMANCE = Performance.TITLE, COMPATIBILITY = "Compatibility", ABOUT = "About";
     private static final String REPO = "https://github.com/southstar21dev/southstar21-patches";
 
     private final PatchesMenu menu;
@@ -151,7 +154,9 @@ final class MenuPages {
     View bar() {
         newPage();
         LinearLayout list = menu.pageList();
-        list.addView(menu.bigTitle(BAR, Tr.f("A floating bar in place of the one %s has.", menu.app.name())));
+        list.addView(menu.bigTitle(BAR, menu.app.hasOwnBar()
+                ? Tr.f("A floating bar in place of the one %s has.", menu.app.name())
+                : Tr.f("A floating bar at the bottom, with %s's own buttons.", menu.app.name())));
 
         SpringSwitch toggle = new SpringSwitch(activity, menu.dark, pal().accent);
         toggle.setChecked(BarSettings.ON.get(), false);
@@ -168,7 +173,9 @@ final class MenuPages {
         LinearLayout.LayoutParams masterLp = PatchesMenu.matchWrap();
         masterLp.topMargin = dp(8);
         list.addView(menu.rows.withWarning(BarSettings.ON, master), masterLp);
-        list.addView(menu.footnote(Tr.f("Off, %s's own bar is back after a restart.", menu.app.name())));
+        list.addView(menu.footnote(menu.app.hasOwnBar()
+                ? Tr.f("Off, %s's own bar is back after a restart.", menu.app.name())
+                : Tr.t("Off, it's gone after a restart.")));
 
         addGarages(list);
 
@@ -193,10 +200,11 @@ final class MenuPages {
         list.addView(Garages.card(activity, style, menu.home::afterGarage));
         LinearLayout others = menu.cardView();
         for (int other : new int[]{BarMenu.GLASS, BarMenu.EXPRESSIVE}) {
-            if (other == style) continue;
+            if (other == style || !BarMenu.has(other)) continue;
             if (others.getChildCount() > 0) others.addView(menu.home.divider());
             others.addView(menu.home.garageRow(other, () -> null));
         }
+        if (others.getChildCount() == 0) return;
         LinearLayout.LayoutParams lp = PatchesMenu.matchWrap();
         lp.topMargin = dp(12);
         list.addView(others, lp);
@@ -207,6 +215,23 @@ final class MenuPages {
         PatchesMenu.setEnabledRecursive(view, on);
         // Those greyed out for a reason of their own stay so.
         if (on) for (Bound one : bound) if (!one.applies) PatchesMenu.setEnabledRecursive(one.view, false);
+    }
+
+    /** Performance: switches for older phones, to turn off what costs the most to draw. */
+    View performance() {
+        newPage();
+        LinearLayout list = menu.pageList();
+        list.addView(menu.bigTitle(PERFORMANCE, Performance.LINE));
+        String[] headings = {"Menu", BAR};
+        List<Setting> all = Performance.settings();
+        for (int i = 0; i < all.size(); i++) {
+            List<Setting> one = menu.home.shown(java.util.Collections.singletonList(all.get(i)));
+            if (one.isEmpty()) continue;
+            list.addView(menu.sectionHeader(headings[i]));
+            list.addView(menu.rows.card(one));
+        }
+        list.addView(reset(PERFORMANCE, menu.home.shown(all)));
+        return menu.page(null, PERFORMANCE, list);
     }
 
     /** The way back to the defaults, under a page's settings. */
@@ -228,109 +253,24 @@ final class MenuPages {
                 : dark ? SystemColors.ORANGE : SystemColors.ORANGE_LIGHT;
     }
 
-    /** A green shield, or an orange warning while something clashes. */
-    Drawable compatibilityIcon(int clashing, float sizeDp) {
-        return MenuIcons.line(clashing == 0 ? "shield" : "warning", tone(clashing == 0, menu.dark), density, sizeDp);
-    }
-
-    static String compatibilityLine(int clashing) {
-        return clashing == 0 ? Tr.t("Nothing clashes right now")
-                : Tr.n(clashing, "1 setting clashes", "%s settings clash");
-    }
-
-    /** Compatibility: how things stand, and every known overlap with other bundles, on or not. */
-    View compatibility() {
+    /** The Compatibility page of the partner {@code name}. */
+    View compatibility(String name) {
         newPage();
-        List<Overlap> all = menu.app.overlaps(activity);
-        if (all == null) all = new ArrayList<>();
-        int clashing = Overlap.clashing(all);
         LinearLayout list = menu.pageList();
-        list.addView(menu.bigTitle(COMPATIBILITY, Tr.f("What other patches for %s do that these do too, and which of "
-                + "the two gives way.", menu.app.name())));
-
-        LinearLayout status = menu.cardView();
-        ImageView shield = new ImageView(activity);
-        shield.setImageDrawable(compatibilityIcon(clashing, 22));
-        LinearLayout row = menu.settingRow(shield, 22, 0);
-        row.setBackground(null);
-        String line = clashing > 0 ? Tr.t(clashing == 1 ? "Turn it off here, or in the other patches' own settings."
-                : "Turn them off here, or in the other patches' own settings.")
-                : Tr.t(all.isEmpty() ? "No other patches were found in this app." : "None of the below is in the way.");
-        row.addView(menu.labels(compatibilityLine(clashing), line, false),
-                new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
-        status.addView(row);
-        LinearLayout.LayoutParams statusLp = PatchesMenu.matchWrap();
-        statusLp.topMargin = dp(8);
-        list.addView(status, statusLp);
-        if (clashing > 1 && Overlap.allHaveAction(all)) {
-            List<Overlap> now = all;
-            View every = menu.pillButton("Turn all off", true, () -> {
-                for (Overlap one : now) if (one.clashing()) settle(one);
-                menu.replaceTop();
-            });
-            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(52));
-            lp.topMargin = dp(14);
-            list.addView(every, lp);
+        for (CompatModel.Partner partner : MenuCompat.now(menu)) {
+            if (partner.name().equals(name)) CompatPage.fill(new MenuCompat(menu), list, partner);
         }
-
-        if (!all.isEmpty()) {
-            list.addView(menu.sectionHeader("Known overlaps"));
-            LinearLayout card = menu.cardView();
-            for (int i = 0; i < all.size(); i++) {
-                if (i > 0) card.addView(menu.dividerView(56));
-                card.addView(overlap(all.get(i)));
-            }
-            list.addView(card);
-            if (menu.app.checkedWith() != null) list.addView(menu.footnote(menu.app.checkedWith()));
-        }
-        return menu.page(null, COMPATIBILITY, list);
+        return menu.page("Patches", name, list);
     }
 
-    private void settle(Overlap one) {
-        if (one.action == null) return;
-        one.action.run();
-        if (one.restarts) menu.restart.markRestartNeeded(one.key(), one.name);
-    }
-
-    /** One overlap: the other's name, where it is, what it's about, how it stands, and its button while it clashes. */
-    private View overlap(Overlap one) {
-        Fluid.Palette p = pal();
-        ImageView icon = new ImageView(activity);
-        icon.setImageDrawable(MenuIcons.line(one.clashing() ? "warning" : "shield",
-                one.clashing() ? tone(false, menu.dark) : p.icon, density, 22));
-        LinearLayout row = menu.settingRow(icon, 22, 0);
-        row.setGravity(Gravity.TOP);
-        row.setBackground(null);
-        row.setPaddingRelative(row.getPaddingStart(), dp(14), row.getPaddingEnd(), dp(14));
-        row.setTag("setting:" + one.key());
-
-        LinearLayout words = new LinearLayout(activity);
-        words.setOrientation(LinearLayout.VERTICAL);
-        words.addView(Fluid.text(activity, one.name, 17, p.text, Fluid.REGULAR));
-        if (one.where != null) words.addView(line(one.where, 13, p.sub, 4));
-        words.addView(line(one.what, 14, p.text, 8));
-        TextView state = line(one.stateLine, 13, one.clashing() ? tone(false, menu.dark) : p.sub, 8);
-        if (one.clashing()) state.setTypeface(Fluid.BOLD);
-        words.addView(state);
-        if (one.clashing() && one.action != null) {
-            TextView button = Fluid.cardButton(activity, p, one.actionLabel, false, () -> {
-                settle(one);
-                menu.replaceTop();
-            });
-            button.setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, 15);
-            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dp(46));
-            lp.topMargin = dp(12);
-            words.addView(button, lp);
-        }
-        row.addView(words, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
-        return row;
-    }
-
-    private TextView line(String text, float sp, int color, int topDp) {
-        TextView t = Fluid.text(activity, text, sp, color, Typeface.DEFAULT);
-        t.setLineSpacing(0, 1.15f);
-        t.setPadding(0, dp(topDp), 0, 0);
-        return t;
+    /** Every developer whose patches these were checked with, in this app or not. */
+    View developers() {
+        newPage();
+        LinearLayout list = menu.pageList();
+        list.addView(menu.bigTitle(CompatPage.DEVELOPERS, null));
+        CompatPage.developers(new MenuCompat(menu), list, MenuCompat.now(menu),
+                one -> menu.push(() -> compatibility(one.name()), true));
+        return menu.page("Patches", CompatPage.DEVELOPERS, list);
     }
 
     // endregion
@@ -378,6 +318,9 @@ final class MenuPages {
         }
         card.addView(menu.home.divider());
         card.addView(menu.home.row("copy", "Copy the versions", "To paste in a bug report", null, p.text, this::copyVersions));
+        card.addView(menu.home.divider());
+        card.addView(menu.home.row("cup", "Support the patches", "Free for everyone. Say thanks with a coffee on Ko-fi.",
+                null, p.text, () -> browse(Community.KOFI)));
         list.addView(card);
 
         list.addView(menu.footnote(Tr.f(reports != null

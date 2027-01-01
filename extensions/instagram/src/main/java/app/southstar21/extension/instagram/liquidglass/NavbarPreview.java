@@ -94,6 +94,8 @@ final class NavbarPreview extends FrameLayout {
 
     /** The looping demo of one setting, for its "?" button. */
     static View demo(Activity activity, Setting setting) {
+        View drawn = OptionScenes.of(activity, setting);
+        if (drawn != null) return drawn;
         // No demo of their own: the explanation says it all.
         if (setting == LiquidGlassNavBarPatch.REELS_FULL_SCREEN
                 || setting == LiquidGlassNavBarPatch.REELS_GLASS_SEEK
@@ -126,6 +128,11 @@ final class NavbarPreview extends FrameLayout {
 
         /** Reels: up behind the status bar. */
         boolean fullScreen();
+
+        /** Reels: the video isn't zoomed, with black above and below it. */
+        default boolean wholeVideo() {
+            return false;
+        }
 
         /** Reels: the strip behind the bar is frosted; off, the reel stays sharp there. */
         boolean frostedStrip();
@@ -671,6 +678,46 @@ final class NavbarPreview extends FrameLayout {
 
     // endregion
 
+    // region Wide screens
+
+    /** Instagram's own home behind the bar, not a backdrop. */
+    boolean home;
+    private View rail;
+
+    /** A stage with Instagram's home behind the bar, for {@link WideStage}'s screens. */
+    static NavbarPreview home(Activity activity, NavbarStyle.Source source) {
+        NavbarPreview preview = new NavbarPreview(activity, null, source);
+        preview.home = true;
+        preview.framed = true;
+        return preview;
+    }
+
+    /** As a wide screen: with the bar, or with Instagram's own tabs at the side in its place. */
+    void wide(boolean withBar) {
+        controller.previewWide = true;
+        if (!withBar && rail == null) {
+            rail = new WideStage.Rail(this);
+            addView(rail, indexOfChild(feed) + 1, new LayoutParams(dp(WideStage.Rail.WIDTH_DP),
+                    ViewGroup.LayoutParams.MATCH_PARENT));
+        }
+        if (rail != null) rail.setVisibility(withBar ? GONE : VISIBLE);
+        bar.setVisibility(withBar ? VISIBLE : GONE);
+        sitBeside();
+        restill();
+        feed.invalidate();
+    }
+
+    /** The page beside whatever stands at the side. */
+    void sitBeside() {
+        int left = bar.getVisibility() != VISIBLE ? dp(WideStage.Rail.WIDTH_DP) : controller.beside();
+        LayoutParams lp = (LayoutParams) feed.getLayoutParams();
+        if (lp.leftMargin == left) return;
+        lp.leftMargin = left;
+        feed.setLayoutParams(lp);
+    }
+
+    // endregion
+
     NavbarPreview(Activity activity, Setting demoSetting, NavbarStyle.Source custom) {
         this(activity, demoSetting, custom, null);
     }
@@ -716,13 +763,14 @@ final class NavbarPreview extends FrameLayout {
             tab.setContentDescription(Tr.t(new String[]{"Home", "Reels", "Messages", "Search", "Profile"}[i]));
             bar.addView(tab, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f));
         }
-        bar.getChildAt(0).setSelected(true);
+        bar.getChildAt(demo != null && demo.act == Act.REELS ? demoTab(1) : 0).setSelected(true);
         // Instagram's bar is 48dp; the controller grows it to the chosen height.
         addView(bar, new LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(48), Gravity.BOTTOM));
 
         NavbarStyle.Source source = custom != null ? custom : demo != null ? demo::style
                 : () -> comparing ? NavbarStyle.defaults() : NavbarStyle.get();
         controller = new LiquidGlassController(bar, null, true, source);
+        if (demo != null && demo.setting == LiquidGlassNavBarPatch.HIDE_ON_REELS) controller.lens().hideInPreview();
         // The share sheet and the comments cover the bar, like Instagram's.
         if (demo != null && (demo.setting == LiquidGlassNavBarPatch.GLASS_SHARE_MENU
                 || demo.setting == LiquidGlassNavBarPatch.GLASS_COMMENTS)) {

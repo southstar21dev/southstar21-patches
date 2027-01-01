@@ -23,6 +23,7 @@ body:
         - X
         - YouTube
         - Pinterest
+        - Chrome
     validations:
       required: true
   - type: dropdown
@@ -40,6 +41,8 @@ body:
         - Disable Reels
         - Hide ads
         - View profile picture
+        - Download button
+        - Change package name
         - Hide navigation buttons
         - Hide Ask Music button
         - Disable dynamic player color

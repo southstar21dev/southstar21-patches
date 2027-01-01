@@ -719,6 +719,14 @@ final class FullScreenCover {
     private int dimsVersion = -1, dimsGeometry = -1;
     private boolean heavyFaded;
 
+    /** How bright a white cover is there, for one that isn't known (Android 12 and 13). */
+    private static final float WHITE_COVER = 1f - Color.alpha(MiniPlayerBackground.BACKDROP_WASH) / 255f;
+
+    /** What a sheet over the page multiplies the cover by, for the cover's brightness row by row. */
+    static float sheetDim(float[] rows) {
+        return CoverBlend.dim(rows == null ? WHITE_COVER : CoverBlend.brightest(rows, 0f, 1f), TIME_MAX) * SHEET_DIM;
+    }
+
     /** Keeps up with the page's backdrop. Returns whether it changed. */
     private boolean heavy() {
         // Its last frame too, once it's all in.
@@ -729,16 +737,14 @@ final class FullScreenCover {
             dimsGeometry = geometry;
             changed = true;
             float h = Math.max(1, page.getHeight());
-            // Unknown (Android 12 and 13): dark enough for a white cover.
-            float white = 1f - Color.alpha(MiniPlayerBackground.BACKDROP_WASH) / 255f;
+            float white = WHITE_COVER;
             for (int i = 0; i < 2; i++) {
                 float[] rows = background.brightness(i);
                 float text = rows == null ? white : CoverBlend.brightest(rows, textTop / h, timesTop / h);
                 float times = rows == null ? white : CoverBlend.brightest(rows, timesTop / h, 1f);
-                float all = rows == null ? white : CoverBlend.brightest(rows, 0f, 1f);
                 dims[i][0] = CoverBlend.dim(text, ARTIST_MAX);
                 dims[i][1] = Math.min(dims[i][0], CoverBlend.dim(times, TIME_MAX));
-                dims[i][2] = CoverBlend.dim(all, TIME_MAX) * SHEET_DIM;
+                dims[i][2] = sheetDim(rows);
                 int grey = Math.round(255 * dims[i][2]);
                 sheetDim[i] = new LightingColorFilter(Color.rgb(grey, grey, grey), 0);
             }
@@ -846,6 +852,7 @@ final class FullScreenCover {
         if (bitmap != null) {
             paint.setShader(made[key]);
             paint.setAlpha(Math.round(alpha * 255));
+            paint.setColorFilter(soft ? null : background.glowDim());
             canvas.drawRect(left, start, right, end, paint);
             canvas.restoreToCount(saved);
             return;
@@ -876,8 +883,8 @@ final class FullScreenCover {
     private void drawHeavy(Canvas canvas, float alpha) {
         int now = background.slot(), before = now ^ 1;
         if (!background.drawable(now)) return;
-        float t = background.drawable(before) ? background.fade() : 1f;
-        if (t < 1f) stage(canvas, false, true, before, t, alpha);
+        float t = background.fade();
+        if (t < 1f && background.drawable(before)) stage(canvas, false, true, before, t, alpha);
         stage(canvas, false, false, now, t, alpha);
     }
 
@@ -1000,6 +1007,17 @@ final class FullScreenCover {
         canvas.restoreToCount(save);
     }
 
+    private static LightingColorFilter dim(float light) {
+        int grey = Math.round(light * 255);
+        return new LightingColorFilter(Color.rgb(grey, grey, grey), 0);
+    }
+
+    /** The page's blurred cover got brighter or darker: what's drawn of it here goes with it. */
+    void glowChanged() {
+        if (amount > 0f) bottomShade.invalidateSelf();
+        if (sheetAmount > 0f) sheetVersion++;
+    }
+
     /** Whether {@link #drawSheet} shows anything. */
     boolean inSheet() {
         return sheetAmount > 0f;
@@ -1018,8 +1036,8 @@ final class FullScreenCover {
         if (sheetAmount <= 0f) return;
         int now = background.slot(), before = now ^ 1;
         if (background.cover(now) == null) return;
-        float t = background.cover(before) == null ? 1f : background.fade();
-        if (t < 1f) sheet(canvas, shape, top, before, sheetAmount);
+        float t = background.fade();
+        if (t < 1f && background.cover(before) != null) sheet(canvas, shape, top, before, sheetAmount);
         sheet(canvas, shape, top, now, sheetAmount * t);
     }
 
@@ -1038,7 +1056,7 @@ final class FullScreenCover {
         matrix.postTranslate(0, -top);
         sheetImage[slot].setLocalMatrix(matrix);
         sheetPaint.setShader(sheetImage[slot]);
-        sheetPaint.setColorFilter(sheetDim[slot]);
+        sheetPaint.setColorFilter(background.glow() < 1f ? dim(dims[slot][2] * background.glow()) : sheetDim[slot]);
         sheetPaint.setAlpha(Math.round(alpha * 255));
         canvas.drawPath(shape, sheetPaint);
     }

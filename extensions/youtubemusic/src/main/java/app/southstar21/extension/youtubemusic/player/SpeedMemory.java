@@ -58,6 +58,15 @@ final class SpeedMemory {
         }
     }
 
+    /** Whether a speed stored by Morphe Patches ("1.0", "1.25") is one they change the player's to. */
+    static boolean otherThanNormal(String factor) {
+        try {
+            return Math.abs(Float.parseFloat(factor) - 1f) > 0.001f;
+        } catch (RuntimeException e) {
+            return false;
+        }
+    }
+
     /** "1×", "1.5×" or "1.25×". */
     static String label(int percent) {
         String number = percent % 100 == 0 ? String.valueOf(percent / 100)

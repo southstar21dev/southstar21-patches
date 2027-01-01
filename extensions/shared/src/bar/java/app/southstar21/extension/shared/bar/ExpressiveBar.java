@@ -173,6 +173,19 @@ final class ExpressiveBar {
         return Math.round(ExpressiveLayout.restWidth(kind, n, available, longestName, look.spread, density));
     }
 
+    /** The same without the bar taking it on: how wide it would be. */
+    int widthIn(BarStyle style, float usable) {
+        float now = room;
+        int width = width(style, usable);
+        room = now;
+        return width;
+    }
+
+    /** @param px what the docked bar leaves free of tabs at its right end */
+    void setDockedRoom(int px) {
+        at.dockedRoom = px;
+    }
+
     private void setLook(ExpressiveLook now) {
         if (now == look) return;
         look = now;
@@ -286,7 +299,8 @@ final class ExpressiveBar {
         docksNames = style.expressiveNames;
         // The named bar changes its width within the room it has; the rest fill what they were given.
         float available = kind == ExpressiveLayout.NAMED ? Math.max(room, full.width()) : full.width();
-        if (kind == ExpressiveLayout.NAMED || kind == ExpressiveLayout.DOCKED) measureNames(kind, available);
+        if (kind == ExpressiveLayout.NAMED) measureNames(kind, available);
+        else if (kind == ExpressiveLayout.DOCKED) measureNames(kind, available - at.dockedRoom);
         long colorKey = (long) style.expressiveSeed << 32 | style.expressiveColors * 2L + (dark ? 1 : 0);
         if (colors == null || colorKey != colorsFor) {
             colorsFor = colorKey;
@@ -316,6 +330,7 @@ final class ExpressiveBar {
         key = 31 * key + Float.floatToIntBits(at.left);
         key = 31 * key + Float.floatToIntBits(at.right);
         key = 31 * key + Float.floatToIntBits(bottom);
+        key = 31 * key + Float.floatToIntBits(at.dockedRoom);
         key = 31 * key + (selected ? 1 : 0);
         // Every frame of it is a new one, up to the one that ends it.
         boolean alive = glows && !painter.glow.atRest();

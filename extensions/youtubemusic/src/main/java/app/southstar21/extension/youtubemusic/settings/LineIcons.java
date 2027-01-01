@@ -36,7 +36,7 @@ public final class LineIcons {
                 {"player_square_art", "image"},
                 {"player_keep_open_on_mix", "mix"}, {"player_button_order", "order"},
                 {"player_hide_cover_mini", "image"}, {"player_mini_cover_size", "artsize"},
-                {"player_mini_seek_seconds", "seek"}, {"player_mini_drag_seek", "hand"},
+                {"player_mini_seek_seconds", "seek"}, {"player_mini_drag_seek", "hand"}, {"player_mini_swipe_close", "touch"},
                 {"player_time_size", "clock"}, {"player_time_bold", "bold"}, {"player_progress_bar", "seekbar"}, {"player_fade_in", "fadein"},
                 {"player_fade_out", "fadeout"}, {"player_fade_depth", "volume"},
                 // Notification tweaks
@@ -56,6 +56,8 @@ public final class LineIcons {
                 {"player_hold_to_seek", "touch"}, {"player_full_seek", "play"}, {"player_hide_seek_notice", "eye"},
                 {"player_bar_color", "palette"}, {"player_bar_hue", "hue"}, {"player_button_size", "buttons"},
                 {"player_queue_cover_size", "queue"}, {"player_cover_double_tap", "video"}, {"player_mini_save", "save"}, {"player_mini_spin", "repeat"},
+                {"player_mini_hide_cast", "eye"}, {"player_title_hold", "touch"}, {"player_button_ground", "contrast"},
+                {"player_cover_light", "blur"}, {"liquid_glass_plain_player", "buttons"},
                 {"player_speed_button", "timer"}, {"player_speed_memory", "repeat"}, {"player_auto_play_bluetooth", "volume"},
                 {"player_auto_play_wired", "volume"}, {"player_auto_play_open", "play"}, {"player_fade_output", "volume"},
                 {"library_hide_search_start", "search"}, {"library_hide_liked_songs", "like"},

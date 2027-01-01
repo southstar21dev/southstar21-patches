@@ -38,6 +38,7 @@ export const SOURCES = [
     `${IG}/preview`,
     `${IG}/ui`,
     `${IG}/ads`,
+    `${IG}/download`,
     `${IG}/navbuttons`,
     `${IG}/profilepicture`,
     `${IG}/reels`,
@@ -52,15 +53,16 @@ export const SOURCES = [
     // The bar kit and the menu the other apps share, and what each adds to them.
     'extensions/shared/src/bar/java/app/southstar21/extension/shared/bar',
     'extensions/shared/src/menu/java/app/southstar21/extension/shared/menu',
+    app('chrome'),
     app('pinterest'),
     app('reddit'),
     app('x'),
     app('youtube'),
 ];
 
-/** Files in SOURCES with no menu text: report bodies (sent in English), shaders, file formats. */
-const SKIP_FILES = ['community/Diagnostics.java', 'community/Metadata.java', 'liquidglass/LiquidGlassDrawable.java',
-    'liquidglass/LiquidGlassLens.java', 'look/LookEngine.java', 'look/RepostIcons.java', 'liquidglass/RenderLoop.java'];
+/** Files in SOURCES with no menu text: report bodies (sent in English), error messages, shaders, file formats. */
+const SKIP_FILES = ['community/Diagnostics.java', 'community/Metadata.java', 'community/SafeMessage.java', 'liquidglass/LiquidGlassDrawable.java',
+    'liquidglass/LiquidGlassLens.java', 'look/LookEngine.java', 'download/Dash.java', 'look/RepostIcons.java', 'liquidglass/RenderLoop.java'];
 
 /** Calls whose string arguments are never shown: logs, keys, reflection, comparisons. */
 const SKIP_CALLS = new Set([
@@ -294,7 +296,7 @@ export function placeholders(s) {
 }
 
 /** Names that stay exactly as they are in every language. */
-export const NAMES = ['Liquid Glass', 'HushGram', 'Piko', 'Instagram', 'YouTube Music', 'YouTube', 'Pinterest', 'Reddit', 'X',
+export const NAMES = ['Liquid Glass', 'HushGram', 'Piko', 'Instagram', 'YouTube Music', 'YouTube', 'Pinterest', 'Reddit', 'X', 'Chrome',
     'Morphe', 'GitHub', 'Google', 'Android', 'iOS', 'Material', 'southstar21', 'Navigation Bar'];
 
 /** Whether {@code text} has {@code name}. X only as a word of its own: EXTRA isn't the app. */

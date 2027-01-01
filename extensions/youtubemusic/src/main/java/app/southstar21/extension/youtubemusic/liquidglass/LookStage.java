@@ -1,6 +1,7 @@
 package app.southstar21.extension.youtubemusic.liquidglass;
 
 import android.annotation.SuppressLint;
+import android.app.Activity;
 import android.content.Context;
 import android.graphics.Canvas;
 import android.graphics.Color;
@@ -11,6 +12,7 @@ import android.graphics.Path;
 import android.graphics.RectF;
 import android.graphics.Shader;
 import android.graphics.Typeface;
+import android.graphics.drawable.Drawable;
 import android.text.TextUtils;
 import android.util.TypedValue;
 import android.view.Gravity;
@@ -24,9 +26,17 @@ import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 
+import java.util.ArrayList;
+import java.util.List;
+
+import app.southstar21.extension.shared.bar.BarDemo;
+import app.southstar21.extension.shared.bar.BarIcon;
+import app.southstar21.extension.shared.bar.BarLook;
+import app.southstar21.extension.shared.bar.BarTab;
 import app.southstar21.extension.shared.settings.Dims;
 import app.southstar21.extension.shared.settings.Tr;
 import app.southstar21.extension.youtubemusic.settings.PatchIcons;
+import app.southstar21.extension.youtubemusic.settings.Settings;
 
 /**
  * The bar and the docked mini player drawn by the app's own glass code, from any look, over
@@ -63,7 +73,19 @@ final class LookStage extends FrameLayout implements ViewTreeObserver.OnPreDrawL
     private static final String[] TABS = {"Home", "Samples", "Explore", "Library"};
     private static final String[] ICONS = {"home", "reels", "compass", "list"};
 
+    /** The same tabs for a bar of the kit's. */
+    static List<BarTab> tabs(Context context) {
+        float density = context.getResources().getDisplayMetrics().density;
+        List<BarTab> tabs = new ArrayList<>();
+        for (int i = 0; i < TABS.length; i++) {
+            tabs.add(new BarTab(ICONS[i], Tr.t(TABS[i]), BarIcon.of(PatchIcons.line(ICONS[i], Color.WHITE, density, 24, 1.8f), null)));
+        }
+        return tabs;
+    }
+
     private final float density;
+    private final BarLook flat;
+    private final BarDemo kit;
     private final Looks looks;
     private final Artwork artwork;
     private final FrameLayout bar;
@@ -77,9 +99,18 @@ final class LookStage extends FrameLayout implements ViewTreeObserver.OnPreDrawL
     private boolean drawnLightweight;
     private int drawnDock = -1;
 
+    /** What a moving picture has other than it is set (see {@link BarDemos}); below 0 for as it is set. */
+    private float fit = -1f, inSong = -1f;
+
     LookStage(Context context, Looks looks) {
+        this(context, looks, null);
+    }
+
+    /** @param flat the solid or Expressive bar's look for a stage with that one, the kit's, else null */
+    LookStage(Context context, Looks looks, BarLook flat) {
         super(context);
         this.looks = looks;
+        this.flat = flat;
         this.density = context.getResources().getDisplayMetrics().density;
         setClipChildren(false);
         setClipToPadding(false);
@@ -87,6 +118,24 @@ final class LookStage extends FrameLayout implements ViewTreeObserver.OnPreDrawL
         setLayoutDirection(LAYOUT_DIRECTION_LTR);
 
         artwork = new Artwork(context);
+        if (flat != null) {
+            kit = new BarDemo((Activity) context, artwork, true);
+            kit.room(dock());
+            // Its frosted edge too keeps the picture's round corners.
+            roundBottom(kit.view());
+            addView(kit.view(), new LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT));
+            bar = null;
+            controller = null;
+            router = null;
+            chip = new Chip(context);
+            chip.setBackground(new FlatPaint.Song(flat, density));
+            chipGlass = artGlass = null;
+            art = new Art(context);
+            addView(chip, new LayoutParams(0, 0));
+            addView(art, new LayoutParams(dp(Dock.WIDTH_DP), dp(Dock.WIDTH_DP)));
+            return;
+        }
+        kit = null;
         addView(artwork, new LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT));
 
         bar = new FrameLayout(context);
@@ -100,7 +149,7 @@ final class LookStage extends FrameLayout implements ViewTreeObserver.OnPreDrawL
         addView(bar, new LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT, Gravity.BOTTOM));
 
         controller = new LiquidGlassController(bar, null, false, looks::bar);
-        controller.previewDockDp = dockDp();
+        controller.previewDock = dock();
         controller.install(true);
         // Full glass's blur along the bottom keeps the picture's round corners.
         for (int i = 0; i < getChildCount(); i++) {
@@ -135,7 +184,11 @@ final class LookStage extends FrameLayout implements ViewTreeObserver.OnPreDrawL
 
     /** The looks changed: lay out and draw again. */
     void refresh() {
-        controller.previewDockDp = dockDp();
+        if (kit != null) {
+            kit.room(dock());
+            return;
+        }
+        controller.previewDock = dock();
         requestLayout();
         controller.look();
         chipGlass.refreshBackdrop();
@@ -168,6 +221,43 @@ final class LookStage extends FrameLayout implements ViewTreeObserver.OnPreDrawL
         view.setClipToOutline(true);
     }
 
+    /** Leaves the bar only {@code tabs} of its tabs. */
+    void tabs(int tabs) {
+        if (kit != null) {
+            kit.tabs(tabs(getContext()).subList(0, tabs));
+            return;
+        }
+        for (int i = 0; i < TABS.length; i++) strip().getChildAt(i).setVisibility(i < tabs ? VISIBLE : GONE);
+    }
+
+    /** The bar on its way from side to side (0) to as wide as its buttons need (1). */
+    void fit(float amount) {
+        if (fit == amount) return;
+        fit = amount;
+        if (kit != null) kit.fit(amount);
+        else controller.reshape(dock(), fit);
+        invalidate();
+    }
+
+    /** The album art on its way from beside the bar (0) into the song bar (1), and the bar with it. */
+    void artInSong(float amount) {
+        if (inSong == amount) return;
+        inSong = amount;
+        if (kit == null) controller.reshape(dock(), fit);
+        else kit.room(dock());
+        art.invalidate();
+        invalidate();
+    }
+
+    private float inSong() {
+        return inSong >= 0f ? inSong : Dock.artInBar() ? 1f : 0f;
+    }
+
+    /** What the docked player with its gap takes beside the bar, px. */
+    private int dock() {
+        return inSong < 0f ? dp(dockDp()) : Math.round((1f - inSong) * dp(Dock.WIDTH_DP + Dock.GAP_DP));
+    }
+
     static int dockDp() {
         return Dock.widthDp() > 0 ? Dock.widthDp() + Dock.gapDp() : 0;
     }
@@ -178,7 +268,7 @@ final class LookStage extends FrameLayout implements ViewTreeObserver.OnPreDrawL
     }
 
     private static int contentDp(int barHeightDp, int bottomGapDp, int songHeightDp) {
-        return bottomGapDp + barHeightDp + 8 + songHeightDp;
+        return bottomGapDp + barHeightDp + (int) Math.ceil(Dock.songGapDp(barHeightDp)) + songHeightDp;
     }
 
     /** How far down from the top the garage's buttons reach, in px; 0 outside a garage. */
@@ -207,7 +297,9 @@ final class LookStage extends FrameLayout implements ViewTreeObserver.OnPreDrawL
         NavbarStyle style = looks.bar();
         int height = dp(heightDp(style.heightDp, style.bottomGapDp, looks.miniPlayer().songHeightDp));
         // A stage given a fixed height keeps it, so it doesn't move under the finger.
-        if (MeasureSpec.getMode(heightSpec) == MeasureSpec.EXACTLY) {
+        if (MeasureSpec.getMode(heightSpec) == MeasureSpec.EXACTLY && kit != null) {
+            height = MeasureSpec.getSize(heightSpec);
+        } else if (MeasureSpec.getMode(heightSpec) == MeasureSpec.EXACTLY) {
             height = MeasureSpec.getSize(heightSpec);
             // In a small picture the look goes in the middle. Else the room below the pill shrinks
             // to keep the garage's buttons clear, but never under what a swelled drop needs.
@@ -247,23 +339,48 @@ final class LookStage extends FrameLayout implements ViewTreeObserver.OnPreDrawL
             drawnDock = dockDp();
             if (!first) refresh();
         }
-        if (!(bar.getBackground() instanceof LiquidGlassDrawable)) return true;
-        RectF pill = ((LiquidGlassDrawable) bar.getBackground()).getPill();
+        int dock = dock();
+        if (kit != null) {
+            kit.bar(pill);
+        } else if (bar.getBackground() instanceof LiquidGlassDrawable) {
+            pill.set(((LiquidGlassDrawable) bar.getBackground()).getPill());
+            pill.offset(bar.getLeft(), bar.getTop());
+        }
         if (pill.width() <= 0 || pill.height() <= 0) return true;
 
-        float pillTop = bar.getTop() + pill.top;
-        float left = bar.getLeft() + pill.left;
-        float right = bar.getLeft() + pill.right;
-        boolean docked = dockDp() > 0;
-        if (docked) right += dp(dockDp());
+        // The Expressive docked bar goes on under the art, the others end before it.
+        boolean wide = flat != null && flat.docked;
+        float left = pill.left + (wide ? dp(12) : 0), right = pill.right + (wide ? -dp(12) : dock);
+        float in = inSong();
+        boolean docked = dock > 0 || in > 0f;
+        int height = dp(mini.songHeightDp), size = dp(Dock.WIDTH_DP);
+        // Next to a narrow bar the song bar goes on past both ends, for the title.
+        int row = Math.round(right - left);
+        float past = NavbarStyle.songPast(row, getWidth(), density) * (flat != null ? 1f : fit >= 0f ? fit : Settings.barFit() ? 1f : 0f);
+        int gap = Math.round(Dock.songGapDp(barStyle.heightDp, docked ? 1f - in : 0f) * density);
+        int songLeft = Math.round(left - past), songTop = Math.round(pill.top) - gap - height;
         art.setVisibility(docked ? VISIBLE : GONE);
-        place(art, Math.round(right) - dp(Dock.WIDTH_DP),
-                Math.round(bar.getTop() + pill.centerY()) - dp(Dock.WIDTH_DP) / 2,
-                dp(Dock.WIDTH_DP), dp(Dock.WIDTH_DP));
-        int height = dp(mini.songHeightDp);
-        place(chip, Math.round(left), Math.round(pillTop) - dp(8) - height, Math.round(right - left), height);
+        // It goes from one place and comes up in the other: on its way across it would cover the title and the buttons.
+        boolean there = in >= 0.5f;
+        float shown = Math.abs(2f * in - 1f);
+        art.setScaleX(shown);
+        art.setScaleY(shown);
+        // On its own it stands on glass; in the song bar on that one's.
+        Drawable ground = there ? null : artGlass;
+        if (art.getBackground() != ground) art.setBackground(ground);
+        art.inSong(there, height);
+        place(art, Math.round(there ? songLeft + (height - size) / 2f : right - size),
+                Math.round((there ? songTop + height / 2f : pill.centerY()) - size / 2f), size, size);
+        place(chip, songLeft, songTop, Math.round(row + 2 * past), height);
+        chip.room(in, height);
         chip.setVisibility(docked ? VISIBLE : GONE);
         return true;
+    }
+
+    private final RectF pill = new RectF();
+
+    private static float lerp(float from, float to, float by) {
+        return from + (to - from) * by;
     }
 
     /** Places a child directly: it is laid out here, not by the stage's own pass. */
@@ -273,6 +390,11 @@ final class LookStage extends FrameLayout implements ViewTreeObserver.OnPreDrawL
             lp.width = width;
             lp.height = height;
             view.setLayoutParams(lp);
+            if (fit >= 0f || inSong >= 0f) {
+                // In step with the bar, not a frame behind it.
+                view.measure(MeasureSpec.makeMeasureSpec(width, MeasureSpec.EXACTLY), MeasureSpec.makeMeasureSpec(height, MeasureSpec.EXACTLY));
+                view.layout(view.getLeft(), view.getTop(), view.getLeft() + width, view.getTop() + height);
+            }
         }
         if (view.getTranslationX() != x - view.getLeft()) view.setTranslationX(x - view.getLeft());
         if (view.getTranslationY() != y - view.getTop()) view.setTranslationY(y - view.getTop());
@@ -359,6 +481,7 @@ final class LookStage extends FrameLayout implements ViewTreeObserver.OnPreDrawL
 
     @Override
     public boolean dispatchTouchEvent(MotionEvent event) {
+        if (kit != null) return super.dispatchTouchEvent(event);
         if (event.getActionMasked() == MotionEvent.ACTION_DOWN && getParent() != null
                 && event.getY() >= bar.getTop() && event.getY() <= bar.getBottom() - bar.getPaddingBottom()) {
             // A drag along the bar is the lens's, not the page's scroll.
@@ -394,24 +517,41 @@ final class LookStage extends FrameLayout implements ViewTreeObserver.OnPreDrawL
 
     /** The song bar: a made-up title and the three buttons, on its glass. */
     private final class Chip extends LinearLayout {
+        private final TextView title;
+
+        /** Makes room before the title for {@code in} of the art. */
+        void room(float in, int height) {
+            int left = Math.round(lerp(dp(16), height + dp(4), in));
+            if (title.getPaddingLeft() != left) title.setPadding(left, 0, dp(8), 0);
+        }
+
         Chip(Context context) {
             super(context);
             setGravity(Gravity.CENTER_VERTICAL);
             setPadding(0, 0, dp(4), 0);
-            TextView title = new TextView(context);
+            int ink = flat == null ? Color.WHITE : flat.ink;
+            title = new TextView(context);
             title.setText("Night drive \u2022 Paper Lanterns");
             title.setSingleLine(true);
             title.setEllipsize(TextUtils.TruncateAt.END);
             title.setIncludeFontPadding(false);
             title.setPadding(dp(16), 0, dp(8), 0);
-            title.setTextColor(Color.WHITE);
+            title.setTextColor(ink);
             // In dp: the song bar's height is fixed, so large text mustn't outgrow it here.
             title.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14);
             title.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
             addView(title, new LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f));
             for (int kind : new int[]{MiniPlayerGlyph.PREVIOUS, MiniPlayerGlyph.PLAY, MiniPlayerGlyph.NEXT}) {
                 ImageView button = new ImageView(context);
-                button.setImageDrawable(new MiniPlayerGlyph(density, kind));
+                MiniPlayerGlyph glyph = new MiniPlayerGlyph(density, kind);
+                glyph.setInk(ink);
+                button.setImageDrawable(glyph);
+                if (kind == MiniPlayerGlyph.PLAY && flat != null && flat.mark != flat.surface) {
+                    glyph.setInk(flat.onMark);
+                    FlatPaint.Play ground = new FlatPaint.Play(flat.mark, density);
+                    ground.set(true);
+                    button.setBackground(ground);
+                }
                 button.setScaleType(ImageView.ScaleType.CENTER);
                 addView(button, new LayoutParams(dp(48), dp(48)));
             }
@@ -423,6 +563,17 @@ final class LookStage extends FrameLayout implements ViewTreeObserver.OnPreDrawL
         private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
         private final Paint ringPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
         private final RectF ring = new RectF();
+        private float radius = 28;
+        private LinearGradient sky;
+
+        /** As large as it is beside the bar, or as the song bar has room for. */
+        void inSong(boolean in, int height) {
+            float room = 2f * Math.round((MiniPlayerGlass.RING_GAP_DP + MiniPlayerGlass.RING_WIDTH_DP + 3f) * density);
+            float now = in ? (height - room) / 2f / density : 28;
+            if (now == radius) return;
+            radius = now;
+            invalidate();
+        }
 
         Art(Context context) {
             super(context);
@@ -430,9 +581,10 @@ final class LookStage extends FrameLayout implements ViewTreeObserver.OnPreDrawL
 
         @Override
         protected void onDraw(Canvas canvas) {
-            float cx = getWidth() / 2f, cy = getHeight() / 2f, r = 28 * density;
-            paint.setShader(new LinearGradient(cx - r, cy - r, cx + r, cy + r,
-                    0xFFFFB86B, 0xFF7B4DD8, Shader.TileMode.CLAMP));
+            float cx = getWidth() / 2f, cy = getHeight() / 2f, r = radius * density, most = 28 * density;
+            if (sky == null) sky = new LinearGradient(cx - most, cy - most, cx + most, cy + most,
+                    0xFFFFB86B, 0xFF7B4DD8, Shader.TileMode.CLAMP);
+            paint.setShader(sky);
             canvas.drawCircle(cx, cy, r, paint);
             paint.setShader(null);
             paint.setColor(0x66FFFFFF);
@@ -440,7 +592,8 @@ final class LookStage extends FrameLayout implements ViewTreeObserver.OnPreDrawL
             paint.setColor(Color.BLACK);
             float out = r + MiniPlayerGlass.RING_GAP_DP * density;
             ring.set(cx - out, cy - out, cx + out, cy + out);
-            MiniPlayerBackground.drawRing(canvas, ringPaint, ring, density, looks.miniPlayer().ring, 0.36f, 1f);
+            if (flat != null) FlatPaint.ring(canvas, ringPaint, ring, density, flat, 0.36f, true, 1f);
+            else MiniPlayerBackground.drawRing(canvas, ringPaint, ring, density, looks.miniPlayer().ring, 0.36f, 1f);
         }
     }
 

@@ -16,6 +16,8 @@ import app.southstar21.patches.reddit.shared.code
 import app.southstar21.patches.reddit.shared.field
 import app.southstar21.patches.reddit.shared.fieldOfType
 import app.southstar21.patches.reddit.shared.fillStub
+import app.southstar21.patches.reddit.shared.isAdded
+import app.southstar21.patches.reddit.shared.isStatic
 import app.southstar21.patches.reddit.shared.made
 import app.southstar21.patches.reddit.shared.method
 import app.southstar21.patches.reddit.shared.mutable
@@ -36,10 +38,12 @@ import com.android.tools.smali.dexlib2.iface.instruction.ReferenceInstruction
 import com.android.tools.smali.dexlib2.iface.instruction.TwoRegisterInstruction
 import com.android.tools.smali.dexlib2.iface.reference.FieldReference
 import com.android.tools.smali.dexlib2.iface.reference.MethodReference
-import java.util.logging.Logger
 
 private const val ROW = "Lapp/southstar21/extension/reddit/SidebarRow;"
 private const val BRIDGE = "Lapp/southstar21/extension/reddit/Bridge;"
+private const val OPENER = "Lapp/southstar21/extension/reddit/bar/SidebarOpener;"
+private const val SIDEBAR_HELPERS = "Lcom/reddit/screens/drawer/helper/"
+private const val CONTEXT = "Landroid/content/Context;"
 private const val SIDEBAR = "Lcom/reddit/screens/drawer/community/CommunityDrawerScreen;"
 private const val SHOWS_LIST = "Lcom/reddit/screens/drawer/community/CommunityDrawerPresenter\$bindListOnView$2;"
 private const val DRAWER_LAYOUT = "Landroidx/drawerlayout/widget/DrawerLayout;"
@@ -66,10 +70,19 @@ internal class Sidebar(
     /** Where taps on rows arrive, and what tells their place in the list. */
     val taps: Method,
     val place: MethodReference,
-    /** Fills an ordinary view of a [row], and one that composes it. */
-    val fills: Method,
-    val composes: Method,
-    /** The composables of a [row] that look its text up, and the one that looks its icon up. */
+    /** Where an ordinary view of a [row] is filled. */
+    val fills: RowView,
+    /** Older versions can also compose a row. */
+    val composed: ComposedRow?,
+    val close: MethodReference,
+)
+
+/** Where a view gets its row, at [at] in [method]: the registers with the row and what holds the view, and two to spare. */
+internal class RowView(val method: Method, val at: Int, val row: String, val holder: String, val free: List<String>, val view: FieldReference)
+
+internal class ComposedRow(
+    val view: RowView,
+    /** The composables of a row that look its text up, and the one that looks its icon up. */
     val says: List<Method>,
     val pictures: Method,
     val textOf: FieldReference,
@@ -79,24 +92,48 @@ internal class Sidebar(
     /** Makes a Compose picture of a bitmap, and a painter of that. */
     val image: MethodReference,
     val imagePainter: MethodReference,
-    val close: MethodReference,
 )
 
-/** The sidebar, or null if this Reddit's is another one: it stays as it is then, and the settings have the card. */
-context(_: BytecodePatchContext)
-internal fun findSidebar(): Sidebar? = try {
-    find()
-} catch (missing: PatchException) {
-    Logger.getLogger("Sidebar").warning("No row in the sidebar: ${missing.message}")
-    null
+/** What opens the sidebar for a screen of Reddit's, as its menu button does: made with the screen, asked with a context. */
+internal class SidebarHelper(val made: Method, val open: Method)
+
+context(patchContext: BytecodePatchContext)
+internal fun findSidebarHelper(): SidebarHelper {
+    val opens = mutableListOf<Method>()
+    patchContext.classDefForEach { classDef ->
+        if (!classDef.type.startsWith(SIDEBAR_HELPERS)) return@classDefForEach
+        classDef.methods.filterTo(opens) { method ->
+            !method.isStatic && !method.isAdded && method.takes(CONTEXT) && method.returnType == "V" && method.implementation != null &&
+                method.code.any { it.call?.parameterTypes?.map(Any::toString)?.contains(DRAWER_LAYOUT) == true }
+        }
+    }
+    val open = opens.theOnly("way to open the sidebar")
+    return SidebarHelper(classOf(open.definingClass).method("constructor") { it.name == "<init>" }, open)
 }
 
 context(_: BytecodePatchContext)
-private fun find(): Sidebar {
+internal fun hookSidebarHelper(helper: SidebarHelper) {
+    mutable(helper.made).apply {
+        val at = instructions.withIndex().filter { it.value.call?.name == "<init>" && it.value.call?.definingClass == OBJECT }
+            .map { it.index }.theOnly("start of the sidebar's helper")
+        addInstructions(at + 1, "invoke-static/range { p0 .. p0 }, $OPENER->made($OBJECT)V")
+    }
+    fillStub(
+        BRIDGE,
+        "openSidebar",
+        0,
+        """
+            check-cast p0, ${helper.open.definingClass}
+            invoke-virtual { p0, p1 }, ${helper.open}
+            return-void
+        """,
+    )
+}
+
+context(_: BytecodePatchContext)
+internal fun findSidebar(): Sidebar {
     val row = classWithString("CTAItemUiModel(uniqueId=")
     row.method("constructor") { it.name == "<init>" && it.takes("Z", "I", "I", "J") }
-    val textOf = row.printed(", titleResId=")
-    val iconOf = row.printed(", iconResId=")
 
     val shows = classOf(SHOWS_LIST).method("way to show the sidebar's list") { it.name == "invokeSuspend" }.code
     val list = shows.mapNotNull { it.field }.filter { it.type == LIST }.distinct().theOnly("list of the sidebar")
@@ -116,20 +153,64 @@ private fun find(): Sidebar {
         shows.filter { it.opcode == Opcode.CHECK_CAST }.map { (it as ReferenceInstruction).reference.toString() }
             .theOnly("adapter of the sidebar"),
     )
-    val holders = adapter.methods.filter { it.implementation != null }.flatMap { it.code }.mapNotNull { it.call }
-        .filter { it.returnType == "V" && it.parameterTypes.map(Any::toString) == listOf(row.type) }
-        .map { classOf(it.definingClass) }.distinctBy { it.type }
-    val fills = holders.filler(row, ROW_TEXT)
-    val composes = holders.filler(row, COMPOSED)
-    // What the hooks write to before Reddit's code runs.
-    if (fills.locals < 2 || composes.locals < 1 || taps.locals < 2) throw PatchException("Reddit changed: the sidebar's methods have no registers to spare.")
+    val views = adapter.methods.filter { it.implementation != null }.flatMap { method ->
+        method.code.withIndex().filter { (_, it) ->
+            it.opcode == Opcode.CHECK_CAST && (it as ReferenceInstruction).reference.toString() == row.type
+        }.map { rowView(method, it.index, row) }
+    }
+    val fills = views.filter { it.view.type == ROW_TEXT }.theOnly("sidebar row in $ROW_TEXT")
+    val composes = views.filter { it.view.type == COMPOSED }
+    if (taps.locals < 2) throw PatchException("Reddit changed: the sidebar's methods have no registers to spare.")
 
-    val composed = composes.code.mapNotNull { it.made }.map { classOf(it) }.flatMap { it.methods }
+    // The screen closes itself by the side it's on, after a tap on a community.
+    val close = classOf(SIDEBAR).methods.filter { method ->
+        method.implementation != null && method.returnType == "V" && method.parameterTypes.isEmpty() &&
+            method.code.any { (it as? NarrowLiteralInstruction)?.narrowLiteral == START }
+    }.flatMap { method -> method.code.mapNotNull { it.call } }
+        .filter { it.definingClass == DRAWER_LAYOUT && it.returnType == "V" && it.parameterTypes.map(Any::toString) == listOf("I") }
+        .distinctBy { it.name }.theOnly("way to close the sidebar")
+
+    val composed = if (composes.isEmpty()) null else composedRow(row, composes.theOnly("sidebar row in $COMPOSED"))
+    return Sidebar(row.type, lists, list, taps, place, fills, composed, close)
+}
+
+/** What gets the row that is cast at [cast]: the adapter fills the view itself, or older versions' holder of the view does. */
+context(_: BytecodePatchContext)
+private fun rowView(method: Method, cast: Int, row: ClassDef): RowView {
+    val code = method.code
+    val register = (code[cast] as OneRegisterInstruction).registerA
+    val first = code.getOrNull(cast + 1)
+    val view = first?.field
+    if (first != null && view != null && first.opcode == Opcode.IGET_OBJECT && (view.type == ROW_TEXT || view.type == COMPOSED)) {
+        val read = first as TwoRegisterInstruction
+        // Reddit writes to these two next, so nothing is in them.
+        val free = listOfNotNull(read.registerA, (code[cast + 2] as? TwoRegisterInstruction)?.takeIf { code[cast + 2].opcode == Opcode.IGET }?.registerA)
+        if (register in free || read.registerB in free || register > 15 || (view.type == ROW_TEXT && free.distinct().size < 2)) {
+            throw PatchException("Reddit changed: the sidebar's rows have no registers to spare.")
+        }
+        return RowView(method, cast + 1, "v$register", "v${read.registerB}", free.map { "v$it" }, view)
+    }
+    val call = first?.call?.takeIf { it.returnType == "V" && it.parameterTypes.map(Any::toString) == listOf(row.type) }
+        .orChanged("view of a sidebar row")
+    val holder = classOf(call.definingClass)
+    val fills = holder.method("way to fill a sidebar row") { it.takes(row.type) && it.returnType == "V" }
+    if (fills.locals < 2) throw PatchException("Reddit changed: the sidebar's rows have no registers to spare.")
+    val held = holder.instanceFields.filter { it.type == ROW_TEXT || it.type == COMPOSED }.theOnly("sidebar row in ${holder.type}")
+    return RowView(fills, 0, "p1", "p0", listOf("v0", "v1"), held)
+}
+
+context(_: BytecodePatchContext)
+private fun composedRow(row: ClassDef, view: RowView): ComposedRow {
+    val textOf = row.printed(", titleResId=")
+    val iconOf = row.printed(", iconResId=")
+    // Its lambda is made right after, by the adapter among many others.
+    val fills = view.method.code.drop(view.at)
+    val called = fills.take(fills.indexOfFirst { it.opcode == Opcode.RETURN_VOID }.coerceAtLeast(0)).mapNotNull { it.made }.map { classOf(it) }.flatMap { it.methods }
         .filter { it.name == "invoke" && it.implementation != null }.flatMap { it.code }.mapNotNull { it.call }
         .filter { it.parameterTypes.firstOrNull()?.toString() == row.type && it.name != "<init>" }.distinct()
         .theOnly("composable of a sidebar row")
-    val whole = classOf(composed.definingClass).method("composable of a sidebar row") {
-        it.name == composed.name && it.parameters1 == composed.parameterTypes.map(Any::toString)
+    val whole = classOf(called.definingClass).method("composable of a sidebar row") {
+        it.name == called.name && it.parameters1 == called.parameterTypes.map(Any::toString)
     }
     val parts = whole.code.filter { it.call?.name == "<init>" && it.call?.parameterTypes?.map(Any::toString) == listOf(row.type, "I") }
         .mapNotNull { it.call?.definingClass }.distinct().theOnly("parts of a sidebar row")
@@ -143,24 +224,12 @@ private fun find(): Sidebar {
     val image = raster.filter { it.parameterTypes.map(Any::toString) == listOf(BITMAP) }.distinct().theOnly("picture of a bitmap")
     val imagePainter = raster.filter { it.parameterTypes.map(Any::toString) == listOf(image.definingClass) }.distinct()
         .theOnly("painter of a picture")
-
-    // The screen closes itself by the side it's on, after a tap on a community.
-    val close = classOf(SIDEBAR).methods.filter { method ->
-        method.implementation != null && method.returnType == "V" && method.parameterTypes.isEmpty() &&
-            method.code.any { (it as? NarrowLiteralInstruction)?.narrowLiteral == START }
-    }.flatMap { method -> method.code.mapNotNull { it.call } }
-        .filter { it.definingClass == DRAWER_LAYOUT && it.returnType == "V" && it.parameterTypes.map(Any::toString) == listOf("I") }
-        .distinctBy { it.name }.theOnly("way to close the sidebar")
-
-    return Sidebar(row.type, lists, list, taps, place, fills, composes, says, part, textOf, iconOf, text, painter, image, imagePainter, close)
+    return ComposedRow(view, says, part, textOf, iconOf, text, painter, image, imagePainter)
 }
 
 /** The field that toString prints after [label]. */
 private fun ClassDef.printed(label: String): FieldReference = toStringCode().dropWhile { it.string != label }
     .firstNotNullOfOrNull { it.field }.orChanged("$label in $type")
-
-private fun List<ClassDef>.filler(row: ClassDef, view: String): Method = filter { holder -> holder.instanceFields.any { it.type == view } }
-    .theOnly("sidebar row in $view").method("way to fill a sidebar row") { it.takes(row.type) && it.returnType == "V" }
 
 /** The registers besides those of the object and the parameters, none of which takes two here. */
 private val Method.locals get() = implementation!!.registerCount - parameterTypes.size - 1
@@ -211,43 +280,52 @@ internal fun addSidebarRow(sidebar: Sidebar) {
             ExternalLabel("reddit", getInstruction(0)),
         )
     }
-    val holder = classOf(sidebar.fills.definingClass)
-    mutable(sidebar.fills).apply {
-        addInstructionsWithLabels(
-            0,
-            """
-                iget-object v0, p0, ${holder.fieldOfType(ROW_TEXT)}
-                iget-object v1, p0, ${holder.fieldOfType(VIEW)}
-                invoke-static { p1, v0, v1 }, $ROW->fill(${OBJECT}Landroid/widget/TextView;$VIEW)Z
-                move-result v0
-                if-eqz v0, :reddit
-                return-void
-            """,
-            ExternalLabel("reddit", getInstruction(0)),
-        )
+    // The composed one first: both may be filled in one method, that one after the other.
+    val composed = sidebar.composed
+    val views = listOfNotNull(sidebar.fills, composed?.view).sortedByDescending { it.at }
+    views.forEach { view ->
+        val (first, second) = view.free + ""
+        mutable(view.method).apply {
+            if (view === sidebar.fills) {
+                addInstructionsWithLabels(
+                    view.at,
+                    """
+                        iget-object $first, ${view.holder}, ${view.view}
+                        iget-object $second, ${view.holder}, ${classOf(view.view.definingClass).fieldOfType(VIEW)}
+                        invoke-static { ${view.row}, $first, $second }, $ROW->fill(${OBJECT}Landroid/widget/TextView;$VIEW)Z
+                        move-result $second
+                        if-eqz $second, :reddit
+                        return-void
+                    """,
+                    ExternalLabel("reddit", getInstruction(view.at)),
+                )
+            } else {
+                addInstructions(
+                    view.at,
+                    """
+                        iget-object $first, ${view.holder}, ${view.view}
+                        invoke-static { ${view.row}, $first }, $ROW->shows($OBJECT$VIEW)Z
+                    """,
+                )
+            }
+        }
     }
-    mutable(sidebar.composes).addInstructions(
-        0,
-        """
-            iget-object v0, p0, ${classOf(sidebar.composes.definingClass).fieldOfType(COMPOSED)}
-            invoke-static { p1, v0 }, $ROW->shows($OBJECT$VIEW)Z
-        """,
-    )
-    sidebar.says.forEach { says ->
+    if (composed == null) return
+    composed.says.forEach { says ->
         mutable(says).apply {
-            val (at, call) = instructions.toList().lookup(sidebar.textOf, "I", STRING)
+            val (at, call) = instructions.toList().lookup(composed.textOf, "I", STRING)
             val with = call as FiveRegisterInstruction
             replaceInstruction(at, "invoke-static { v${with.registerC}, v${with.registerD} }, $BRIDGE->sidebarText(${OBJECT}I)$STRING")
         }
     }
-    mutable(sidebar.pictures).apply {
-        val (at, call) = instructions.toList().lookup(sidebar.iconOf, "II", null)
+    mutable(composed.pictures).apply {
+        val (at, call) = instructions.toList().lookup(composed.iconOf, "II", null)
         val with = call as FiveRegisterInstruction
         replaceInstruction(
             at,
             "invoke-static { v${with.registerC}, v${with.registerD}, v${with.registerE} }, $BRIDGE->sidebarIcon(II$OBJECT)$OBJECT",
         )
-        addInstructions(at + 2, "check-cast v${getInstruction<OneRegisterInstruction>(at + 1).registerA}, ${sidebar.painter.returnType}")
+        addInstructions(at + 2, "check-cast v${getInstruction<OneRegisterInstruction>(at + 1).registerA}, ${composed.painter.returnType}")
     }
 }
 
@@ -269,41 +347,6 @@ private fun fillSidebarStubs(sidebar: Sidebar) {
     )
     fillStub(
         BRIDGE,
-        "sidebarText",
-        1,
-        """
-            invoke-static { p1 }, $ROW->text(I)$STRING
-            move-result-object v0
-            if-nez v0, :ours
-            check-cast p0, ${sidebar.text.parameterTypes[0]}
-            invoke-static { p0, p1 }, ${sidebar.text}
-            move-result-object v0
-            :ours
-            return-object v0
-        """,
-    )
-    // Reddit's is always looked up: Compose counts on the same calls each time.
-    fillStub(
-        BRIDGE,
-        "sidebarIcon",
-        3,
-        """
-            check-cast p2, ${sidebar.painter.parameterTypes[2]}
-            invoke-static { p0, p1, p2 }, ${sidebar.painter}
-            move-result-object v0
-            invoke-static { p0 }, $ROW->icon(I)$BITMAP
-            move-result-object v1
-            if-eqz v1, :reddit
-            new-instance v2, ${sidebar.image.definingClass}
-            invoke-direct { v2, v1 }, ${sidebar.image}
-            new-instance v0, ${sidebar.imagePainter.definingClass}
-            invoke-direct { v0, v2 }, ${sidebar.imagePainter}
-            :reddit
-            return-object v0
-        """,
-    )
-    fillStub(
-        BRIDGE,
         "closeDrawer",
         1,
         """
@@ -315,6 +358,42 @@ private fun fillSidebarStubs(sidebar: Sidebar) {
             const/4 v0, 0x1
             :other
             return v0
+        """,
+    )
+    val composed = sidebar.composed ?: return
+    fillStub(
+        BRIDGE,
+        "sidebarText",
+        1,
+        """
+            invoke-static { p1 }, $ROW->text(I)$STRING
+            move-result-object v0
+            if-nez v0, :ours
+            check-cast p0, ${composed.text.parameterTypes[0]}
+            invoke-static { p0, p1 }, ${composed.text}
+            move-result-object v0
+            :ours
+            return-object v0
+        """,
+    )
+    // Reddit's is always looked up: Compose counts on the same calls each time.
+    fillStub(
+        BRIDGE,
+        "sidebarIcon",
+        3,
+        """
+            check-cast p2, ${composed.painter.parameterTypes[2]}
+            invoke-static { p0, p1, p2 }, ${composed.painter}
+            move-result-object v0
+            invoke-static { p0 }, $ROW->icon(I)$BITMAP
+            move-result-object v1
+            if-eqz v1, :reddit
+            new-instance v2, ${composed.image.definingClass}
+            invoke-direct { v2, v1 }, ${composed.image}
+            new-instance v0, ${composed.imagePainter.definingClass}
+            invoke-direct { v0, v2 }, ${composed.imagePainter}
+            :reddit
+            return-object v0
         """,
     )
 }

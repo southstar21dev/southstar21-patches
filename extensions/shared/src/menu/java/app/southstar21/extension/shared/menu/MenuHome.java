@@ -17,15 +17,18 @@ import java.util.List;
 
 import app.southstar21.extension.shared.bar.BarMenu;
 import app.southstar21.extension.shared.bar.BarSettings;
+import app.southstar21.extension.shared.bar.Performance;
 import app.southstar21.extension.shared.bar.Setting;
 import app.southstar21.extension.shared.community.Reports;
+import app.southstar21.extension.shared.settings.CompatModel;
+import app.southstar21.extension.shared.settings.CompatPage;
 import app.southstar21.extension.shared.settings.Dims;
 import app.southstar21.extension.shared.settings.Fluid;
 import app.southstar21.extension.shared.settings.Tr;
 
 /**
- * The menu's first page: the logo, search, the bar as it is with its three styles, what belongs to it, the
- * app's own rows, Compatibility and the menu's own card.
+ * The menu's first page: the logo, search, the bar as it is with its three styles, Community, the language,
+ * what belongs to the bar, the app's own rows, Compatibility and the menu's own card.
  */
 @SuppressWarnings("deprecation")
 final class MenuHome {
@@ -86,11 +89,13 @@ final class MenuHome {
         searchLp.topMargin = dp(14);
         list.addView(search, searchLp);
 
+        // Style at the very top, then Community, then the rest as Instagram's menu has it.
         addStyle(list);
+        addCommunity(list);
+        addLanguage(list);
         addBar(list);
         addAppRows(list);
         addCompatibility(list);
-        addCommunity(list);
         addOwn(list);
         return menu.shell(null, true, "Patches", list, null);
     }
@@ -148,7 +153,7 @@ final class MenuHome {
     private void addAppRows(LinearLayout list) {
         String heading = null;
         LinearLayout card = null;
-        for (MenuRow one : menu.app.rows()) {
+        for (MenuRow one : menu.app.allRows()) {
             if (one.setting != null && !menu.app.shows(one.setting)) continue;
             if (card == null || !one.heading.equals(heading)) {
                 heading = one.heading;
@@ -170,15 +175,29 @@ final class MenuHome {
         return row;
     }
 
+    /** A row for each partner, as Instagram's: its letter tile, and how many overlaps wait for a pick. */
     private void addCompatibility(LinearLayout list) {
-        List<Overlap> overlaps = menu.app.overlaps(activity);
-        if (overlaps == null) return;
-        int clashing = Overlap.clashing(overlaps);
-        list.addView(menu.sectionHeader(null));
+        List<CompatModel.Partner> partners = MenuCompat.now(menu);
+        if (partners.isEmpty()) return;
+        list.addView(menu.sectionHeader(MenuPages.COMPATIBILITY));
         LinearLayout card = menu.cardView();
-        card.addView(row(menu.pageBuilders.compatibilityIcon(clashing, 18), MenuPages.COMPATIBILITY,
-                MenuPages.compatibilityLine(clashing), null, pal().text,
-                () -> menu.push(menu.pageBuilders::compatibility, true)));
+        MenuCompat host = new MenuCompat(menu);
+        for (CompatModel.Partner partner : partners) {
+            if (!partner.onFirstPage()) continue;
+            if (card.getChildCount() > 0) card.addView(divider());
+            CompatModel.Status status = CompatModel.status(partner, host.kept());
+            String name = partner.name();
+            View row = row(CompatPage.tile(partner), true, name, status.left > 0 ? null : status.words,
+                    status.left > 0 ? String.valueOf(status.left) : null, pal().text,
+                    () -> menu.push(() -> menu.pageBuilders.compatibility(name), true));
+            row.setTag("setting:compat:" + name);
+            card.addView(row);
+        }
+        card.addView(divider());
+        View all = row("people", CompatPage.DEVELOPERS, null, String.valueOf(partners.size()), pal().text,
+                () -> menu.push(menu.pageBuilders::developers, true));
+        all.setTag("setting:" + MenuSearch.DEVELOPERS_KEY);
+        card.addView(all);
         list.addView(card);
     }
 
@@ -205,13 +224,22 @@ final class MenuHome {
 
     // region The menu's own
 
+    /** The menu's language, under Community so it's found without reading the rest. */
+    private void addLanguage(LinearLayout list) {
+        list.addView(menu.sectionHeader(null));
+        LinearLayout card = menu.cardView();
+        card.addView(tagged(MenuSearch.LANGUAGE_KEY, row("globe", LANGUAGE, null,
+                menu.sheets.languageLabelWithFlag(MenuLanguage.choice(menu.app, activity)), pal().text,
+                () -> menu.sheets.showLanguages(menu::languageChanged))));
+        list.addView(card);
+    }
+
     private void addOwn(LinearLayout list) {
         list.addView(menu.sectionHeader("Menu"));
         LinearLayout card = menu.cardView();
         int text = pal().text;
-        card.addView(tagged(MenuSearch.LANGUAGE_KEY, row("globe", LANGUAGE, null,
-                menu.sheets.languageLabelWithFlag(MenuLanguage.choice(menu.app, activity)), text,
-                () -> menu.sheets.showLanguages(menu::languageChanged))));
+        card.addView(tagged(MenuSearch.PERFORMANCE_KEY, row("bolt", MenuPages.PERFORMANCE, Performance.LINE, null, text,
+                () -> menu.push(menu.pageBuilders::performance, true))));
         card.addView(divider());
         card.addView(row("info", MenuPages.ABOUT, "Versions, source code, bug reports", null, text,
                 () -> menu.push(menu.pageBuilders::about, true)));
@@ -243,6 +271,7 @@ final class MenuHome {
     /** Every setting in the menu: the bar's and the app's own. */
     List<Setting> settings() {
         List<Setting> all = new ArrayList<>(BarSettings.all());
+        all.addAll(Performance.settings());
         for (MenuRow one : menu.app.rows()) if (one.setting != null) all.add(one.setting);
         return shown(Values.once(all));
     }
@@ -278,12 +307,25 @@ final class MenuHome {
 
     /** A row that opens something: its icon on a soft round backing, its name, and under it its value or a grey line. */
     View row(Drawable icon, String title, String sub, String value, int titleColor, Runnable onClick) {
+        return row(icon, false, title, sub, value, titleColor, onClick);
+    }
+
+    /** The same with {@code tile}: a colored tile of its own in place of the icon's backing. */
+    private View row(Drawable icon, boolean tile, String title, String sub, String value, int titleColor,
+                     Runnable onClick) {
         Fluid.Palette p = pal();
         LinearLayout row = new LinearLayout(activity);
         row.setGravity(Gravity.CENTER_VERTICAL);
         row.setMinimumHeight(dp(62));
         row.setPaddingRelative(dp(16), dp(10), dp(20), dp(10));
-        View well = Fluid.iconWell(activity, p, icon, 34, 18);
+        View well;
+        if (tile) {
+            ImageView picture = new ImageView(activity);
+            picture.setImageDrawable(icon);
+            well = picture;
+        } else {
+            well = Fluid.iconWell(activity, p, icon, 34, 18);
+        }
         row.addView(well, new LinearLayout.LayoutParams(dp(34), dp(34)));
 
         LinearLayout words = new LinearLayout(activity);
@@ -326,7 +368,8 @@ final class MenuHome {
         glass.setImageDrawable(MenuIcons.line("search", p.sub, density, 20, 2.2f));
         pill.addView(glass, new LinearLayout.LayoutParams(dp(20), dp(20)));
         TextView words = Fluid.text(activity, hint, 16, p.sub, Typeface.DEFAULT);
-        words.setSingleLine(true);
+        // Longer languages take a second line on a narrow phone.
+        words.setMaxLines(2);
         words.setEllipsize(TextUtils.TruncateAt.END);
         LinearLayout.LayoutParams wordsLp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
         wordsLp.setMarginStart(dp(10));

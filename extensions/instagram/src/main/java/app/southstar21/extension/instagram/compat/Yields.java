@@ -40,6 +40,8 @@ public final class Yields {
         /** The background in light mode. */
         LIGHT,
         FONT,
+        /** The style of emoji. */
+        EMOJI,
         HEADER,
         /** The story rings' colors. */
         STORY_RINGS,
@@ -52,6 +54,8 @@ public final class Yields {
         /** The glow in the bars around a reel. */
         GLOW_REELS,
         GLASS_CHATS,
+        /** The blur behind a held message. */
+        HELD_MESSAGE,
         FROSTED_EDGES,
         /** The blur under Home's and Explore's top bar, with the glass behind its buttons. */
         HEADER_GLASS,
@@ -228,6 +232,12 @@ public final class Yields {
                         "HushGram's font is used",
                         () -> HushGram.inBuild("font") && !"INSTAGRAM".equals(HushGram.string("hushgram_font", "INSTAGRAM")),
                         look(() -> LookSettings.FONT.get() != LookSettings.FONT_INSTAGRAM), false, Part.FONT),
+                new Yield(h, "look_emoji", "Emoji style", "Layout", "Look > Emoji",
+                        "Both change how emoji look.",
+                        "HushGram's emoji are used",
+                        () -> HushGram.inBuild("emojiStyle") && (HushGram.bool("hushgram_noto_emoji", false)
+                                || !"PHONE".equals(HushGram.string("hushgram_emoji_font", "PHONE"))),
+                        look(() -> LookSettings.EMOJI.get() != LookSettings.EMOJI_PHONE), false, Part.EMOJI),
                 new Yield(h, "look_header", "Home header text", "Layout", "Look > Home header",
                         "Both change the title at the top of Home.",
                         "HushGram's header is used",
@@ -276,6 +286,12 @@ public final class Yields {
                         "HushGram's glass is used",
                         () -> HushGram.inBuild("glassChat") && HushGram.bool("hushgram_glass_chat", false),
                         LiquidGlassNavBarPatch::glassChatsChosen, false, Part.GLASS_CHATS),
+                new Yield(h, "held_message", "Blur the chat behind a held message", "Liquid glass",
+                        "Glass settings > Blur behind a held message",
+                        "Both blur the chat while you hold a message.",
+                        "HushGram's blur is used",
+                        () -> HushGram.inBuild("glassChat") && HushGram.bool("hushgram_held_message_blur", false),
+                        LiquidGlassNavBarPatch::heldMessageChosen, false, Part.HELD_MESSAGE),
                 new Yield(h, "look_screen_edges", "Frosted edges on Home and Search", "Liquid glass", "Glass settings > Frosted screen edges",
                         "Both frost the top and bottom of Home and Search.",
                         "HushGram's edges are used",
@@ -298,6 +314,11 @@ public final class Yields {
                         "Piko's font is used",
                         Yields::pikoFontOn,
                         look(() -> LookSettings.FONT.get() != LookSettings.FONT_INSTAGRAM), false, Part.FONT),
+                new Yield(p, "look_piko_emoji", "Custom emoji font", "Font", "Look > Emoji",
+                        "Both change how emoji look.",
+                        "Piko's emoji are used",
+                        () -> Piko.inBuild("customEmojiFont") && pikoFile("piko_emoji_font.ttf"),
+                        look(() -> LookSettings.EMOJI.get() != LookSettings.EMOJI_PHONE), false, Part.EMOJI),
                 new Yield(p, "look_piko_rings", "Customise story ring size", "Stories", "Look > Large stories",
                         "Both change how big stories are at the top of Home.",
                         "Piko's size is used",
@@ -338,6 +359,19 @@ public final class Yields {
         }
     }
 
+    /**
+     * Whether HushGram blurs the chat behind a held message itself right now: ours stays off then.
+     * Read as a message is held, so its switch turned on since the start counts too. Never throws.
+     */
+    public static boolean heldMessageYieldsNow() {
+        try {
+            return yields(Part.HELD_MESSAGE) || HushGram.installed() && !HushGram.paused()
+                    && HushGram.inBuild("glassChat") && HushGram.bool("hushgram_held_message_blur", false);
+        } catch (Throwable t) {
+            return true;
+        }
+    }
+
     /** Whether Look's colors change anything: a style other than Instagram's, or a tinted background. */
     private static boolean colorsOn() {
         return LookSettings.STYLE.get() != LookSettings.STYLE_INSTAGRAM || LookSettings.HEART.get()
@@ -349,9 +383,14 @@ public final class Yields {
     private static boolean pikoFontOn() {
         if (!Piko.inBuild("customFont")) return false;
         if (Piko.bool("use_system_font", false)) return true;
+        return pikoFile("custom_font.ttf");
+    }
+
+    /** Whether Piko keeps a font under this name: its fonts are on once there's a file. */
+    private static boolean pikoFile(String name) {
         Context context = Settings.applicationOrNull();
         if (context == null) return false;
-        File file = new File(context.getFilesDir(), "custom_font.ttf");
+        File file = new File(context.getFilesDir(), name);
         return file.isFile() && file.length() > 0;
     }
 

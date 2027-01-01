@@ -68,8 +68,7 @@ final class MenuRestart {
         labels.setOrientation(LinearLayout.VERTICAL);
         labels.setPaddingRelative(dp(14), 0, 0, 0);
         restartTitle = Fluid.text(activity, "Restart required", 15, kit.text, Fluid.SEMIBOLD);
-        restartTitle.setSingleLine(true);
-        restartTitle.setEllipsize(TextUtils.TruncateAt.END);
+        Fluid.lines(restartTitle, 3); // Longer in some languages.
         labels.addView(restartTitle);
         restartSummary = Fluid.text(activity, Tr.f("Some changes apply after %s restarts.", menu.app.name()), 12, kit.sub,
                 Typeface.DEFAULT);
@@ -87,7 +86,9 @@ final class MenuRestart {
             restart[0].postDelayed(() -> RestartSplash.restart(activity, PatchesMenu.splash(menu.app)), 120);
         });
         restart[0].setTextSize(TypedValue.COMPLEX_UNIT_SP, 15);
-        restart[0].setPadding(dp(22), 0, dp(22), 0);
+        // With large text the words beside it need the room.
+        int side = dp(activity.getResources().getConfiguration().fontScale > 1.1f ? 14 : 22);
+        restart[0].setPadding(side, 0, side, 0);
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dp(46));
         lp.setMarginStart(dp(10));
         bar.addView(restart[0], lp);

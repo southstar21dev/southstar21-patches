@@ -592,7 +592,7 @@ final class ProfilePictureViewer {
         mimeType = download.mimeType;
         image.setPicture(bitmap);
         saveButton.setEnabled(true);
-        shownSize = String.format(Locale.US, "%d × %d", bitmap.getWidth(), bitmap.getHeight());
+        shownSize = Dims.leftToRight(bitmap.getWidth() + " × " + bitmap.getHeight());
         showInfo();
     }
 

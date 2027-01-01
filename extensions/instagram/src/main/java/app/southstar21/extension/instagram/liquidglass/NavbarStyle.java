@@ -5,6 +5,7 @@ import app.southstar21.extension.instagram.compat.Yields;
 import android.content.SharedPreferences;
 import android.graphics.Color;
 
+import app.southstar21.extension.instagram.menu.Performance;
 import app.southstar21.extension.instagram.settings.BooleanSetting;
 import app.southstar21.extension.instagram.settings.Setting;
 import app.southstar21.extension.instagram.settings.ChoiceSetting;
@@ -143,6 +144,8 @@ final class NavbarStyle {
     final boolean switchAfterGlide;
     /** A plain opaque pill: nothing behind the bar is recorded, blurred or bent. */
     final boolean solid;
+    /** The glass without its shaders: blurred and tinted, not bent, and the screen's edges fade (see Performance). */
+    final boolean lightweight;
     /** The Material 3 Expressive bar ({@link ExpressiveLayout#TOOLBAR} and so on), or 0 for none. Always solid. */
     final int expressive;
     /** Which of {@link ExpressiveColors#NAMES} it takes its colors from. */
@@ -167,8 +170,16 @@ final class NavbarStyle {
     /** The glass highlight moves as the phone tilts. */
     final boolean tiltLight;
     final boolean shrinkOnScroll;
+    /** Search has a round piece of its own beside the bar (see {@link SplitBar}). */
+    final boolean searchApart;
+    /** With Search on its own, the bar keeps its size on Reels. */
+    final boolean fullOnReels;
+    /** On a wide screen the bar stands at the side (see {@link SideBar}). */
+    final boolean atSide;
     /** Scroll hides the bar. Off means shrink, including when the choice was never stored. */
     final boolean hideOnScroll;
+    /** Hide works on the Reels tab too. */
+    final boolean hideOnReels;
     /** Hide also hides the Android status bar. Off unless the user turns it on. */
     final boolean hideStatusBar;
     /** Changes whenever any value does. */
@@ -226,6 +237,7 @@ final class NavbarStyle {
         // The live bar is Solid while its glass stands down (see Yields); previews show what's picked.
         solid = b(LiquidGlassNavBarPatch.SOLID)
                 || (overrides == null && Yields.yields(Yields.Part.GLASS_BAR));
+        lightweight = !solid && b(Performance.LIGHTWEIGHT_GLASS);
         // The solid bar has none of the glass: its selection is the plain capsule.
         southstar21 = !solid && b(LiquidGlassNavBarPatch.SOUTHSTAR21_STYLE);
         glassyPill = !solid && b(LiquidGlassNavBarPatch.GLASSY_PILL);
@@ -241,7 +253,11 @@ final class NavbarStyle {
         Integer hole = overrides != null ? overrides.get(DEMO_VIDEO_HOLE) : null;
         demoVideoHole = hole != null && hole != 0;
         shrinkOnScroll = b(LiquidGlassNavBarPatch.SHRINK_ON_SCROLL);
+        searchApart = b(LiquidGlassNavBarPatch.SEARCH_APART);
+        fullOnReels = b(LiquidGlassNavBarPatch.SEARCH_APART_ON_REELS);
+        atSide = plain && b(LiquidGlassNavBarPatch.AT_SIDE);
         hideOnScroll = choice(LiquidGlassNavBarPatch.SCROLL_ACTION) == LiquidGlassNavBarPatch.SCROLL_HIDE;
+        hideOnReels = b(LiquidGlassNavBarPatch.HIDE_ON_REELS);
         hideStatusBar = b(LiquidGlassNavBarPatch.HIDE_STATUS_BAR);
     }
 

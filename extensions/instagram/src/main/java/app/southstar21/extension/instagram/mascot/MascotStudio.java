@@ -653,10 +653,10 @@ final class MascotStudio extends StudioBase {
     /** The title's line, Apply and the stage's chip, from the draft. */
     private void updateStatus() {
         int count = changes();
-        subtitle.setText(count == 0 ? Tr.f("%1$s, %2$s now", draftName(), Tr.t(MascotSheets.where(home())))
+        Fluid.setWords(subtitle, count == 0 ? Tr.f("%1$s, %2$s now", draftName(), Tr.t(MascotSheets.where(home())))
                 : Tr.f("%1$s, %2$s", draftName(), Tr.n(count, "1 change not applied yet", "%s changes not applied yet")));
         // As designed: "Applied" once there's nothing left to apply.
-        apply.setText(Tr.t(count == 0 ? "Applied" : "Apply"));
+        Fluid.setWords(apply, Tr.t(count == 0 ? "Applied" : "Apply"));
         apply.setContentDescription(count == 0 ? Tr.t("Applied, nothing to apply")
                 : Tr.n(count, "Apply 1 change", "Apply %s changes"));
         apply.setTextColor(count == 0 ? p.sub : Color.WHITE);

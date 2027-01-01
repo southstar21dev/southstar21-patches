@@ -60,6 +60,9 @@ public class MenuCommunityTest {
         assertEquals(0, community.otherSets(null).size());
         assertEquals("Like Piko. Nothing about other patches is sent.", community.noOtherSets());
         assertEquals(1, new MenuCommunity(app, "x").looksFor("Piko", c -> Collections.emptyList()).otherSets(null).size());
+        MenuCommunity two = new MenuCommunity(app, "x").looksFor("Piko", c -> null).looksFor("Hush", c -> Collections.emptyList());
+        assertEquals(1, two.otherSets(null).size());
+        assertEquals("Like Piko, Hush. Nothing about other patches is sent.", two.noOtherSets());
         assertEquals(0, new MenuCommunity(app, "pinterest").otherSets(null).size());
     }
 }

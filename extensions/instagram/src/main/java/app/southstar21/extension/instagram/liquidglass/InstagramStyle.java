@@ -75,7 +75,7 @@ public final class InstagramStyle {
     private static List<BooleanSetting> otherGlass() {
         return Arrays.asList(LiquidGlassNavBarPatch.HEADER_BLUR, LiquidGlassNavBarPatch.REELS_BLUR,
                 LiquidGlassNavBarPatch.GLASS_SHARE_MENU, LiquidGlassNavBarPatch.GLASS_COMMENTS,
-                LiquidGlassNavBarPatch.FROSTED_EDGES, LiquidGlassNavBarPatch.GLASS_CHATS,
+                LiquidGlassNavBarPatch.GLASS_MENUS, LiquidGlassNavBarPatch.FROSTED_EDGES, LiquidGlassNavBarPatch.GLASS_CHATS,
                 LiquidGlassNavBarPatch.REELS_LIGHT_BAR, LiquidGlassNavBarPatch.REELS_SEEK_ALWAYS);
     }
 

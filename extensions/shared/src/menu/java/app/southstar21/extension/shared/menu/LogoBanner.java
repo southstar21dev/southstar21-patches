@@ -17,6 +17,7 @@ import android.view.View;
 
 import app.southstar21.extension.shared.bar.Logo;
 import app.southstar21.extension.shared.settings.Fluid;
+import app.southstar21.extension.shared.settings.Pictures;
 
 /**
  * The first page's banner: the Orbit 21 mark in its glass over a faint glow, "Made with (a heart) by
@@ -106,14 +107,17 @@ final class LogoBanner extends View {
         removeCallbacks(again);
         pass.cancel();
         super.onDetachedFromWindow();
-        if (glass != null) glass.recycle();
-        glass = null;
     }
 
     private Bitmap glass() {
-        if (glass != null) return glass;
+        // Kept between pages: the first page is built again each time one goes back to it.
+        if (glass == null) glass = Pictures.get("banner/" + dark + "/" + density, this::drawGlass);
+        return glass;
+    }
+
+    private Bitmap drawGlass() {
         float px = UNIT * density;
-        glass = Bitmap.createBitmap(Math.round((MARK_W + 2 * PAD) * px), Math.round((MARK_H + 2 * PAD) * px),
+        Bitmap glass = Bitmap.createBitmap(Math.round((MARK_W + 2 * PAD) * px), Math.round((MARK_H + 2 * PAD) * px),
                 Bitmap.Config.ARGB_8888);
         Canvas c = new Canvas(glass);
         c.scale(px, px);

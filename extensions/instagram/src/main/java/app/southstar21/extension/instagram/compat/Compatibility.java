@@ -16,7 +16,6 @@ import java.util.Locale;
 import java.util.Set;
 import java.util.function.BooleanSupplier;
 
-import app.southstar21.extension.instagram.BuildConfig;
 import app.southstar21.extension.instagram.InstagramHooks;
 import app.southstar21.extension.instagram.liquidglass.LiquidGlassNavBarPatch;
 import app.southstar21.extension.instagram.settings.Settings;
@@ -33,8 +32,6 @@ public final class Compatibility {
     private static final String SEEN_KEY = "compat_hushgram_seen";
     private static final long TOAST_DELAY_MS = 2500;
 
-    /** The Instagram release these patches target, from the patches' one place for it: "460". */
-    private static final String PATCHED_RELEASE = BuildConfig.INSTAGRAM_VERSION.split("\\.")[0];
     /** The Instagram release Piko 3.13.0 supports. */
     private static final String PIKO_RELEASE = "458";
 
@@ -45,18 +42,23 @@ public final class Compatibility {
 
     /** The other patch sets people combine with these. */
     public enum Source {
-        HUSHGRAM("HushGram", "Tested with HushGram 0.0.27 on Instagram %s.", PATCHED_RELEASE,
-                "Its settings open from the top of Instagram's Settings and activity."),
-        PIKO("Piko", "Tested with Piko 3.13.0 on Instagram %s.", PATCHED_RELEASE,
-                "Its settings open from Instagram's Settings and activity.");
+        HUSHGRAM("HushGram", "Tested with HushGram 0.0.27 on Instagram %s.",
+                "Its settings open from the top of Instagram's Settings and activity.", "460"),
+        PIKO("Piko", "Tested with Piko 3.13.0 and 3.14.0-dev.3 on Instagram %s.",
+                "Its settings open from Instagram's Settings and activity.", "460");
 
         public final String title;
-        /** Which versions the list was made with, %s for the Instagram version. */
-        private final String tested, testedOn;
+        /** Which versions the list was made with, %s for the Instagram versions. */
+        private final String tested;
+        /**
+         * The Instagram releases both were patched and run on, oldest first. Written down, not taken
+         * from the version these patches target: add one only once it has been tested.
+         */
+        private final String[] testedOn;
         /** Where its settings are, for when they can't be opened from here. */
         public final String settingsHint;
 
-        Source(String title, String tested, String testedOn, String settingsHint) {
+        Source(String title, String tested, String settingsHint, String... testedOn) {
             this.title = title;
             this.tested = tested;
             this.testedOn = testedOn;
@@ -65,7 +67,12 @@ public final class Compatibility {
 
         /** Which versions the list was made with, in the menu's language. */
         public String tested() {
-            return Tr.f(tested, testedOn);
+            return Tr.f(tested, String.join(", ", testedOn));
+        }
+
+        /** The newest Instagram release it was tested on. */
+        String newestTested() {
+            return testedOn[testedOn.length - 1];
         }
 
         /** Whether its patches are in this Instagram. */
@@ -186,15 +193,6 @@ public final class Compatibility {
                         () -> HushGram.inBuild("glassTabBar")
                                 && !"NEVER".equals(HushGram.string("hushgram_glass_tab_bar_reels_hide", "NEVER")),
                         bar),
-                new Clash(h, "reels_behind", "hushgram_glass_tab_bar_reels_behind",
-                        "Run Reels behind the tab bar", "Liquid glass", NAVIGATION_BAR,
-                        "Both lift a reel's caption and buttons above the bar, so they end up twice as high.",
-                        "Our bar already has reels run behind it. Turn HushGram's off here.",
-                        true,
-                        () -> HushGram.inBuild("glassTabBar")
-                                && HushGram.bool("hushgram_glass_tab_bar_reels_behind", false)
-                                && "INSTAGRAM".equals(HushGram.string("hushgram_tab_bar_layout", "INSTAGRAM")),
-                        bar),
                 new Clash(h, "classic_layout", "hushgram_tab_bar_layout",
                         "Tab bar layout: Classic", "Tab bar", LiquidGlassNavBarPatch.solidFullScreen()
                         ? "Navigation bar > Full screen Reels" : "Glass settings > Reels glass",
@@ -259,6 +257,10 @@ public final class Compatibility {
                         "HushGram refused to patch next to Reels glass's seek bar on every reel.",
                         "Fixed: both read the same setting and now patch together. With both on, every "
                                 + "reel keeps its seek bar."),
+                new Note(h, "Run Reels behind the tab bar", NAVIGATION_BAR,
+                        "Both lifted a reel's caption and seek bar above the bar, so they ended up twice as high or "
+                                + "jumped up and down.",
+                        "Fixed: these patches only add what HushGram's lift leaves short. Both can stay on."),
                 new Note(h, "Smoother video playback", "Navigation bar > Blur videos behind the bar",
                         "HushGram plays reels and feed videos on a layer of their own, which the glass "
                                 + "can't see through. Blur videos needs them drawn with the rest of the app.",
@@ -284,7 +286,7 @@ public final class Compatibility {
 
     /** A note's text in the menu's language, with the Instagram versions filled in. */
     public static String noteText(String text) {
-        return Tr.f(text, PIKO_RELEASE, PATCHED_RELEASE);
+        return Tr.f(text, PIKO_RELEASE, Source.PIKO.newestTested());
     }
 
     /** The notes about {@code source}. */
@@ -314,6 +316,20 @@ public final class Compatibility {
             if (clash.source == source && clash.key.equals(key) && clash.active()) return clash;
         }
         return null;
+    }
+
+    /**
+     * Whether HushGram lifts the reels' caption and seek bar over the bar too: its Run Reels behind the
+     * tab bar, or its hiding of the bar on Reels, which runs them behind it as well. Never throws.
+     */
+    public static boolean hushGramLiftsReels() {
+        try {
+            return HushGram.installed() && !HushGram.paused() && HushGram.inBuild("glassTabBar")
+                    && (HushGram.bool("hushgram_glass_tab_bar_reels_behind", false)
+                    || !"NEVER".equals(HushGram.string("hushgram_glass_tab_bar_reels_hide", "NEVER")));
+        } catch (Throwable t) {
+            return false;
+        }
     }
 
     public static boolean hushGramInstalled() {

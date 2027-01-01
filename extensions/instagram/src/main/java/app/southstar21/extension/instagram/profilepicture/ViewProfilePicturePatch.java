@@ -20,6 +20,7 @@ import android.widget.LinearLayout;
 import android.widget.TextView;
 import android.widget.Toast;
 
+import app.southstar21.extension.instagram.IgIds;
 import app.southstar21.extension.shared.settings.Dims;
 import app.southstar21.extension.shared.settings.SystemColors;
 import java.lang.ref.WeakReference;
@@ -49,7 +50,6 @@ public final class ViewProfilePicturePatch {
             VIEWER = Health.feature("View profile picture", "Opening the picture");
 
     private static final String TAG = "southstar21/ViewProfilePicture";
-    private static final String PACKAGE = "com.instagram.android";
     private static final String ACTION_BAR_CLASS = "com.instagram.profile.actionbar.ProfileActionBar";
     private static final String TAB_CONTROLLER_CLASS = "com.instagram.profile.fragment.UserDetailTabController";
 
@@ -235,10 +235,11 @@ public final class ViewProfilePicturePatch {
 
     private static void resolveIds(Resources res) {
         if (frameId != -1) return;
-        frameId = res.getIdentifier("row_profile_header_imageview_frame_layout", "id", PACKAGE);
-        ringId = res.getIdentifier("reel_ring", "id", PACKAGE);
-        titleId = res.getIdentifier("action_bar_title", "id", PACKAGE);
-        avatarId = res.getIdentifier("row_profile_header_imageview", "id", PACKAGE);
+        String pkg = IgIds.packageOf(res);
+        frameId = res.getIdentifier("row_profile_header_imageview_frame_layout", "id", pkg);
+        ringId = res.getIdentifier("reel_ring", "id", pkg);
+        titleId = res.getIdentifier("action_bar_title", "id", pkg);
+        avatarId = res.getIdentifier("row_profile_header_imageview", "id", pkg);
     }
 
     private static void open(View button, Object fragment) {

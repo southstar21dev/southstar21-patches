@@ -10,10 +10,10 @@ import android.view.View;
 import android.view.ViewGroup;
 import android.widget.LinearLayout;
 import android.widget.TextView;
+import app.southstar21.extension.shared.settings.Dims;
 import app.southstar21.extension.shared.settings.BottomSheet;
 import app.southstar21.extension.shared.settings.Fluid;
 import app.southstar21.extension.shared.settings.Tr;
-import app.southstar21.extension.instagram.InstagramHooks;
 import app.southstar21.extension.instagram.menu.MenuSheets;
 import app.southstar21.extension.instagram.menu.SettingsMenu;
 import app.southstar21.extension.instagram.settings.BooleanSetting;
@@ -24,7 +24,6 @@ import app.southstar21.extension.instagram.settings.Setting;
 import app.southstar21.extension.instagram.settings.MenuLanguage;
 import app.southstar21.extension.instagram.settings.StringSetting;
 import app.southstar21.extension.instagram.settings.TimeSetting;
-import app.southstar21.extension.instagram.preview.Demo;
 
 /** The menu's sheets: help, confirm, a setting's long-press menu, and the parts they are built from. */
 final class MenuSheets {
@@ -44,85 +43,7 @@ final class MenuSheets {
      * changes (the patch's real one, when it has demos) and the explanation.
      */
     void showHelp(PatchSettings patch, Setting setting) {
-        Fluid.Palette p = settingsMenu.pal();
-        LinearLayout sheet = sheetCard();
-        sheet.addView(sheetTitle(nameOf(patch, setting)));
-
-        View demo = null;
-        // A patch with a scene shows it for its own switch too: the whole patch, off and on.
-        boolean scenes = patch != null && patch.scene != null;
-        if (patch != null && patch.demo != null && (setting != patch.enabled || scenes)) {
-            try {
-                demo = patch.demo.create(settingsMenu.activity, setting);
-            } catch (Throwable t) {
-                android.util.Log.e(app.southstar21.extension.instagram.InstagramHooks.TAG, "Demo failed", t);
-            }
-        }
-        if (demo != null) {
-            boolean drawn = demo instanceof Demo;
-            LinearLayout.LayoutParams demoLp = new LinearLayout.LayoutParams(
-                    ViewGroup.LayoutParams.MATCH_PARENT, dp(drawn ? 220 : 210));
-            demoLp.setMargins(dp(16), dp(16), dp(16), 0);
-            sheet.addView(drawn ? rounded(demo) : demo, demoLp);
-            String hintText = "Plays on its own. Touch it to try it yourself.";
-            if (drawn && setting instanceof BooleanSetting) {
-                // Off and On, as the switch would be: the picture follows, and a tap on it flips them.
-                Demo scene = (Demo) demo;
-                BooleanSetting toggle = (BooleanSetting) setting;
-                Fluid.Segmented pick = new Fluid.Segmented(settingsMenu.activity, p, new String[]{"Off", "On"}, 1, 36, 14);
-                pick.setListener(i -> scene.force(toggle, i == 1));
-                scene.setOnToggled(on -> pick.setChosen(on ? 1 : 0, true));
-                LinearLayout.LayoutParams pickLp = new LinearLayout.LayoutParams(dp(190), dp(36));
-                pickLp.gravity = Gravity.CENTER_HORIZONTAL;
-                pickLp.topMargin = dp(14);
-                sheet.addView(pick, pickLp);
-                hintText = "Pick Off or On, or tap the picture, to compare.";
-            } else if (drawn) {
-                hintText = setting instanceof IntSetting ? "Plays from the lowest value to the highest."
-                        : "Plays on its own.";
-            }
-            TextView hint = Fluid.text(settingsMenu.activity, hintText, 12, p.sub,
-                    Typeface.DEFAULT);
-            hint.setGravity(Gravity.CENTER);
-            hint.setPadding(dp(24), dp(8), dp(24), 0);
-            sheet.addView(hint);
-        }
-
-        TextView body = Fluid.text(settingsMenu.activity, setting.help, 15, p.text, Typeface.DEFAULT);
-        body.setLineSpacing(0, 1.3f);
-        body.setGravity(Gravity.CENTER_HORIZONTAL);
-        body.setPadding(dp(28), dp(demo != null ? 14 : 10), dp(28), 0);
-        sheet.addView(body);
-
-        if (setting.places != null && setting.places.length > 0) {
-            LinearLayout.LayoutParams placesLp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
-                    ViewGroup.LayoutParams.WRAP_CONTENT);
-            placesLp.setMargins(dp(20), dp(16), dp(20), 0);
-            sheet.addView(new PlaceChips(settingsMenu.activity, p, setting.places), placesLp);
-        }
-
-        Runnable[] close = new Runnable[1];
-        TextView done = sheetButton("Got it", true, () -> close[0].run());
-        LinearLayout.LayoutParams doneLp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(52));
-        doneLp.setMargins(dp(16), dp(20), dp(16), 0);
-        sheet.addView(done, doneLp);
-        close[0] = presentSheet(sheet, settingsMenu.dark ? 0.45f : 0.3f);
-    }
-
-    /** A drawn demo in a frame with the menu's round corners. */
-    private View rounded(View demo) {
-        android.widget.FrameLayout frame = new android.widget.FrameLayout(settingsMenu.activity);
-        float radius = dp(20);
-        frame.setOutlineProvider(new android.view.ViewOutlineProvider() {
-            @Override
-            public void getOutline(View view, android.graphics.Outline outline) {
-                outline.setRoundRect(0, 0, view.getWidth(), view.getHeight(), radius);
-            }
-        });
-        frame.setClipToOutline(true);
-        frame.addView(demo, new android.widget.FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
-                ViewGroup.LayoutParams.MATCH_PARENT));
-        return frame;
+        HelpSheet.show(settingsMenu.activity, settingsMenu.pal(), patch, setting, nameOf(patch, setting));
     }
 
     /** Shows {@code content} as the menu's bottom sheet; returns what closes it with its slide down. */
@@ -238,8 +159,7 @@ final class MenuSheets {
 
     /** {@link #languageLabel} with the flag of the language it shows, for the Language row. */
     String languageLabelWithFlag(String choice) {
-        String flag = Tr.flag(languageCode(choice));
-        return flag.isEmpty() ? languageLabel(choice) : flag + "  " + languageLabel(choice);
+        return Dims.withFlag(languageCode(choice), languageLabel(choice));
     }
 
     /**

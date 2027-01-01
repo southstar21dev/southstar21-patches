@@ -13,6 +13,7 @@ import android.graphics.Shader;
 import app.southstar21.extension.instagram.preview.Hero;
 import app.southstar21.extension.instagram.settings.Setting;
 import app.southstar21.extension.instagram.ui.Logo;
+import app.southstar21.extension.shared.settings.Pictures;
 
 /**
  * The home page's banner, kept quiet: the Orbit 21 mark in its glass over a faint glow, "Made
@@ -33,6 +34,8 @@ final class LogoHero extends Hero {
     private final Logo logo;
     private Bitmap ring, digits;
     private final Path glassShape = new Path();
+    /** The band of light, around 0. */
+    private LinearGradient light;
     private final Matrix matrix = new Matrix();
     private final Paint image = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
     private final RectF dst = new RectF();
@@ -68,18 +71,13 @@ final class LogoHero extends Hero {
     }
 
     @Override
-    protected void onDetachedFromWindow() {
-        super.onDetachedFromWindow();
-        for (Bitmap b : new Bitmap[]{ring, digits}) if (b != null) b.recycle();
-        ring = digits = null;
-    }
-
-    @Override
     protected void paintHero(Canvas c) {
         float unit = MARK_DP / MARK_W;
         if (ring == null) {
-            ring = picture(0, 0f, 0f, MARK_W, MARK_H, unit);
-            digits = picture(1, 0f, 0f, MARK_W, MARK_H, unit);
+            // Kept between pages: the first page is built again each time one goes back to it.
+            String name = "logo/" + dark + "/" + density + "/";
+            ring = Pictures.get(name + 0, () -> picture(0, 0f, 0f, MARK_W, MARK_H, unit));
+            digits = Pictures.get(name + 1, () -> picture(1, 0f, 0f, MARK_W, MARK_H, unit));
         }
         float t = animating() ? age() / 1000f : 0f;
         float cx = w / 2f;
@@ -157,9 +155,14 @@ final class LogoHero extends Hero {
         c.translate(left, top);
         c.scale(unit, unit);
         c.clipPath(glassShape);
-        paint.setShader(new LinearGradient(x - 40f, 0f, x + 40f, 30f,
-                new int[]{0x00FFFFFF, dark ? 0x4DFFFFFF : 0x38FFFFFF, 0x00FFFFFF}, new float[]{0f, 0.5f, 1f},
-                Shader.TileMode.CLAMP));
+        if (light == null) {
+            light = new LinearGradient(-40f, 0f, 40f, 30f,
+                    new int[]{0x00FFFFFF, dark ? 0x4DFFFFFF : 0x38FFFFFF, 0x00FFFFFF}, new float[]{0f, 0.5f, 1f},
+                    Shader.TileMode.CLAMP);
+        }
+        matrix.setTranslate(x, 0f);
+        light.setLocalMatrix(matrix);
+        paint.setShader(light);
         paint.setColor(0xFF000000);
         c.drawRect(-10f, -10f, MARK_W + 10f, MARK_H + 10f, paint);
         paint.setShader(null);

@@ -17,6 +17,7 @@ import app.southstar21.patches.x.shared.classWithString
 import app.southstar21.patches.x.shared.code
 import app.southstar21.patches.x.shared.fieldOfType
 import app.southstar21.patches.x.shared.fillStub
+import app.southstar21.patches.x.shared.forEachOfXs
 import app.southstar21.patches.x.shared.hasString
 import app.southstar21.patches.x.shared.isStatic
 import app.southstar21.patches.x.shared.method
@@ -75,7 +76,7 @@ val xSettingsRowPatch = bytecodePatch {
         // The list on the first settings page: made without parameters, of rows in a section, with a row
         // for subscriptions only where they're on. The pages it leads to have lists of their own.
         val pages = mutableListOf<Pair<String, String>>()
-        classDefForEach { classDef ->
+        forEachOfXs { classDef ->
             classDef.methods.forEach { method ->
                 if (method.implementation == null || method.isStatic || method.returnType != LIST) return@forEach
                 if (method.parameterTypes.isNotEmpty() || !method.hasString("subscriptions_enabled")) return@forEach
@@ -89,7 +90,7 @@ val xSettingsRowPatch = bytecodePatch {
 
         // What draws one section: (section, its rows as a composable, composer, changed).
         val drawers = mutableListOf<Method>()
-        classDefForEach { classDef ->
+        forEachOfXs { classDef ->
             drawers += classDef.methods.filter {
                 it.isStatic && it.returnType == "V" && it.parameterTypes.size == 4 &&
                     it.parameters1.let { types -> types[0] == section.type && types[2] == COMPOSER && types[3] == "I" }
@@ -190,7 +191,7 @@ val xSettingsRowPatch = bytecodePatch {
  * isn't its own. Between the two, X skipping a row that hasn't changed would find something drawn already, and
  * Compose stops the app for that. A skipped row keeps what it drew last, ours with it.
  */
-context(patchContext: BytecodePatchContext)
+context(_: BytecodePatchContext)
 private fun addToSidebar() {
     // X's own Settings among what the sidebar can show, and the function that has the icon for each of those.
     val settings = classWithString("Settings") { classDef ->
@@ -228,8 +229,8 @@ private fun addToSidebar() {
 
     val home = iconOf.definingClass.substringBeforeLast('/') + "/"
     val rows = mutableListOf<Method>()
-    patchContext.classDefForEach { classDef ->
-        if (!classDef.type.startsWith(home)) return@classDefForEach
+    forEachOfXs { classDef ->
+        if (!classDef.type.startsWith(home)) return@forEachOfXs
         rows += classDef.methods.filter { method ->
             method.isStatic && method.implementation != null && method.returnType == "V" &&
                 listOf(iconOf.returnType, STRING, FUNCTION0, MODIFIER, COMPOSER).all { type ->
@@ -343,12 +344,12 @@ private fun drawBySidebarRow(row: Method, icon: String, stub: String, begun: Str
 }
 
 /** The functions that have an icon of X's for what [shown] is one of. */
-context(patchContext: BytecodePatchContext)
+context(_: BytecodePatchContext)
 private fun findIconOf(shown: ClassDef): List<Method> {
     val kinds = allInterfaces(shown)
     val found = mutableListOf<Method>()
-    patchContext.classDefForEach { classDef ->
-        if (!classDef.type.startsWith("Lcom/x/main/")) return@classDefForEach
+    forEachOfXs { classDef ->
+        if (!classDef.type.startsWith("Lcom/x/main/")) return@forEachOfXs
         found += classDef.methods.filter {
             it.isStatic && it.parameterTypes.size == 1 && it.parameters1[0] in kinds && it.returnType.startsWith("Lcom/x/icons/")
         }

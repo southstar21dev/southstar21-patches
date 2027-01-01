@@ -27,6 +27,12 @@ final class MiniPlayerGlyph extends Drawable {
         paint.setColor(Color.WHITE);
     }
 
+    void setInk(int color) {
+        if (paint.getColor() == color) return;
+        paint.setColor(color);
+        invalidateSelf();
+    }
+
     void setKind(int kind) {
         if (this.kind == kind) return;
         this.kind = kind;

@@ -99,7 +99,6 @@ public final class Overlaps {
         TOPICS.put("clash:hide_on_reels", new Topic("Bar on Reels", "reels", PINK, false));
         TOPICS.put("clash:classic_layout", new Topic("Reels behind the bar", "reels", PINK, false));
         TOPICS.put("clash:reel_space", new Topic("Space under reels", "reels", PINK, false));
-        TOPICS.put("clash:reels_behind", new Topic("Reel captions", "reels", PINK, false));
         TOPICS.put("clash:fit_reel", new Topic("Reel size", "expand", PINK, false));
         TOPICS.put("clash:match_frame_rate", new Topic("Video frame rate", "video", TEAL, false));
         // Yields.
@@ -117,6 +116,7 @@ public final class Overlaps {
         TOPICS.put("yield:look_accent", new Topic("Colors", "palette", PURPLE, false, "hushgram_accent_color"));
         TOPICS.put("yield:look_black", new Topic("Dark mode", "moon", SLATE, false));
         TOPICS.put("yield:look_font", new Topic("Font", "type", BLUE, false, "hushgram_font"));
+        TOPICS.put("yield:look_emoji", new Topic("Emoji", "type", BLUE, false, "hushgram_emoji_font", "hushgram_noto_emoji"));
         TOPICS.put("yield:look_header", new Topic("Home header", "text", VIOLET, false,
                 "hushgram_header_text", "hushgram_header_picture"));
         TOPICS.put("yield:look_ring_color", new Topic("Story rings", "ring", ORANGE, false, "hushgram_story_ring_color"));
@@ -128,11 +128,13 @@ public final class Overlaps {
         TOPICS.put("yield:look_ambient", new Topic("Glow around posts", "light", ORANGE, false, "hushgram_ambient_light"));
         TOPICS.put("yield:look_reel_bars", new Topic("Glow on Reels", "reels", PINK, false, "hushgram_blur_reel_bars"));
         TOPICS.put("yield:look_glass_chat", new Topic("Chats", "message", GREEN, false, "hushgram_glass_chat"));
+        TOPICS.put("yield:held_message", new Topic("Chats", "message", GREEN, false, "hushgram_held_message_blur"));
         TOPICS.put("yield:look_screen_edges", new Topic("Frosted edges", "frost", CYAN, false,
                 "hushgram_glass_screen_edges"));
         TOPICS.put("yield:look_material_you", new Topic("Colors", "palette", PURPLE, false, "material_you_theme"));
         TOPICS.put("yield:look_amoled", new Topic("Dark mode", "moon", SLATE, false, "amoled_theme"));
         TOPICS.put("yield:look_piko_font", new Topic("Font", "type", BLUE, false));
+        TOPICS.put("yield:look_piko_emoji", new Topic("Emoji", "type", BLUE, false));
         TOPICS.put("yield:look_piko_rings", new Topic("Story size", "stories", ORANGE, false, "customise_story_ring_size"));
     }
 

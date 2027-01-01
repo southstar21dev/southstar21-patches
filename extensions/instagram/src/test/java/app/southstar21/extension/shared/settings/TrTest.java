@@ -61,6 +61,31 @@ public class TrTest {
     }
 
     @Test
+    public void phonesSetToSimplifiedChineseGetIt() {
+        for (String tag : new String[]{"zh-CN", "zh-Hans-CN", "zh-SG", "zh-Hans-SG", "zh-MY", "zh", "zh-Hans",
+                "zh-Hans-HK", "zh-Hans-TW", "zh-Hans-US", "zh-CN-u-nu-hanidec"}) {
+            assertEquals(tag, "zh-Hans", Tr.codeFor(Locale.forLanguageTag(tag)));
+        }
+    }
+
+    @Test
+    public void traditionalChineseStaysEnglish() {
+        for (String tag : new String[]{"zh-TW", "zh-HK", "zh-MO", "zh-Hant", "zh-Hant-TW", "zh-Hant-HK",
+                "zh-Hant-CN", "zh-Hant-US", "yue-Hant-HK"}) {
+            assertNull(tag, Tr.codeFor(Locale.forLanguageTag(tag)));
+        }
+    }
+
+    @Test
+    public void chineseIsSortedByItsEnglishName() {
+        java.util.List<String> order = Tr.pickerOrder();
+        assertEquals(order.indexOf("bg") + 1, order.indexOf("zh-Hans"));
+        assertEquals(order.indexOf("hr") - 1, order.indexOf("zh-Hans"));
+        assertEquals("Chinese (Simplified), \u7b80\u4f53\u4e2d\u6587", Tr.fullName("zh-Hans"));
+        assertEquals("\uD83C\uDDE8\uD83C\uDDF3", Tr.flag("zh-Hans"));
+    }
+
+    @Test
     public void styledTextIsLeftAlone() {
         Tr.use(null, "tr");
         StringBuilder styled = new StringBuilder("Off");

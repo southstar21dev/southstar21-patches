@@ -26,6 +26,7 @@ import app.southstar21.extension.instagram.menu.SettingsMenu;
 import app.southstar21.extension.instagram.menu.WhatsNew;
 import app.southstar21.extension.instagram.settings.Settings;
 import app.southstar21.extension.instagram.ui.Restart;
+import app.southstar21.extension.shared.Errors;
 import app.southstar21.extension.shared.community.ThemeLinks;
 import app.southstar21.extension.shared.settings.RestartSplash;
 
@@ -58,6 +59,7 @@ public final class InstagramHooks {
             // Crashes from here on are written down for a report (see Crashes).
             Crashes.install(app);
             // What stopped working last session, for a bug report sent now; off the main thread.
+            Errors.to(Health::caught);
             Background.run(() -> Health.load(app));
             app.registerActivityLifecycleCallbacks(new BeforeFirstFrame(app, activity));
             // Before Instagram inflates anything, so every screen reads the look's colors.
@@ -156,12 +158,24 @@ public final class InstagramHooks {
         }
     }
 
+    /**
+     * Whether the window is searched for the profile's buttons again: after a layout, or when the
+     * button was switched off or on in the menu, which is a window of its own.
+     */
+    static boolean mustSearch(boolean laidOut, boolean hidden, boolean wasHidden) {
+        return laidOut || hidden != wasHidden;
+    }
+
     /** Keeps the menu button on the profile page, which Instagram builds and rebuilds lazily. */
     private static void watch(Activity activity) {
         if (watched.containsKey(activity)) return;
         watched.put(activity, Boolean.TRUE);
         View decor = activity.getWindow().getDecorView();
+        // A button bar only comes, goes or is rebuilt through a layout.
+        boolean[] laidOut = {true};
+        decor.getViewTreeObserver().addOnGlobalLayoutListener(() -> laidOut[0] = true);
         decor.getViewTreeObserver().addOnPreDrawListener(new ViewTreeObserver.OnPreDrawListener() {
+            private boolean wasHidden;
             private long last;
             private boolean pending;
             private int failures;
@@ -184,7 +198,11 @@ public final class InstagramHooks {
                 pending = false;
                 last = SystemClock.uptimeMillis();
                 try {
+                    boolean hidden = ProfileSettingsButton.hidden();
+                    if (!mustSearch(laidOut[0], hidden, wasHidden)) return;
                     ProfileSettingsButton.ensureInstalled(activity);
+                    laidOut[0] = false;
+                    wasHidden = hidden;
                     failures = 0;
                 } catch (Throwable t) {
                     // One slip while Instagram rebuilds the page shouldn't lose the button for good.

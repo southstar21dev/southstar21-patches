@@ -386,7 +386,7 @@ public final class PostShapes {
     }
 
     /** Whether views of this class are lists or pagers of their own (Reels or suggestions in the feed). */
-    private static boolean nested(View v) {
+    static boolean nested(View v) {
         Class<?> c = v.getClass();
         Boolean known = NESTED.get(c);
         if (known != null) return known;
@@ -864,7 +864,12 @@ public final class PostShapes {
 
         @Override
         public boolean isProjected() {
-            return original != null && original.isProjected();
+            try {
+                return original != null && original.isProjected();
+            } catch (NoSuchMethodError e) {
+                // Android 9 has it, but not for apps.
+                return false;
+            }
         }
 
         @Override

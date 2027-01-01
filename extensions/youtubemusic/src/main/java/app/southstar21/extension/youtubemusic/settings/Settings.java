@@ -2,7 +2,11 @@ package app.southstar21.extension.youtubemusic.settings;
 
 import android.content.Context;
 import android.content.SharedPreferences;
+import android.util.Log;
+
+import app.southstar21.extension.youtubemusic.YouTubeMusicHooks;
 import app.southstar21.extension.shared.settings.Tr;
+import app.southstar21.extension.youtubemusic.liquidglass.GlassLook;
 
 /**
  * The settings of the southstar21 Patches menu, stored in YouTube Music's own preferences.
@@ -74,7 +78,7 @@ public final class Settings {
 
         /** Loads it, with {@code fallback} for when it was never stored. */
         void load(SharedPreferences prefs, boolean fallback) {
-            value = prefs.getBoolean(key, fallback);
+            value = flag(prefs, key, fallback);
         }
     }
 
@@ -104,7 +108,7 @@ public final class Settings {
 
         @Override
         void load(SharedPreferences prefs) {
-            value = prefs.getInt(key, defaultValue);
+            value = number(prefs, key, defaultValue);
         }
     }
 
@@ -158,6 +162,11 @@ public final class Settings {
     static final StoredBoolean COVER_DOUBLE_TAP = new StoredBoolean("player_cover_double_tap", false);
     static final StoredBoolean TITLE_ALBUM = new StoredBoolean("player_title_album", false);
     static final StoredBoolean MINI_SAVE = new StoredBoolean("player_mini_save", false);
+    static final StoredBoolean HIDE_MINI_CAST = new StoredBoolean("player_mini_hide_cast", false);
+    static final StoredBoolean TITLE_HOLD = new StoredBoolean("player_title_hold", false);
+    static final StoredInt BUTTON_GROUND = new StoredInt("player_button_ground", 0);
+    static final StoredBoolean COVER_LIGHT = new StoredBoolean("player_cover_light", false);
+    static final StoredBoolean PLAIN_PLAYER_BUTTONS = new StoredBoolean("liquid_glass_plain_player", false);
     static final StoredBoolean SPEED_BUTTON = new StoredBoolean("player_speed_button", false);
     static final StoredInt SPEED_MEMORY = new StoredInt("player_speed_memory", 0);
     /** The speed picked with that button, in percent. */
@@ -178,6 +187,13 @@ public final class Settings {
     static final StoredInt LOCK_ART_PLACE = new StoredInt("notification_lock_wallpaper_place", 45);
     static final StoredBoolean LOCK_ART_QUALITY = new StoredBoolean("notification_lock_wallpaper_quality", false);
     static final StoredBoolean MINI_SPIN = new StoredBoolean("player_mini_spin", false);
+    static final StoredBoolean CLOSE_BUTTON_GAP = new StoredBoolean("player_close_button_gap", false);
+    static final StoredBoolean COVER_QUALITY = new StoredBoolean("player_cover_quality", false);
+    static final StoredBoolean SONG_COUNTS = new StoredBoolean("player_song_counts", false);
+    static final StoredBoolean MINI_HOLD_SAVE = new StoredBoolean("player_mini_hold_save", false);
+    static final StoredBoolean MINI_SWIPE_CLOSE = new StoredBoolean("player_mini_swipe_close", false);
+    static final StoredBoolean BAR_FIT = new StoredBoolean("bar_fit_buttons", false);
+    static final StoredBoolean BAR_SONG_ART = new StoredBoolean("bar_song_art", false);
     static final StoredBoolean JELLY_MODE = new StoredBoolean("liquid_glass_jelly", true);
 
     // endregion
@@ -191,6 +207,22 @@ public final class Settings {
     private Settings() {
     }
 
+    /**
+     * Every setting kept here by key, with the type it's stored as, for Morphe Patches' export. Named one by
+     * one: Community's sign-in and its agreement, and what was seen or last used, are in the same file.
+     * The shelves hidden from Home stay out too: their titles say what somebody listens to, and people paste exports.
+     */
+    public static java.util.Map<String, Class<?>> types() {
+        java.util.Map<String, Class<?>> types = new java.util.HashMap<>();
+        for (Stored stored : STORED) types.put(stored.key, stored instanceof StoredBoolean ? Boolean.class : Integer.class);
+        types.put(KEY_HIDE_COVER, Boolean.class);
+        for (String key : java.util.Arrays.asList(KEY_BUTTON_ORDER, KEY_LOGO_NAME, KEY_MENU_LANGUAGE)) {
+            types.put(key, String.class);
+        }
+        for (String key : GlassLook.keys()) types.put(key, Integer.class);
+        return types;
+    }
+
     /** Loads the stored values. Safe to call again. */
     public static synchronized void init(Context context) {
         if (preferences != null) return;
@@ -200,16 +232,48 @@ public final class Settings {
         for (Stored stored : STORED) {
             if (stored != HIDE_PLAYER_COVER && stored != HIDE_MINI_COVER) stored.load(prefs);
         }
-        boolean hideCover = prefs.getBoolean(KEY_HIDE_COVER, false);
+        boolean hideCover = flag(prefs, KEY_HIDE_COVER, false);
         HIDE_PLAYER_COVER.load(prefs, hideCover);
         HIDE_MINI_COVER.load(prefs, hideCover);
-        logoName = prefs.getString(KEY_LOGO_NAME, "");
-        buttonOrder = lines(prefs.getString(KEY_BUTTON_ORDER, ""));
+        logoName = text(prefs, KEY_LOGO_NAME, "");
+        buttonOrder = lines(text(prefs, KEY_BUTTON_ORDER, ""));
         hiddenShelves = java.util.Collections.unmodifiableSet(new java.util.LinkedHashSet<>(
-                lines(prefs.getString(KEY_HIDDEN_SHELVES, ""))));
-        seenShelves = java.util.Collections.unmodifiableList(lines(prefs.getString(KEY_SEEN_SHELVES, "")));
+                lines(text(prefs, KEY_HIDDEN_SHELVES, ""))));
+        seenShelves = java.util.Collections.unmodifiableList(lines(text(prefs, KEY_SEEN_SHELVES, "")));
         preferences = prefs;
         applyMenuLanguage(appContext);
+    }
+
+    // A value stored as another type (a settings file from somewhere else, say) reads as its
+    // default: it must not keep the other settings from loading, or end a menu page.
+
+    private static boolean flag(SharedPreferences prefs, String key, boolean fallback) {
+        try {
+            return prefs.getBoolean(key, fallback);
+        } catch (ClassCastException e) {
+            return unreadable(key, fallback);
+        }
+    }
+
+    private static int number(SharedPreferences prefs, String key, int fallback) {
+        try {
+            return prefs.getInt(key, fallback);
+        } catch (ClassCastException e) {
+            return unreadable(key, fallback);
+        }
+    }
+
+    private static String text(SharedPreferences prefs, String key, String fallback) {
+        try {
+            return prefs.getString(key, fallback);
+        } catch (ClassCastException e) {
+            return unreadable(key, fallback);
+        }
+    }
+
+    private static <T> T unreadable(String key, T fallback) {
+        Log.w(YouTubeMusicHooks.TAG, "Setting " + key + " is stored as another type");
+        return fallback;
     }
 
     /** The menu's language: {@link Tr#SYSTEM} (the default), {@link Tr#APP} or a language's code. Not reset by Reset all. */
@@ -218,7 +282,7 @@ public final class Settings {
     public static String menuLanguage() {
         ensureLoaded();
         SharedPreferences prefs = preferences;
-        String value = prefs != null ? prefs.getString(KEY_MENU_LANGUAGE, Tr.SYSTEM) : Tr.SYSTEM;
+        String value = prefs != null ? text(prefs, KEY_MENU_LANGUAGE, Tr.SYSTEM) : Tr.SYSTEM;
         return value == null || value.isEmpty() ? Tr.SYSTEM : value;
     }
 
@@ -391,6 +455,41 @@ public final class Settings {
         return MINI_SPIN.get();
     }
 
+    /** Player tweaks: no gap under the title when every button under the song is hidden. */
+    public static boolean closeButtonGap() {
+        return CLOSE_BUTTON_GAP.get();
+    }
+
+    /** Player tweaks: the playing song's codec, sample rate, bitrate and channels on the full player's album art. */
+    public static boolean coverQuality() {
+        return COVER_QUALITY.get();
+    }
+
+    /** Player tweaks: the song's views and likes under its artist. */
+    public static boolean songCounts() {
+        return SONG_COUNTS.get();
+    }
+
+    /** Player tweaks: holding the mini player opens the Save to playlist list. */
+    public static boolean miniHoldSave() {
+        return MINI_HOLD_SAVE.get();
+    }
+
+    /** Player tweaks: swiping the mini player down closes it. */
+    public static boolean miniSwipeClose() {
+        return MINI_SWIPE_CLOSE.get();
+    }
+
+    /** Navigation bar: only as wide as its buttons need. */
+    public static boolean barFit() {
+        return BAR_FIT.get();
+    }
+
+    /** Navigation bar: the docked player's album art in the song bar, not next to the buttons. */
+    public static boolean barSongArt() {
+        return BAR_SONG_ART.get();
+    }
+
     /** Player tweaks: the buttons under the song (like, lyrics, save...) show only their icons. */
     public static boolean iconOnlyButtons() {
         return ICON_ONLY_BUTTONS.get();
@@ -500,6 +599,31 @@ public final class Settings {
         return MINI_SAVE.get();
     }
 
+    /** Player tweaks: no cast button in YouTube Music's own mini player. */
+    public static boolean hideMiniCast() {
+        return HIDE_MINI_CAST.get();
+    }
+
+    /** Player tweaks: holding the full player's title does what a tap on it does, at once. */
+    public static boolean titleHold() {
+        return TITLE_HOLD.get();
+    }
+
+    /** Player tweaks: what's behind the buttons under the song, an index into PlayerTweaksPatch.BUTTON_GROUND_NAMES. */
+    public static int buttonGround() {
+        return BUTTON_GROUND.get();
+    }
+
+    /** Player tweaks: a light in the album art's colors behind it. */
+    public static boolean coverLight() {
+        return COVER_LIGHT.get();
+    }
+
+    /** Liquid Glass: the full player's buttons as YouTube Music draws them. */
+    public static boolean plainPlayerButtons() {
+        return PLAIN_PLAYER_BUTTONS.get();
+    }
+
     /** Player tweaks: a playback speed button at the top of the player. */
     public static boolean speedButton() {
         return SPEED_BUTTON.get();
@@ -522,7 +646,7 @@ public final class Settings {
     /** Player tweaks: the speeds picked for single songs, as SpeedMemory writes them. */
     public static String songSpeeds() {
         ensureLoaded();
-        return preferences == null ? "" : preferences.getString(KEY_SONG_SPEEDS, "");
+        return preferences == null ? "" : text(preferences, KEY_SONG_SPEEDS, "");
     }
 
     public static void setSongSpeeds(String speeds) {
@@ -568,13 +692,13 @@ public final class Settings {
     /** Library tweaks: where the last Library chip picked sits along the chips, in pixels, or -1. */
     public static int libraryChip() {
         ensureLoaded();
-        return preferences == null ? -1 : preferences.getInt(KEY_LIBRARY_CHIP, -1);
+        return preferences == null ? -1 : number(preferences, KEY_LIBRARY_CHIP, -1);
     }
 
     /** Library tweaks: the last Library chip picked, by its label (its content description), or null. */
     public static String libraryChipLabel() {
         ensureLoaded();
-        return preferences == null ? null : preferences.getString(KEY_LIBRARY_CHIP_LABEL, null);
+        return preferences == null ? null : text(preferences, KEY_LIBRARY_CHIP_LABEL, null);
     }
 
     /** Notes the chip picked (its position along the chips, its label), or none with -1. */
@@ -749,7 +873,7 @@ public final class Settings {
      * the settings leaves it alone. True while the preferences aren't loaded, so it never shows then.
      */
     static boolean welcomeShown() {
-        return preferences == null || preferences.getBoolean(KEY_WELCOME_SHOWN, false);
+        return preferences == null || flag(preferences, KEY_WELCOME_SHOWN, false);
     }
 
     static void setWelcomeShown() {
@@ -764,7 +888,11 @@ public final class Settings {
     public static java.util.Set<String> storedSet(String key) {
         ensureLoaded();
         if (preferences == null) return new java.util.HashSet<>();
-        return new java.util.HashSet<>(preferences.getStringSet(key, java.util.Collections.emptySet()));
+        try {
+            return new java.util.HashSet<>(preferences.getStringSet(key, java.util.Collections.emptySet()));
+        } catch (ClassCastException e) {
+            return unreadable(key, new java.util.HashSet<>());
+        }
     }
 
     public static void storeSet(String key, java.util.Set<String> values) {

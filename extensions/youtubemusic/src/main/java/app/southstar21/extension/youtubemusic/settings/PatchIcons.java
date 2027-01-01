@@ -142,6 +142,8 @@ public final class PatchIcons {
         LINES.put("info", "<circle cx=\"12\" cy=\"12\" r=\"8.4\"/><path d=\"M12 11.2v5\"/>"
                 + "<circle cx=\"12\" cy=\"8\" r=\"1.1\" fill=\"1\"/>");
         LINES.put("code", "<path d=\"M8.4 7.4L3.8 12l4.6 4.6M15.6 7.4l4.6 4.6-4.6 4.6\"/>");
+        LINES.put("cup", "<path d=\"M5 9.4h11v5.8a4 4 0 0 1-4 4H9a4 4 0 0 1-4-4zM16 11h1.7a2.4 2.4 0 0 1 0 4.8H16"
+                + "M8.4 4v2.4M12.6 4v2.4\"/>");
         LINES.put("copy", "<rect x=\"8.4\" y=\"8.4\" width=\"11.2\" height=\"11.2\" rx=\"3\"/>"
                 + "<path d=\"M15.6 5.6a2 2 0 0 0-2-1.2H7a2.6 2.6 0 0 0-2.6 2.6v6.6a2 2 0 0 0 1.2 2\"/>");
         LINES.put("send", "<path d=\"M20.4 3.8L3.8 10.4l7 2.8 2.8 7z\"/><path d=\"M20.4 3.8l-9.6 9.4\"/>");

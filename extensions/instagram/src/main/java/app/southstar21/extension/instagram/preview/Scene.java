@@ -42,6 +42,7 @@ public abstract class Scene extends View implements Demo {
     /** A demo's loop: before, the change, after, and back. */
     static final long LOOP_MS = 3600;
 
+    /** Null for an option of the menu itself, which belongs to no patch. */
     protected final PatchSettings patch;
     protected final float density;
     /** The menu's theme: the scene shows Instagram in the same one. */
@@ -94,6 +95,7 @@ public abstract class Scene extends View implements Demo {
 
     /** Whether the scene shows the patch at work, as the sheet's Off and On pick it. */
     protected boolean patchOn() {
+        if (patch == null) return true;
         Object f = forced.get(patch.enabled);
         if (f != null) return (Boolean) f;
         return true;
@@ -101,7 +103,7 @@ public abstract class Scene extends View implements Demo {
 
     /** A switch as the scene shows it: forced in a demo, off while the patch is off. */
     protected boolean on(BooleanSetting s) {
-        if (s == patch.enabled) return patchOn();
+        if (patch != null && s == patch.enabled) return patchOn();
         Object f = forced.get(s);
         if (f != null) return (Boolean) f;
         return patchOn() && s.get();
@@ -114,7 +116,7 @@ public abstract class Scene extends View implements Demo {
     protected float onF(BooleanSetting s) {
         boolean now = on(s);
         // The patch's own demo: what it changes, turning on and off together.
-        if (focus == patch.enabled && s != patch.enabled) {
+        if (patch != null && focus == patch.enabled && s != patch.enabled) {
             return patchOn() && (s.get() || s == firstSwitch()) ? loop() : 0f;
         }
         if (s != focus) return now ? 1f : 0f;
@@ -233,13 +235,18 @@ public abstract class Scene extends View implements Demo {
         paint.setColor(bg);
         canvas.drawRect(0, 0, w, h, paint);
         paintScene(canvas);
-        drawCaption(canvas);
+        if (captioned()) drawCaption(canvas);
         canvas.restore();
         if (isShown() && animating()) postInvalidateOnAnimation();
     }
 
     /** Draws the scene in dp, {@link #w} by {@link #h}. */
     protected abstract void paintScene(Canvas c);
+
+    /** Whether the caption is drawn; without it it's still what a screen reader says. */
+    protected boolean captioned() {
+        return true;
+    }
 
     /** Where the caption goes: true for the bottom, out of the way of a scene's top. */
     protected boolean captionAtBottom() {
@@ -263,7 +270,7 @@ public abstract class Scene extends View implements Demo {
 
     /** The caption: the option's name and its value, or the patch and whether it's on. */
     protected String caption() {
-        if (focus == patch.enabled) return Tr.t(patch.title) + "  " + Tr.t(patchOn() ? "On" : "Off");
+        if (patch != null && focus == patch.enabled) return Tr.t(patch.title) + "  " + Tr.t(patchOn() ? "On" : "Off");
         if (focus == null) return null;
         return Tr.t(focus.title) + "  " + Tr.t(valueText(focus));
     }
@@ -302,7 +309,7 @@ public abstract class Scene extends View implements Demo {
 
     private void describe() {
         String c = caption();
-        setContentDescription(c != null ? c : Tr.f("%s preview", Tr.t(patch.title)));
+        setContentDescription(c != null ? c : patch == null ? null : Tr.f("%s preview", Tr.t(patch.title)));
     }
 
     private void drawCaption(Canvas c) {
