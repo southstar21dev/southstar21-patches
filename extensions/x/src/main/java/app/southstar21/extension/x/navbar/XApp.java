@@ -135,6 +135,11 @@ public final class XApp extends BarApp {
         return Arrays.asList(PostButton.IN_BAR, NavBar.ON_WIDE);
     }
 
+    @Override
+    public List<Setting> ownShrinking() {
+        return Bridge.hasReplyBox() ? Collections.singletonList(ReplyBox.SHRINKS) : Collections.emptyList();
+    }
+
     /** X has a theme setting of its own. */
     @Override
     public boolean dark(Context context) {

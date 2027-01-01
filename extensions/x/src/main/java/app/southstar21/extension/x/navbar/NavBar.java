@@ -29,9 +29,10 @@ import kotlin.jvm.functions.Function1;
  */
 @SuppressWarnings("unused")
 public final class NavBar {
+    /** On from the start: without it an unfolded phone has no bar at all, and nothing there says why. */
     static final BooleanSetting ON_WIDE = new BooleanSetting("x_bar_on_wide_screens", "Bar on wide screens",
             "On a tablet or an unfolded phone, X looks as on a phone, with this bar instead of tabs at the side.",
-            true, false);
+            true, true).preview((activity, dark) -> new WideDemo(activity, dark, XApp.INSTANCE.previewTabs(activity)));
 
     private static final Latch LATCH = new Latch(NavBar::onFailed);
     /**
@@ -72,6 +73,7 @@ public final class NavBar {
         narrow = on && ON_WIDE.get();
         ours = Bridge.newState(on);
         PostButton.start();
+        ReplyBox.start();
         if (on) Safe.hook("Coloring the post button", () -> PostButton.dress(activity));
         Log.i(XHooks.TAG, "Navigation bar: " + (on ? "ours" : "X's own")); // i18n: skip
     }
@@ -207,6 +209,29 @@ public final class NavBar {
             PostButton.draws(icon);
         } catch (Throwable t) {
             LATCH.stopped("Reading the post button's icon", t);
+        }
+    }
+
+    /**
+     * X composes its box for a reply, which stands above its bar.
+     *
+     * @param dock what the box knows of the bar, or null on a page without one
+     */
+    public static Object replyBox(Object modifier, Object dock) {
+        try {
+            return ReplyBox.composes(hosts() && dock != null, modifier);
+        } catch (Throwable t) {
+            LATCH.stopped("Shrinking the reply box", t);
+            return modifier;
+        }
+    }
+
+    /** Right after that: what's in the box. The picture X shows before the box is ready has nothing in it. */
+    public static void replyContent(Object content) {
+        try {
+            ReplyBox.has(content);
+        } catch (Throwable t) {
+            LATCH.stopped("Reading the reply box", t);
         }
     }
 
@@ -395,6 +420,7 @@ public final class NavBar {
             Bridge.writeState(ours, false);
             PostButton.soon(false);
             PostButton.undress();
+            ReplyBox.whole();
             LiveBar bar = live.get();
             if (bar != null) bar.detach();
         })));
