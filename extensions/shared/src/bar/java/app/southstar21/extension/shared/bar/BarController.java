@@ -692,7 +692,8 @@ final class BarController implements ViewTreeObserver.OnPreDrawListener, Guard.F
         if (shown && !preview) unclipAbove(height - bottomInset);
         int visibility = shown ? View.VISIBLE : View.GONE;
         if (bottomBlur.getVisibility() != visibility) bottomBlur.setVisibility(visibility);
-        if (bottomBlur.getAlpha() != bar.getAlpha()) bottomBlur.setAlpha(bar.getAlpha());
+        float alpha = bar.getAlpha() * edgeAmount;
+        if (bottomBlur.getAlpha() != alpha) bottomBlur.setAlpha(alpha);
         // Records what's behind it again, like the glass: only while that may have changed.
         if (shown && live && !style.lightweight) bottomBlur.invalidate();
     }
@@ -738,6 +739,13 @@ final class BarController implements ViewTreeObserver.OnPreDrawListener, Guard.F
     /** That blur reaches at most {@code px} above the bar. */
     void setEdgeRoom(int px) {
         bottomBlur.setClear(bottomBlur.extraTop - px);
+    }
+
+    /** How much of the blur shows, 0 to 1 (see {@link FloatingBar#setEdgeAmount}). */
+    private float edgeAmount = 1f;
+
+    void setEdgeAmount(float amount) {
+        edgeAmount = Math.max(0f, Math.min(1f, amount));
     }
 
     void setEdgeBlur(boolean on) {

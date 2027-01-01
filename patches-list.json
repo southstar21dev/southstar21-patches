@@ -795,6 +795,35 @@
     },
     {
       "name": "Liquid Glass navigation bar",
+      "description": "Adds a floating bar at the bottom with Back, Forward, New tab, Tabs and Menu, as Liquid Glass or Solid. The address bar stays where you have it. Hold Menu, or open southstar21 Patches in Chrome's settings, to change it. Chrome is part of the system on most phones, so patch it together with Morphe's Clone app to install it next to the original.",
+      "default": true,
+      "category": null,
+      "compatiblePackages": [
+        {
+          "packageName": "com.android.chrome",
+          "name": "Chrome",
+          "description": null,
+          "apkFileType": "APKM",
+          "appIconColor": "#1A73E8",
+          "signatures": [
+            "f0fd6c5b410f25cb25c3b53346c8972fae30f8ee7411df910480ad6b2d60db83"
+          ],
+          "formFactor": "MOBILE",
+          "targets": [
+            {
+              "version": "159.0.8154.112",
+              "versionCodes": null,
+              "isExperimental": false,
+              "minSdk": 32,
+              "description": null
+            }
+          ]
+        }
+      ],
+      "options": []
+    },
+    {
+      "name": "Liquid Glass navigation bar",
       "description": "Turns the bottom tab bar into a floating bar: a plain Solid pill, the default on a fresh install, or an iOS 26 style Liquid Glass pill with live background blur and edge refraction, picked in the settings. Refraction needs Android 13+, blur needs Android 12+, older versions get a tinted pill.",
       "default": true,
       "category": null,
@@ -1373,6 +1402,35 @@
               "versionCodes": null,
               "isExperimental": true,
               "minSdk": null,
+              "description": null
+            }
+          ]
+        }
+      ],
+      "options": []
+    },
+    {
+      "name": "Sign in with MicroG",
+      "description": "Signs Chrome in to Google through Morphe's MicroG, the one patched YouTube and YouTube Music use, as Google turns a patched Chrome away. Install MicroG first. Only the accounts and their sign-in go through it, and only if it's signed by Morphe. Safe Browsing and everything else stay with Google Play services. MicroG tells Google that this is the original Chrome. Google's Password Manager and passkeys don't work with it.",
+      "default": false,
+      "category": null,
+      "compatiblePackages": [
+        {
+          "packageName": "com.android.chrome",
+          "name": "Chrome",
+          "description": null,
+          "apkFileType": "APKM",
+          "appIconColor": "#1A73E8",
+          "signatures": [
+            "f0fd6c5b410f25cb25c3b53346c8972fae30f8ee7411df910480ad6b2d60db83"
+          ],
+          "formFactor": "MOBILE",
+          "targets": [
+            {
+              "version": "159.0.8154.112",
+              "versionCodes": null,
+              "isExperimental": false,
+              "minSdk": 32,
               "description": null
             }
           ]

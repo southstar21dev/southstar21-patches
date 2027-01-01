@@ -4,5 +4,6 @@
   "reddit": { "package": "com.reddit.frontpage", "name": "Reddit", "morphe": ["", "default"] },
   "x": { "package": "com.twitter.android", "name": "X", "morphe": [""] },
   "youtube": { "package": "com.google.android.youtube", "name": "YouTube", "morphe": ["MicroG support", "default"] },
-  "pinterest": { "package": "com.pinterest", "name": "Pinterest", "morphe": [""] }
+  "pinterest": { "package": "com.pinterest", "name": "Pinterest", "morphe": [""] },
+  "chrome": { "package": "com.android.chrome", "name": "Chrome", "morphe": ["", "Clone app"] }
 }

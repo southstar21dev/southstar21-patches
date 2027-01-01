@@ -154,7 +154,9 @@ final class MenuPages {
     View bar() {
         newPage();
         LinearLayout list = menu.pageList();
-        list.addView(menu.bigTitle(BAR, Tr.f("A floating bar in place of the one %s has.", menu.app.name())));
+        list.addView(menu.bigTitle(BAR, menu.app.hasOwnBar()
+                ? Tr.f("A floating bar in place of the one %s has.", menu.app.name())
+                : Tr.f("A floating bar at the bottom, with %s's own buttons.", menu.app.name())));
 
         SpringSwitch toggle = new SpringSwitch(activity, menu.dark, pal().accent);
         toggle.setChecked(BarSettings.ON.get(), false);
@@ -171,7 +173,9 @@ final class MenuPages {
         LinearLayout.LayoutParams masterLp = PatchesMenu.matchWrap();
         masterLp.topMargin = dp(8);
         list.addView(menu.rows.withWarning(BarSettings.ON, master), masterLp);
-        list.addView(menu.footnote(Tr.f("Off, %s's own bar is back after a restart.", menu.app.name())));
+        list.addView(menu.footnote(menu.app.hasOwnBar()
+                ? Tr.f("Off, %s's own bar is back after a restart.", menu.app.name())
+                : Tr.t("Off, it's gone after a restart.")));
 
         addGarages(list);
 
@@ -196,10 +200,11 @@ final class MenuPages {
         list.addView(Garages.card(activity, style, menu.home::afterGarage));
         LinearLayout others = menu.cardView();
         for (int other : new int[]{BarMenu.GLASS, BarMenu.EXPRESSIVE}) {
-            if (other == style) continue;
+            if (other == style || !BarMenu.has(other)) continue;
             if (others.getChildCount() > 0) others.addView(menu.home.divider());
             others.addView(menu.home.garageRow(other, () -> null));
         }
+        if (others.getChildCount() == 0) return;
         LinearLayout.LayoutParams lp = PatchesMenu.matchWrap();
         lp.topMargin = dp(12);
         list.addView(others, lp);

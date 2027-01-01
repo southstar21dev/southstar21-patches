@@ -23,6 +23,7 @@ body:
         - X
         - YouTube
         - Pinterest
+        - Chrome
     validations:
       required: true
   - type: dropdown

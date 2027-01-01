@@ -27,6 +27,7 @@ public final class BarKit {
         application = own != null ? own : context;
         Errors.to(BarKit::report);
         use(barApp, barApp.settings(application), barApp.state(application));
+        BarSettings.dropExpressive();
     }
 
     /** Without a phone, for tests: {@code settings} and {@code bookkeeping} may be null. */

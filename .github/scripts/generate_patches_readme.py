@@ -56,6 +56,7 @@ APP_LOGOS = {
     "com.twitter.android":                   "x",
     "com.google.android.youtube":            "youtube",
     "com.pinterest":                         "pinterest",
+    "com.android.chrome":                    "googlechrome",
 }
 
 # Where each patch has its section, from the README

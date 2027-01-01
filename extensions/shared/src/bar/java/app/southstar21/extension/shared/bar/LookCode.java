@@ -21,8 +21,8 @@ public final class LookCode {
      * The apps with codes, by letter. Never change or reuse one: shared codes depend on them.
      * Instagram's came first and has none.
      */
-    static final String APPS = "RXYPM";
-    private static final String[] APP_NAMES = {"Reddit", "X", "YouTube", "Pinterest", "YouTube Music"}; // i18n: skip
+    static final String APPS = "RXYPMC";
+    private static final String[] APP_NAMES = {"Reddit", "X", "YouTube", "Pinterest", "YouTube Music", "Chrome"}; // i18n: skip
     private static final String FIRST_APP = "Instagram";
     private static final String ALPHABET = "0123456789ABCDEFGHJKMNPQRSTVWXYZ";
     /** The Tint option that uses the custom color. */

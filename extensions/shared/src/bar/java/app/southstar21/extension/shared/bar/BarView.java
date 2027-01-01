@@ -1,5 +1,6 @@
 package app.southstar21.extension.shared.bar;
 
+import android.animation.ValueAnimator;
 import android.annotation.SuppressLint;
 import android.content.Context;
 import android.graphics.Canvas;
@@ -48,7 +49,7 @@ final class BarView extends LinearLayout {
     /** The controller's, once it has the bar. */
     Guard guard = new Guard(t -> BarKit.report("Floating bar", t));
     private final float density;
-    private boolean dark;
+    private boolean dark, buttonsOnly;
 
     BarView(Context context, Taps taps) {
         super(context);
@@ -63,6 +64,7 @@ final class BarView extends LinearLayout {
 
     /** Shows {@code tabs}, keeping the views (and so the selection's place) of those already there. */
     void setTabs(List<BarTab> tabs) {
+        buttonsOnly = BarTab.areButtons(tabs);
         boolean same = tabs.size() == getChildCount();
         for (int i = 0; same && i < tabs.size(); i++) same = tab(i).model.id.equals(tabs.get(i).id);
         if (same) {
@@ -113,6 +115,11 @@ final class BarView extends LinearLayout {
             Tab t = tab(i);
             if (t.art != null && t.art.poll()) t.icon.invalidate();
         }
+    }
+
+    /** Whether nothing in it can be the open tab. */
+    boolean buttonsOnly() {
+        return buttonsOnly;
     }
 
     int selectedIndex() {
@@ -260,12 +267,15 @@ final class BarView extends LinearLayout {
         /** The icon that shows: the last one while the app has none. */
         BarIcon art;
         final Icon icon;
+        /** How it gives under a finger, in a bar without a selection to do that. */
+        final ButtonGive give;
 
         Tab(Context context) {
             super(context);
             setClipChildren(false);
             setClipToPadding(false);
             icon = new Icon(context);
+            give = new ButtonGive(icon);
             // Wider than a narrow tab's share when it must be: nothing here clips.
             int size = Dims.dp(density, ICON_VIEW_DP);
             addView(icon, new LayoutParams(size, size, Gravity.CENTER));
@@ -338,11 +348,22 @@ final class BarView extends LinearLayout {
         @Override
         protected void onDraw(Canvas canvas) {
             Tab tab = (Tab) getParent();
+            tab.give.step(System.nanoTime(), ValueAnimator.areAnimatorsEnabled());
             int own = ink != 0 ? ink : BarKit.app().ink(dark, tab.isSelected());
             int color = own != 0 ? own : dark ? Color.WHITE : SystemColors.INK_ON_LIGHT;
             int size = Dims.dp(density, ICON_DP);
             float left = (getWidth() - size) / 2f, top = (getHeight() - size) / 2f;
             int save = canvas.save();
+            // Under the finger: a soft round light, and the icon a little smaller on it.
+            float light = tab.give.lightRadius(density);
+            if (light > 0f) {
+                paint.setColor(color);
+                paint.setAlpha(Math.round((dark ? 0x30 : 0x1C) * tab.give.light()));
+                canvas.drawCircle(getWidth() / 2f, getHeight() / 2f, light, paint);
+                paint.setAlpha(255);
+            }
+            float scale = tab.give.iconScale();
+            canvas.scale(scale, scale, getWidth() / 2f, getHeight() / 2f);
             canvas.translate(left, top);
             try {
                 if (tab.art != null) tab.art.draw(canvas, size, color, tab.isSelected());
