@@ -37,6 +37,16 @@ public final class XApp extends BarApp {
         }
 
         @Override
+        public String stopped() {
+            return NavBar.failure();
+        }
+
+        @Override
+        public boolean rests() {
+            return LastRun.line() != null;
+        }
+
+        @Override
         public List<Overlap> overlaps(Context context) {
             return Compatibility.overlaps(INSTANCE.count);
         }

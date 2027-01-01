@@ -4,17 +4,15 @@ import android.annotation.SuppressLint;
 import android.app.Activity;
 import android.content.Context;
 import android.graphics.Canvas;
-import android.graphics.Outline;
 import android.graphics.RectF;
-import android.graphics.drawable.GradientDrawable;
 import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
-import android.view.ViewOutlineProvider;
 import android.view.animation.PathInterpolator;
 import android.widget.FrameLayout;
 
 import app.southstar21.extension.shared.bar.BarDemo;
+import app.southstar21.extension.shared.bar.DemoScreen;
 import app.southstar21.extension.shared.bar.OptionDemo;
 
 /**
@@ -57,9 +55,7 @@ final class ReplyDemo extends OptionDemo {
     }
 
     /** The lower part of X's screen: the page under its header, the box and the real bar. */
-    private static final class Screen extends FrameLayout {
-        private final float density;
-        private final FrameLayout inside;
+    private static final class Screen extends DemoScreen {
         private final View post;
         private final View box;
         private final BarDemo bar;
@@ -67,50 +63,18 @@ final class ReplyDemo extends OptionDemo {
         private float scrolled = -1f, shrunk = -1f;
 
         Screen(Activity activity, boolean dark) {
-            super(activity);
-            density = getResources().getDisplayMetrics().density;
-            inside = new FrameLayout(activity);
-            inside.setOutlineProvider(new ViewOutlineProvider() {
-                @Override
-                public void getOutline(View view, Outline outline) {
-                    outline.setRoundRect(0, 0, view.getWidth(), view.getHeight(), ROUND_DP / SCALE * density);
-                }
-            });
-            inside.setClipToOutline(true);
+            super(activity, dark);
             FrameLayout page = new FrameLayout(activity);
             post = new OpenPost(activity, dark);
             page.addView(post, new LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, Math.round(900 * density)));
             page.addView(new Header(activity, dark), new LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, Math.round(52 * density)));
             bar = new BarDemo(activity, page, dark);
-            inside.addView(bar.view(), new LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+            fill(bar.view());
             box = new Box(activity, dark);
             LayoutParams lp = new LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, Math.round(BOX_DP * density), Gravity.TOP);
             lp.leftMargin = lp.rightMargin = Math.round(14 * density);
             inside.addView(box, lp);
             box.setVisibility(INVISIBLE);
-            GradientDrawable rim = new GradientDrawable();
-            rim.setCornerRadius(ROUND_DP / SCALE * density);
-            rim.setStroke(Math.round(1.4f * density), dark ? 0xFF33363B : 0xFFD9DEE3);
-            inside.setForeground(rim);
-            inside.setPivotX(0f);
-            inside.setPivotY(0f);
-            inside.setScaleX(SCALE);
-            inside.setScaleY(SCALE);
-            addView(inside);
-        }
-
-        @Override
-        protected void onMeasure(int widthSpec, int heightSpec) {
-            int width = MeasureSpec.getSize(widthSpec), height = MeasureSpec.getSize(heightSpec);
-            setMeasuredDimension(width, height);
-            inside.measure(MeasureSpec.makeMeasureSpec(Math.min(Math.round(WIDTH_DP * density), (int) (width / SCALE)), MeasureSpec.EXACTLY),
-                    MeasureSpec.makeMeasureSpec((int) (height / SCALE), MeasureSpec.EXACTLY));
-        }
-
-        @Override
-        protected void onLayout(boolean changed, int left, int top, int right, int bottom) {
-            int x = Math.round((right - left - inside.getMeasuredWidth() * SCALE) / 2f);
-            inside.layout(x, 0, x + inside.getMeasuredWidth(), inside.getMeasuredHeight());
         }
 
         void show(float scrolled, float shrunk, boolean on) {

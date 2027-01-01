@@ -401,8 +401,9 @@ public final class NavBar {
         LATCH.stopped(where, t);
     }
 
+    /** In which step our bar stopped in this run, or null. */
     static String failure() {
-        return LATCH.why();
+        return LATCH.where();
     }
 
     private static void onFailed() {
