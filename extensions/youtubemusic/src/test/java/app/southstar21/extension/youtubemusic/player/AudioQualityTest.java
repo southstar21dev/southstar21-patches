@@ -69,6 +69,19 @@ public class AudioQualityTest {
     }
 
     @Test
+    public void saysTheChannelsInItsLine() {
+        Message aac = new Message().text(5, "audio/mp4; codecs=\"mp4a.40.2\"").number(31, 305_100).number(45, 44_100);
+        assertEquals("AAC, 44.1 kHz, 305 kbps", AudioQuality.read(aac.bytes()).line());
+        assertEquals("AAC, 44.1 kHz, 305 kbps, Stereo", AudioQuality.read(aac.number(46, 2).bytes()).line());
+        // The lock screen's words stay as they were.
+        assertEquals("AAC, 305 kbps, 44.1 kHz", AudioQuality.words(aac.bytes()));
+        assertEquals("Opus, 141 kbps, Mono", AudioQuality.read(
+                new Message().text(5, OPUS).number(31, 141_000).number(46, 1).bytes()).line());
+        assertEquals("Opus, 48 kHz, 480 kbps, 6 channels", AudioQuality.read(
+                new Message().text(5, OPUS).number(31, 480_000).number(45, 48_000).number(46, 6).bytes()).line());
+    }
+
+    @Test
     public void namesCodecs() {
         assertEquals("HE-AAC", AudioQuality.codec("audio/mp4; codecs=\"mp4a.40.5\""));
         assertEquals("FLAC", AudioQuality.codec("audio/mp4; codecs=\"fLaC\""));

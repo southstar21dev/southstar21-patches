@@ -11,6 +11,7 @@ import android.widget.FrameLayout;
 import app.southstar21.extension.shared.liquidglass.BackdropSampler;
 import app.southstar21.extension.shared.settings.ColorMath;
 import app.southstar21.extension.shared.settings.Dims;
+import app.southstar21.extension.youtubemusic.settings.Settings;
 
 /**
  * Turns YouTube Music's full width tab bar into a floating pill and keeps it that way.
@@ -56,8 +57,10 @@ final class LiquidGlassController implements ViewTreeObserver.OnPreDrawListener 
     private boolean styleApplied;
     /** The look the geometry was last worked out from. */
     private NavbarStyle appliedStyle;
-    /** In a preview, how far the bar stops short on the right for the docked player, in dp. */
-    int previewDockDp;
+    /** In a preview, how far the bar stops short on the right for the docked player, in px. */
+    int previewDock;
+    /** In a preview, how far it is on its way to a bar as wide as its buttons need, 0 to 1; below 0 as it is set. */
+    float previewFit = -1f;
     /** Driving a preview in the settings rather than YouTube Music's bar. */
     private boolean preview;
 
@@ -250,6 +253,19 @@ final class LiquidGlassController implements ViewTreeObserver.OnPreDrawListener 
         return true;
     }
 
+    /**
+     * A preview's bar changes its shape: at once, so the frame's own layout has it already. Left to
+     * {@link #onPreDraw} it would hold back most frames of a movement.
+     */
+    void reshape(int dock, float fit) {
+        previewDock = dock;
+        previewFit = fit;
+        enforceDock();
+        enforceGeometry();
+        enforceStripPadding();
+        lastRefresh = 0;
+    }
+
     /** What's behind a preview changed: its glass looks again on the next frame. */
     void look() {
         lastRefresh = 0;
@@ -427,8 +443,8 @@ final class LiquidGlassController implements ViewTreeObserver.OnPreDrawListener 
         dockMoved = false;
         // A preview has its own player, and leaves the real dock's numbers alone.
         if (preview) {
-            setRightMargin(bar, dp(previewDockDp));
-            setRightMargin(lens, dp(previewDockDp));
+            setRightMargin(bar, previewDock);
+            setRightMargin(lens, previewDock);
             return;
         }
         // Out of sight, or sliding as the player opens: nobody sees the rest of it.
@@ -584,8 +600,13 @@ final class LiquidGlassController implements ViewTreeObserver.OnPreDrawListener 
         int tabsHeight = firstTab != null && firstTab.getHeight() > 0 ? firstTab.getHeight() : dp(48);
         int lift = firstTab != null ? contentLift(firstTab) : 0;
         int kitSide = kit == null ? 0 : kit.side(playerRoom(1f), kitDocked());
-        if (appliedForWidth == width && appliedForTabsHeight == tabsHeight && appliedLift == lift && appliedKitSide == kitSide) return;
+        float fitBy = previewFit >= 0f ? previewFit : Settings.barFit() ? 1f : 0f;
+        int fit = kit == null && fitBy > 0f ? fitWidth(shownTabs(strip), dp(style.tabInsetDp),
+                preview ? previewDock : playerRoom(1f), density) : 0;
+        if (appliedForWidth == width && appliedFit == fit && appliedFitBy == fitBy && appliedForTabsHeight == tabsHeight && appliedLift == lift && appliedKitSide == kitSide) return;
         appliedKitSide = kitSide;
+        appliedFit = fit;
+        appliedFitBy = fitBy;
         appliedForWidth = width;
         appliedForTabsHeight = tabsHeight;
         appliedLift = lift;
@@ -597,6 +618,7 @@ final class LiquidGlassController implements ViewTreeObserver.OnPreDrawListener 
         int maxPill = dp(MAX_PILL_WIDTH_DP);
         int usable = width - basePadLeft - basePadRight;
         if (usable - 2 * side > maxPill) side = (usable - maxPill) / 2;
+        if (fit > 0) side += Math.round(fitBy * Math.max(0, (usable - fit) / 2 - side));
         if (kit != null) side = kitSide;
         int inner = dp(style.tabInsetDp);
         // The docked player ends where the full width pill would.
@@ -615,7 +637,24 @@ final class LiquidGlassController implements ViewTreeObserver.OnPreDrawListener 
         bar.invalidateOutline();
     }
 
-    private int appliedLift, appliedKitSide;
+    private int appliedLift, appliedKitSide, appliedFit;
+    private float appliedFitBy;
+
+    private static int shownTabs(ViewGroup strip) {
+        int tabs = 0;
+        for (int i = 0; strip != null && i < strip.getChildCount(); i++) {
+            if (strip.getChildAt(i).getVisibility() == View.VISIBLE) tabs++;
+        }
+        return tabs;
+    }
+
+    /** What a tab takes in a bar that is as wide as its buttons need. */
+    private static final int FIT_TAB_DP = 80;
+
+    /** How wide such a bar is, px: its tabs, {@code inner} at each end, and the docked player's {@code room}. */
+    static int fitWidth(int tabs, int inner, int room, float density) {
+        return tabs <= 0 ? 0 : tabs * Dims.dp(density, FIT_TAB_DP) + 2 * inner + room;
+    }
 
     /**
      * How far a tab's icon and label sit below the tab's middle, in px: YouTube Music's tabs

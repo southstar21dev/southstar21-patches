@@ -161,6 +161,12 @@ public final class LiquidGlassNavBarPatch {
         return songTitle.get();
     }
 
+    /** The album art in that bar, or null. */
+    public static View songArt() {
+        return songArt.get();
+    }
+
+    static java.lang.ref.WeakReference<View> songArt = new java.lang.ref.WeakReference<>(null);
     static java.lang.ref.WeakReference<View> songTitle = new java.lang.ref.WeakReference<>(null);
 
     /** Called by YouTubeMusicHooks whenever the main activity gains or loses focus. */

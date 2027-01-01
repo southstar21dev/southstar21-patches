@@ -95,11 +95,12 @@ final class SaveButton {
         save.setScaleType(ImageView.ScaleType.CENTER);
         save.setBackground(new RippleDrawable(ColorStateList.valueOf(0x33FFFFFF), null, null));
         save.setContentDescription(Tr.t("Save to playlist"));
-        save.setOnClickListener(SaveButton::open);
+        save.setOnClickListener(v -> open(v, HapticFeedbackConstants.VIRTUAL_KEY));
         return save;
     }
 
-    private static void open(View view) {
+    /** Opens the sheet for the song that's on, with a short {@code haptic} on {@code view}. */
+    static void open(View view, int haptic) {
         try {
             Activity activity = PlayerTweaksPatch.installedOn.get();
             String song = PlayingSong.id();
@@ -108,7 +109,7 @@ final class SaveButton {
                 Toast.makeText(activity, Tr.t("Play the song first, then save it."), Toast.LENGTH_SHORT).show();
                 return;
             }
-            view.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY);
+            view.performHapticFeedback(haptic);
             activity.startActivity(new Intent(NAVIGATE).setClassName(activity, MAIN_ACTIVITY).putExtra(COMMAND, command(song)));
         } catch (Throwable t) {
             Log.e(YouTubeMusicHooks.TAG, "Save to playlist", t);

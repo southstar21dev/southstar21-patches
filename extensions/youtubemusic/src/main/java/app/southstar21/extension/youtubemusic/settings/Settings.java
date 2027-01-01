@@ -184,6 +184,12 @@ public final class Settings {
     static final StoredInt LOCK_ART_PLACE = new StoredInt("notification_lock_wallpaper_place", 45);
     static final StoredBoolean LOCK_ART_QUALITY = new StoredBoolean("notification_lock_wallpaper_quality", false);
     static final StoredBoolean MINI_SPIN = new StoredBoolean("player_mini_spin", false);
+    static final StoredBoolean CLOSE_BUTTON_GAP = new StoredBoolean("player_close_button_gap", false);
+    static final StoredBoolean COVER_QUALITY = new StoredBoolean("player_cover_quality", false);
+    static final StoredBoolean SONG_COUNTS = new StoredBoolean("player_song_counts", false);
+    static final StoredBoolean MINI_HOLD_SAVE = new StoredBoolean("player_mini_hold_save", false);
+    static final StoredBoolean BAR_FIT = new StoredBoolean("bar_fit_buttons", false);
+    static final StoredBoolean BAR_SONG_ART = new StoredBoolean("bar_song_art", false);
     static final StoredBoolean JELLY_MODE = new StoredBoolean("liquid_glass_jelly", true);
 
     // endregion
@@ -410,6 +416,36 @@ public final class Settings {
     /** Player tweaks: the mini player's album art as a record that turns, in the song's progress ring. */
     public static boolean miniSpin() {
         return MINI_SPIN.get();
+    }
+
+    /** Player tweaks: no gap under the title when every button under the song is hidden. */
+    public static boolean closeButtonGap() {
+        return CLOSE_BUTTON_GAP.get();
+    }
+
+    /** Player tweaks: the playing song's codec, sample rate, bitrate and channels on the full player's album art. */
+    public static boolean coverQuality() {
+        return COVER_QUALITY.get();
+    }
+
+    /** Player tweaks: the song's views and likes under its artist. */
+    public static boolean songCounts() {
+        return SONG_COUNTS.get();
+    }
+
+    /** Player tweaks: holding the mini player opens the Save to playlist list. */
+    public static boolean miniHoldSave() {
+        return MINI_HOLD_SAVE.get();
+    }
+
+    /** Navigation bar: only as wide as its buttons need. */
+    public static boolean barFit() {
+        return BAR_FIT.get();
+    }
+
+    /** Navigation bar: the docked player's album art in the song bar, not next to the buttons. */
+    public static boolean barSongArt() {
+        return BAR_SONG_ART.get();
     }
 
     /** Player tweaks: the buttons under the song (like, lyrics, save...) show only their icons. */

@@ -157,7 +157,7 @@ final class DockJelly extends JoinedGlass {
         float songCy = pill.top - songGap - songBarHeight / 2f;
         float cover = tied || Dock.widthDp() == 0 ? -1f : right - Dock.WIDTH_DP * density / 2f;
         melt.shapes(goo, pill.left, pill.top, pill.right, pill.bottom, cover, MiniPlayerGlass.ART_SIZE_DP * density,
-                left, right, songCy, songBarHeight, 1f - style.roundness, density);
+                left - Dock.songPast, right + Dock.songPast, songCy, songBarHeight, 1f - style.roundness, density);
         if (!goo.measure()) return false;
         bounds.set(goo.left, goo.top, goo.right, goo.bottom);
         // One gradient over both while joined, each its own once apart.

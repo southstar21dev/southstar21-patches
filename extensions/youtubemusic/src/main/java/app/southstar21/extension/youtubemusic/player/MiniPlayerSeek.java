@@ -8,6 +8,7 @@ import android.os.SystemClock;
 import android.util.Log;
 import android.util.TypedValue;
 import android.view.Gravity;
+import android.view.HapticFeedbackConstants;
 import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewConfiguration;
@@ -183,7 +184,13 @@ final class MiniPlayerSeek {
                     return false;
                 }
             } else if (action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_CANCEL) {
+                boolean save = action == MotionEvent.ACTION_UP && heldAt >= 0 && Settings.miniHoldSave();
                 letGo();
+                if (save && title != null) {
+                    // Held, and not dragged: the Save to playlist list, not a tap on the title.
+                    event.setAction(MotionEvent.ACTION_CANCEL);
+                    SaveButton.open(title, HapticFeedbackConstants.VIRTUAL_KEY);
+                }
             }
             return false;
         }
@@ -233,7 +240,14 @@ final class MiniPlayerSeek {
     static boolean onSongBar(MotionEvent event) {
         try {
             View title = LiquidGlassNavBarPatch.songTitle();
-            return title != null && onDrag(event, title);
+            if (title == null) return false;
+            boolean kept = onDrag(event, title);
+            if (kept) return true;
+            // A hold on the title that starts a drag opens the list by itself (see onDrag).
+            View held = event.getActionMasked() != MotionEvent.ACTION_DOWN || drag != DRAG_IDLE || !Settings.miniHoldSave() ? null
+                    : HoldToSave.on(title, event) ? title : HoldToSave.on(LiquidGlassNavBarPatch.songArt(), event)
+                    ? LiquidGlassNavBarPatch.songArt() : null;
+            return HoldToSave.onTouch(event, held);
         } catch (Throwable t) {
             Log.e(YouTubeMusicHooks.TAG, "Song bar touch", t);
             drag = DRAG_IDLE;

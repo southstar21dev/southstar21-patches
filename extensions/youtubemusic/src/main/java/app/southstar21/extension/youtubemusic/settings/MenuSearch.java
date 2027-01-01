@@ -443,7 +443,10 @@ final class MenuSearch {
     private static String snippet(String text, String q) {
         int at = text.toLowerCase(Tr.locale()).indexOf(q.toLowerCase(Tr.locale()));
         if (at < 0) return text;
-        int start = Math.max(0, text.lastIndexOf(' ', Math.max(0, at - 24)) + 1);
+        int from = Math.max(0, at - 24);
+        int start = text.lastIndexOf(' ', from) + 1;
+        // Chinese has few spaces: without one close by, cut there, so the match stays in sight.
+        if (from - start > 24) start = from;
         int end = Math.min(text.length(), at + q.length() + 40);
         int space = text.indexOf(' ', end);
         if (space > 0 && space < end + 12) end = space;

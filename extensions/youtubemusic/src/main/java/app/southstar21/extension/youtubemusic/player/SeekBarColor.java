@@ -22,8 +22,13 @@ public final class SeekBarColor {
 
     /** A choice's color, or {@code own} for YouTube Music's. */
     public static int color(int choice, int own) {
-        if (choice == CUSTOM) return Color.HSVToColor(new float[]{Settings.seekBarHue(), 0.8f, 1f});
+        if (choice == CUSTOM) return ofHue(Settings.seekBarHue());
         return choice > 0 && choice < CUSTOM ? COLORS[choice] : own;
+    }
+
+    /** Custom's color for a hue. */
+    public static int ofHue(int hue) {
+        return Color.HSVToColor(new float[]{hue, 0.8f, 1f});
     }
 
     /** The chosen color, or {@code own}. */

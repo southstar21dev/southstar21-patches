@@ -207,10 +207,10 @@ public final class GlassGarage extends GarageSource {
                         new GarageItem(toggle(GlassLook.HAPTICS, "Vibrate on a new tab")).act(GarageItem.HOP)),
                 new GarageItem.Category("Mini player", "note",
                         new GarageItem(slider(GlassLook.SONG_HEIGHT, "Song bar height", "dp"))
-                                .when(g -> Dock.widthDp() > 0),
+                                .when(g -> Dock.widthDp() > 0 || Dock.artInBar()),
                         new GarageItem(slider(GlassLook.SONG_OPACITY, "Song bar tint", "%")),
                         new GarageItem(choice(GlassLook.RING, "Progress ring", GlassLook.RING_RED, "Red", "White", "Off"))
-                                .when(g -> Dock.widthDp() > 0)),
+                                .when(g -> Dock.widthDp() > 0 || Dock.artInBar())),
                 new GarageItem.Category("Light", "light",
                         new GarageItem(slider(GlassLook.SHADOW, "Shadow", "%"))));
     }

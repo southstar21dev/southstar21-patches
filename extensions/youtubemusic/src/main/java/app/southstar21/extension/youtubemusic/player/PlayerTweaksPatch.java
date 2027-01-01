@@ -56,7 +56,7 @@ public final class PlayerTweaksPatch {
     static int coverId, pagerId, thumbnailId, spacerId, actionBarId, timeBarId;
     static int miniPlayerId, miniPagerId, swipeArtId, previousId, nextId;
     static int fullPreviousId, fullNextId, controlsId, queueListId, queueCoverId, castContainerId, toggleId, watchPlayerId;
-    static int scrimTopId, playerPageId, playerBackgroundId, currentSongId, titleId;
+    static int scrimTopId, playerPageId, playerBackgroundId, currentSongId, titleId, artistId;
     static int shuffleId, loopId, topControlsId, collapseId, podcastSpeedId, podcastSpeedTextId;
 
     /** The player's last state, by its enum name (MINIMIZED, MAXIMIZED_NOW_PLAYING...). */
@@ -137,6 +137,7 @@ public final class PlayerTweaksPatch {
             playerBackgroundId = Res.id(activity, "player_page_background");
             currentSongId = Res.id(activity, "current_song_view");
             titleId = Res.id(activity, "title");
+            artistId = Res.id(activity, "artist");
             spacerId = Res.id(activity, "mini_player_watch_fragment_spacer");
             actionBarId = Res.id(activity, "video_action_bar");
             timeBarId = Res.id(activity, "time_bar");

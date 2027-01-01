@@ -42,7 +42,7 @@ final class KeepOnMix {
             } else if (action == MotionEvent.ACTION_CANCEL) {
                 actionTapDown = false;
             }
-            return SongVideoTap.onTouch(event) || MiniPlayerSeek.onMiniPlayerDrag(event);
+            return SongVideoTap.onTouch(event) || HoldToSave.onMiniPlayer(event) || MiniPlayerSeek.onMiniPlayerDrag(event);
         } catch (Throwable t) {
             Log.e(YouTubeMusicHooks.TAG, "Player tweaks touch", t);
             MiniPlayerSeek.drag = MiniPlayerSeek.DRAG_IDLE;

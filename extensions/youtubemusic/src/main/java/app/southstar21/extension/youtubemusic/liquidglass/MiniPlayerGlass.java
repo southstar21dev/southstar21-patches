@@ -33,6 +33,7 @@ import java.util.ArrayList;
 import app.southstar21.extension.youtubemusic.Res;
 import app.southstar21.extension.youtubemusic.player.PlayerTweaksPatch;
 import app.southstar21.extension.youtubemusic.player.SongSkip;
+import app.southstar21.extension.youtubemusic.settings.Settings;
 import app.southstar21.extension.shared.settings.Tr;
 
 /**
@@ -111,6 +112,8 @@ final class MiniPlayerGlass implements ViewTreeObserver.OnPreDrawListener {
     private View tabBar;
     private TextView chipText;
     private android.widget.ImageButton playButton;
+    /** At the bar's left end, while the album art is in it (see {@link Dock#artInBar}). */
+    private SongBarArt chipArt;
     private final MiniPlayerGlyph playGlyph;
     private View miniPlayer;
     /** When the glass was last redrawn for what's behind it (uptime ms). */
@@ -245,6 +248,7 @@ final class MiniPlayerGlass implements ViewTreeObserver.OnPreDrawListener {
             parent.addView(chip, parent.indexOfChild(page) + 1, lp);
         }
         LiquidGlassNavBarPatch.songTitle = new java.lang.ref.WeakReference<>(chipText);
+        LiquidGlassNavBarPatch.songArt = new java.lang.ref.WeakReference<>(chipArt);
         page.getViewTreeObserver().addOnPreDrawListener(this);
         page.getViewTreeObserver().addOnGlobalLayoutListener(layoutListener);
         page.addOnAttachStateChangeListener(attachListener);
@@ -275,6 +279,7 @@ final class MiniPlayerGlass implements ViewTreeObserver.OnPreDrawListener {
         page.getViewTreeObserver().removeOnGlobalLayoutListener(layoutListener);
         if (chip.getParent() instanceof ViewGroup) ((ViewGroup) chip.getParent()).removeView(chip);
         fullCover.release();
+        showOwnArt(1f);
         if (page.getBackground() == background) page.setBackground(background.takeOriginal());
     }
 
@@ -302,6 +307,11 @@ final class MiniPlayerGlass implements ViewTreeObserver.OnPreDrawListener {
         text.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
         // A tap opens the player, like a tap on the mini player.
         text.setOnClickListener(v -> openPlayer());
+        chipArt = new SongBarArt(page.getContext(), density);
+        chipArt.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+        chipArt.setVisibility(View.GONE);
+        chipArt.setOnClickListener(v -> openPlayer());
+        bar.addView(chipArt, new android.widget.LinearLayout.LayoutParams(dp(CHIP_HEIGHT_DP), ViewGroup.LayoutParams.MATCH_PARENT));
         // In a box of its own, which clips it while it slides with a swipe: it never passes over
         // the buttons.
         android.widget.FrameLayout box = new android.widget.FrameLayout(page.getContext());
@@ -528,6 +538,8 @@ final class MiniPlayerGlass implements ViewTreeObserver.OnPreDrawListener {
             // gone a third of the way up, and the art would jump back to where YouTube Music
             // thinks the mini player is.
             if (docked && mini != null) alignArt(mini, slide(shown));
+            // In the song bar the art is a picture there: YouTube Music's comes in as that one goes.
+            showOwnArt(docked && Dock.artInBar() ? 1f - shown : 1f);
             // The full player, while it shows at all: glass on its parts, and its blurred art
             // backdrop kept up to date (the song can change under it).
             // (Its own layout flag: the mini player's is only cleared while the mini player shows,
@@ -683,7 +695,7 @@ final class MiniPlayerGlass implements ViewTreeObserver.OnPreDrawListener {
             // On a still page nothing else may draw: a second after the last frame, one more
             // moves the ring on (and the play button follows a pause from elsewhere).
             page.removeCallbacks(tick);
-            if (Dock.capsuleShown && isPlaying()) page.postDelayed(tick, 1000);
+            if ((Dock.capsuleShown || docked && Dock.artInBar()) && isPlaying()) page.postDelayed(tick, 1000);
         } catch (Throwable t) {
             page.getViewTreeObserver().removeOnPreDrawListener(this);
             Log.e(LiquidGlassNavBarPatch.TAG, "Disabling mini player glass", t);
@@ -930,7 +942,8 @@ final class MiniPlayerGlass implements ViewTreeObserver.OnPreDrawListener {
     private void alignArt(View mini, float weight) {
         coverInPage.setEmpty();
         View a = art;
-        if (a == null || a.getWidth() == 0 || mini.getWidth() == 0 || !(a.getParent() instanceof View)) return;
+        boolean inBar = Dock.artInBar() && !artInBar.isEmpty();
+        if (a == null || a.getWidth() == 0 || mini.getWidth() == 0 && !inBar || !(a.getParent() instanceof View)) return;
         float tx = a.getTranslationX(), ty = a.getTranslationY();
         float sx = a.getScaleX(), sy = a.getScaleY();
         if (tx != setTx) baseTx = tx;
@@ -952,6 +965,11 @@ final class MiniPlayerGlass implements ViewTreeObserver.OnPreDrawListener {
         if (jelly != null) {
             slot[0] += (rest - size) / 2f;
             slot[1] += pin;
+        }
+        if (inBar) {
+            slot[0] = artInBar.left;
+            slot[1] = artInBar.top;
+            size = artInBar.width();
         }
 
         float w = a.getWidth(), h = a.getHeight();
@@ -982,6 +1000,44 @@ final class MiniPlayerGlass implements ViewTreeObserver.OnPreDrawListener {
 
     /** The cover as last placed with the ring's room around it, in the page's coordinates. */
     private final RectF coverInPage = new RectF();
+
+    /** Where the song bar has the art, in the page's coordinates; empty before it does. */
+    private final RectF artInBar = new RectF();
+    private float ownArt = 1f;
+
+    /** How much of YouTube Music's own art shows. Not its alpha, which Player tweaks fades. */
+    private void showOwnArt(float amount) {
+        if (art == null || ownArt == amount && amount == 1f || android.os.Build.VERSION.SDK_INT < android.os.Build.VERSION_CODES.Q) return;
+        ownArt = amount;
+        if (art.getTransitionAlpha() != amount) art.setTransitionAlpha(amount);
+    }
+
+    /** The song bar's own art, there or gone, with what the player shows now. */
+    private void placeChipArt() {
+        boolean on = Dock.artInBar();
+        int height = dp(NavbarStyle.miniPlayer().songHeightDp);
+        if (on != (chipArt.getVisibility() == View.VISIBLE)) {
+            chipArt.setVisibility(on ? View.VISIBLE : View.GONE);
+            chipText.setPadding(dp(on ? 4 : CHIP_PADDING_DP), 0, dp(8), 0);
+        }
+        if (!on) {
+            artInBar.setEmpty();
+            return;
+        }
+        ViewGroup.LayoutParams lp = chipArt.getLayoutParams();
+        if (lp.width != height) {
+            lp.width = height;
+            chipArt.setLayoutParams(lp);
+        }
+        chipArt.show(coverImage(), thumbnail == null ? 0f : thumbnail.getRotation(), progress(), playing);
+        if (chipArt.getWidth() == 0 || chipArt.getHeight() == 0) return;
+        chipArt.getLocationOnScreen(location);
+        float x = location[0], y = location[1], size = chipArt.size();
+        page.getLocationOnScreen(location);
+        x += (chipArt.getWidth() - size) / 2f - location[0];
+        y += (chipArt.getHeight() - size) / 2f - location[1];
+        artInBar.set(x, y, x + size, y + size);
+    }
 
     /** Gives YouTube Music its own translation and scale back. */
     private void releaseArt() {
@@ -1101,9 +1157,10 @@ final class MiniPlayerGlass implements ViewTreeObserver.OnPreDrawListener {
         // As wide as the tab bar and the docked art together: from the pill's left end (in the
         // bar's container, the chip's parent) to the capsule's right end.
         int width = Math.round(px) + page.getWidth() - capsuleRightInset - Dock.leftInset;
-        // Next to a narrow Expressive bar it goes on past both ends, for the title.
-        int past = NavbarStyle.flat() == null ? 0
+        // Next to a narrow bar it goes on past both ends, for the title.
+        int past = NavbarStyle.flat() == null && !Settings.barFit() ? 0
                 : NavbarStyle.songPast(width, ((View) chip.getParent()).getWidth(), page.getResources().getDisplayMetrics().density);
+        Dock.songPast = past;
         width += 2 * past;
         ViewGroup.LayoutParams lp = chip.getLayoutParams();
         int height = dp(NavbarStyle.miniPlayer().songHeightDp);
@@ -1122,6 +1179,7 @@ final class MiniPlayerGlass implements ViewTreeObserver.OnPreDrawListener {
         if (chip.getTranslationY() != y) chip.setTranslationY(y);
         chip.getLocationOnScreen(location);
         Dock.songBarTop = location[1];
+        placeChipArt();
     }
 
     /**
