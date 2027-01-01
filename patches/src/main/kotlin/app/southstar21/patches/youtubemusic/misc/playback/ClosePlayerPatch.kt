@@ -43,8 +43,7 @@ internal val closePlayerPatch = bytecodePatch {
                 }
             }.instructions.toList()
             val hideable = steps.indexOfFirst(::isHideable)
-            fun field(instruction: Instruction, opcode: Opcode) =
-                ((instruction as? ReferenceInstruction)?.reference as? FieldReference)?.takeIf { instruction.opcode == opcode }
+            fun field(instruction: Instruction, opcode: Opcode) = ((instruction as? ReferenceInstruction)?.reference as? FieldReference)?.takeIf { instruction.opcode == opcode }
             val sheet = steps.take(hideable).mapNotNull { field(it, Opcode.IGET_OBJECT) }.last()
             val dismissed = steps.drop(hideable).firstNotNullOf { field(it, Opcode.SGET_OBJECT)?.takeIf { found -> found.type == state } }
 
