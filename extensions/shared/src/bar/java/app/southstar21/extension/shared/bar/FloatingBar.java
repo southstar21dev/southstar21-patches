@@ -268,6 +268,14 @@ public final class FloatingBar {
     }
 
     /**
+     * Lets the same blur start no more than {@code px} above the bar, for something of the app's that stands
+     * there and has to stay sharp. As far up as it can to begin with. Costs nothing while it's the same.
+     */
+    public void setEdgeRoom(int px) {
+        if (attached) controller.setEdgeRoom(px);
+    }
+
+    /**
      * The same blur at the screen's top, behind the status bar, for an app whose pages go on up there: from
      * {@code statusBar} px, that one's height, and a little below, fading out downwards. 0 for none, as it is
      * to begin with. It follows the switches of the one at the bottom; where that is off the page only fades to

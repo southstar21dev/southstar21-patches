@@ -722,7 +722,12 @@ final class BarController implements ViewTreeObserver.OnPreDrawListener, Guard.F
     /** How far above the bar that blur reaches, in px, 0 without it. */
     int edgeBlurAbove() {
         // The lip is lower than the bar.
-        return edgeBlurs() && !styleSource.get().edgeOnly ? bottomBlur.extraTop : 0;
+        return edgeBlurs() && !styleSource.get().edgeOnly ? bottomBlur.extraTop - bottomBlur.clearPx() : 0;
+    }
+
+    /** That blur reaches at most {@code px} above the bar. */
+    void setEdgeRoom(int px) {
+        bottomBlur.setClear(bottomBlur.extraTop - px);
     }
 
     void setEdgeBlur(boolean on) {

@@ -21,7 +21,6 @@ import java.util.Map;
 
 import app.southstar21.extension.shared.bar.BarBackdrop;
 import app.southstar21.extension.shared.bar.BarIcon;
-import app.southstar21.extension.shared.bar.BarSettings;
 import app.southstar21.extension.shared.bar.BarTab;
 import app.southstar21.extension.shared.bar.FloatingBar;
 import app.southstar21.extension.shared.menu.PatchesMenu;
@@ -40,9 +39,6 @@ final class YouTubeNavBar implements FloatingBar.Listener {
     private static WeakReference<YouTubeNavBar> shown = new WeakReference<>(null);
     /** The activity whose bar is waited for. A new one can have the window of the one before. */
     private static WeakReference<Activity> waiting = new WeakReference<>(null);
-
-    /** How far above the bar the pages start to fade, in px, as last told: the kit says 0 while they don't. */
-    private int fade;
 
     private final Activity activity;
     private final YouTubeBar stock;
@@ -265,11 +261,11 @@ final class YouTubeNavBar implements FloatingBar.Listener {
         floating.setOverVideo(strip);
         floating.setScrollLocked(strip);
         // Nothing goes on behind the bar there, and the strip has one color to the bottom. The mini player
-        // stands right above the bar, where the pages fade already: it would lose its lower edge.
-        // Edge only stays below the bar's top.
-        int above = floating.edgeBlur();
-        if (above > 0) fade = above;
-        floating.setEdgeBlur(!strip && !playerAbove(BarSettings.EDGE_ONLY.get() ? 0 : fade));
+        // stands right above the bar, where the pages fade already: they start to below it, or it would lose
+        // its lower edge.
+        int room = strip ? 0 : roomUnderPlayer();
+        floating.setEdgeBlur(!strip && room >= 0);
+        if (room >= 0) floating.setEdgeRoom(room);
         if (strip != onStrip) {
             onStrip = strip;
             floating.setBackdrop(strip ? new Strip() : behind);
@@ -343,21 +339,21 @@ final class YouTubeNavBar implements FloatingBar.Listener {
 
     private final Rect seen = new Rect();
 
-    /** Whether the player is open, or small and where the pages fade towards the bar. */
-    private boolean playerAbove(int fade) {
+    /** How far above the bar the small player ends, in px. Less than 0 with the player open, or part of it below the bar's top. */
+    private int roomUnderPlayer() {
         if (player == null || !player.isAttachedToWindow()) {
             // The whole window is searched for it: not on every frame.
-            if (!laidOut) return false;
+            if (!laidOut) return Integer.MAX_VALUE;
             laidOut = false;
             player = activity.findViewById(Res.id(activity, "watch_player"));
         }
-        if (player == null || !player.isShown() || !player.getGlobalVisibleRect(seen)) return false;
+        if (player == null || !player.isShown() || !player.getGlobalVisibleRect(seen)) return Integer.MAX_VALUE;
         // Open, it has the page around it, and YouTube's bar only goes away a moment later.
-        if (player.getWidth() >= host.getWidth()) return true;
+        if (player.getWidth() >= host.getWidth()) return -1;
         player.getLocationInWindow(at);
         int bottom = at[1] + player.getHeight();
         host.getLocationInWindow(at);
-        return bottom > at[1] - fade;
+        return at[1] - bottom;
     }
 
     /** YouTube's bar is see-through whatever it sets itself to, but for the strip under Shorts. Costs nothing while it is. */

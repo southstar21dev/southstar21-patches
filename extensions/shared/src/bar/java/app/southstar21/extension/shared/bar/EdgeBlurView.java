@@ -144,6 +144,20 @@ final class EdgeBlurView extends View {
         return atTop && !lip ? TOP_RADII_DP : LIP_RADII_DP;
     }
 
+    /** How much of the band's open end stays as it is, in px: something of the app's stands there. */
+    private int clear, maskClear;
+
+    void setClear(int px) {
+        px = Math.max(0, Math.min(px, extraTop));
+        if (clear == px) return;
+        clear = px;
+        invalidate();
+    }
+
+    int clearPx() {
+        return clear;
+    }
+
     int lipPx() {
         return Dims.dp(density, LIP_DP);
     }
@@ -321,8 +335,9 @@ final class EdgeBlurView extends View {
     }
 
     private void updateGradients(int h) {
-        if (h == maskHeight && dark == maskDark && lip == maskLip && page == maskPage) return;
+        if (h == maskHeight && dark == maskDark && lip == maskLip && page == maskPage && clear == maskClear) return;
         maskHeight = h;
+        maskClear = clear;
         maskDark = dark;
         maskLip = lip;
         maskPage = page;
@@ -348,10 +363,10 @@ final class EdgeBlurView extends View {
             fadePaint.setShader(eased(h, 0f, 1f, base(), Math.round((dark ? 0xB0 : 0xA0) * LIP_TINT)));
             return;
         }
-        maskPaint.setShader(new LinearGradient(0, 0, 0, h, new int[]{Color.TRANSPARENT, Color.BLACK, Color.BLACK},
+        maskPaint.setShader(new LinearGradient(0, clear, 0, h, new int[]{Color.TRANSPARENT, Color.BLACK, Color.BLACK},
                 new float[]{0f, RAMP, 1f}, Shader.TileMode.CLAMP));
         int color = base() & 0x00FFFFFF;
-        fadePaint.setShader(new LinearGradient(0, 0, 0, h,
+        fadePaint.setShader(new LinearGradient(0, clear, 0, h,
                 new int[]{color, color | (dark ? 0x70 : 0x60) << 24, color | (dark ? 0xB0 : 0xA0) << 24},
                 new float[]{0f, 0.6f, 1f}, Shader.TileMode.CLAMP));
     }
