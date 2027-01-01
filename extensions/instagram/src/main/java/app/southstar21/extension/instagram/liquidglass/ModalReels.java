@@ -56,7 +56,7 @@ final class ModalReels implements ViewTreeObserver.OnPreDrawListener, ViewTreeOb
     }
 
     /** Instagram's modal activities (a chat, and a reel opened from it). */
-    private static boolean modal(Activity activity) {
+    static boolean modal(Activity activity) {
         String name = activity.getClass().getName();
         return name.startsWith("com.instagram.") && name.endsWith("ModalActivity");
     }

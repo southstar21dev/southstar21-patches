@@ -457,6 +457,7 @@ final class LiquidGlassController implements ViewTreeObserver.OnPreDrawListener 
         }
         relaidOut = false;
         try {
+            if (!preview) reelUnderBar = findReelUnderBar();
             enforce(live);
             // A solid bar shows nothing of what's behind it: no copies, redraws or sampling for it.
             boolean solid = styleSource.get().solid;
@@ -548,6 +549,11 @@ final class LiquidGlassController implements ViewTreeObserver.OnPreDrawListener 
                     enforceReelBehindNavigation();
                     // The bar goes with the reel's own UI while the reel is small above a sheet.
                     float alpha = 1f - reelsBlur.smallReel();
+                    // On an unfolded phone the sheet is as narrow as the reel, and the bar stuck
+                    // out on both sides of it.
+                    if (reelUnderBar && !styleSource.get().docked()) {
+                        alpha = Math.min(alpha, 1f - reelsBlur.sheetOver(barTop, barTop + bar.getHeight()));
+                    }
                     if (bar.getAlpha() != alpha) bar.setAlpha(alpha);
                 } catch (Throwable t) {
                     // Everything it changed on the reels goes back with it.
@@ -698,7 +704,7 @@ final class LiquidGlassController implements ViewTreeObserver.OnPreDrawListener 
         int visibility = shown ? View.VISIBLE : View.GONE;
         if (backing.getVisibility() != visibility) backing.setVisibility(visibility);
         if (!shown) return;
-        int color = isReelsSelected() || themeDark() ? Color.BLACK : Color.WHITE;
+        int color = isReelsSelected() || reelUnderBar || themeDark() ? Color.BLACK : Color.WHITE;
         Drawable bg = backing.getBackground();
         if (!(bg instanceof ColorDrawable) || ((ColorDrawable) bg).getColor() != color) backing.setBackgroundColor(color);
         FrameLayout.LayoutParams lp = (FrameLayout.LayoutParams) backing.getLayoutParams();
@@ -822,7 +828,8 @@ final class LiquidGlassController implements ViewTreeObserver.OnPreDrawListener 
         // A solid bar has no glass, and no blur along the bottom either.
         NavbarStyle style = styleSource.get();
         // On Reels each reel brings its own strip, which scrolls with it.
-        setShown(bottomBlur, barShown && !style.solid && !style.demoVideoHole && !reelsBlurShown(), live);
+        setShown(bottomBlur, barShown && !style.solid && !style.demoVideoHole && !reelsBlurShown()
+                && !reelUnderBar, live);
     }
 
     private static void setShown(View v, boolean shown, boolean live) {
@@ -1175,7 +1182,8 @@ final class LiquidGlassController implements ViewTreeObserver.OnPreDrawListener 
      * end up behind the pill. Everywhere else content scrolls underneath the glass.
      */
     private boolean contentBehindBar() {
-        return extendContent && !styleSource.get().docked() && (!isReelsSelected() || reelsBlurShown());
+        return extendContent && !styleSource.get().docked() && !reelUnderBar
+                && (!isReelsSelected() || reelsBlurShown());
     }
 
     /** Reels runs behind the bar, with a strip per reel (see ReelsBlur). */
@@ -1220,6 +1228,25 @@ final class LiquidGlassController implements ViewTreeObserver.OnPreDrawListener 
     private boolean isBarSlidOff() {
         return bar.getVisibility() == View.VISIBLE && bar.getHeight() > 0
                 && bar.getTranslationY() >= bar.getHeight();
+    }
+
+    /** Whether a reel opened from a post, a profile or Explore shows under the bar (see {@link #findReelUnderBar}). */
+    private boolean reelUnderBar;
+    private final android.graphics.Rect viewerRect = new android.graphics.Rect();
+
+    /**
+     * On a phone Instagram hides its bar while a reel opened from a post, a profile or Explore
+     * shows, with a comment bar at the bottom instead. On an unfolded one it keeps its bar, with the
+     * comment bar above it. The other pages go on behind the floating bar, and so did this one: the
+     * comment bar, the seek bar and the caption were under it (#241). It ends above the bar instead.
+     * Only on a page wider than 9:16, the only one Instagram does this on, and once the reel has
+     * slid in all the way: a phone's bar is gone by then.
+     */
+    private boolean findReelUnderBar() {
+        if (!barShownForLayout() || isReelsSelected()) return false;
+        View viewer = ReelsBlur.shownViewer(bar.getRootView(), viewerRect);
+        return viewer != null && viewer.getWidth() * 16L > viewer.getHeight() * 9L
+                && viewerRect.width() >= viewer.getWidth();
     }
 
     private boolean isReelsSelected() {

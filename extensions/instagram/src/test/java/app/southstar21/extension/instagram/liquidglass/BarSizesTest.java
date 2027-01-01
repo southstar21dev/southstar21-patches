@@ -15,7 +15,13 @@ public class BarSizesTest {
     @Test
     public void whatIsUnknownSaysSo() {
         assertEquals("bar 186, page ends ? above the bottom, navigation ?, window 1440 x 3120",
-                BarSizes.words(186, -1, -1, 1440, 3120));
+                BarSizes.words(186, BarSizes.UNKNOWN, BarSizes.UNKNOWN, 1440, 3120));
+    }
+
+    @Test
+    public void aPagePastTheWindowIsKnown() {
+        assertEquals("bar 189, page ends -1 above the bottom, navigation 0, window 1248 x 1972",
+                BarSizes.words(189, -1, 0, 1248, 1972));
     }
 
     @Test

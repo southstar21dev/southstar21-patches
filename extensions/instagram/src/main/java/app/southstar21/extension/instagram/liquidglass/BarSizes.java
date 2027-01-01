@@ -14,6 +14,7 @@ import java.util.Locale;
  */
 public final class BarSizes {
     private static final long EVERY_MS = 1000;
+    static final int UNKNOWN = Integer.MIN_VALUE;
     private static long notedAt;
     private static String reels;
 
@@ -30,13 +31,14 @@ public final class BarSizes {
             View page = shown(root, "swipeable_tab_view_pager");
             // Accounts without tabs that swipe have the pages in the main container.
             if (page == null) page = shown(root, "layout_container_main");
+            if (page == null) page = ReelsBlur.shownViewer(root, new android.graphics.Rect());
             int[] at = new int[2];
-            int gap = -1;
+            int gap = UNKNOWN;
             if (page != null) {
                 page.getLocationInWindow(at);
                 gap = root.getHeight() - at[1] - page.getHeight();
             }
-            int navigation = -1;
+            int navigation = UNKNOWN;
             WindowInsets insets = root.getRootWindowInsets();
             if (insets != null) {
                 navigation = Build.VERSION.SDK_INT >= 30
@@ -54,10 +56,10 @@ public final class BarSizes {
         return view != null && view.isShown() && view.getHeight() > 0 ? view : null;
     }
 
-    /** "bar 186, page ends 39 above the bottom, navigation 63, window 1440 x 3120"; -1 is unknown. */
+    /** "bar 186, page ends 39 above the bottom, navigation 63, window 1440 x 3120". A page can end below the window: only {@link #UNKNOWN} is unknown. */
     static String words(int bar, int gap, int navigation, int width, int height) {
         return String.format(Locale.ROOT, "bar %d, page ends %s above the bottom, navigation %s, window %d x %d",
-                bar, gap == -1 ? "?" : String.valueOf(gap), navigation == -1 ? "?" : String.valueOf(navigation), width, height);
+                bar, gap == UNKNOWN ? "?" : String.valueOf(gap), navigation == UNKNOWN ? "?" : String.valueOf(navigation), width, height);
     }
 
     /** The sizes in pixels as Reels last showed in this session, or null if it didn't. */

@@ -703,6 +703,7 @@ public final class LiquidGlassNavBarPatch {
         try {
             ChatGlass.watch(app);
             ModalReels.watch(app);
+            ModalGapFill.watch(app);
         } catch (Throwable t) {
             Log.e(TAG, "Couldn't start watching for chats", t);
         }
@@ -732,6 +733,7 @@ public final class LiquidGlassNavBarPatch {
         try {
             // A reel opened from a chat shows in a modal activity: its Reels glass and sheets.
             ModalReels.watch(activity.getApplication());
+            ModalGapFill.watch(activity.getApplication());
         } catch (Throwable t) {
             Log.e(TAG, "Couldn't start watching chats' reels", t);
         }

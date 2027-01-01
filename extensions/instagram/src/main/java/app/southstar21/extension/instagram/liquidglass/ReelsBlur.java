@@ -80,6 +80,8 @@ final class ReelsBlur {
     private final int footerId, composerId, replyComposerId, seekTouchId;
     /** The Reels header, a sheet's dimmer and the bottom sheet's container, looked up while a sheet is open. */
     private final int headerId, dimmerId, sheetPanelId;
+    /** The like, comment and other buttons, which on some wide screens are beside the reel, not on it. */
+    private final int buttonsId;
     /** The layer over each reel that holds the "2x speed" hint while a reel is held (see {@link #liftHint}). */
     private final int overlayId;
     /**
@@ -253,6 +255,7 @@ final class ReelsBlur {
         headerId = res.getIdentifier("clips_viewer_action_bar", "id", PKG);
         dimmerId = res.getIdentifier("background_dimmer", "id", PKG);
         sheetPanelId = res.getIdentifier("layout_container_bottom_sheet", "id", PKG);
+        buttonsId = res.getIdentifier("clips_ufi_component", "id", PKG);
         overlayId = res.getIdentifier("clips_item_overlay_component", "id", PKG);
         stripScale = GlassLook.reelsStrip();
     }
@@ -276,9 +279,14 @@ final class ReelsBlur {
      * screen.
      */
     View shownViewer() {
+        return shownViewer(root, viewerRect);
+    }
+
+    /** As {@link #shownViewer()}, in the window of {@code root}. {@code rect} gets what shows of it. */
+    static View shownViewer(View root, Rect rect) {
         for (int i = viewers.size() - 1; i >= 0; i--) {
             View v = viewers.get(i).get();
-            if (v != null && v.isShown() && v.getRootView() == root && v.getGlobalVisibleRect(viewerRect)) return v;
+            if (v != null && v.isShown() && v.getRootView() == root && v.getGlobalVisibleRect(rect)) return v;
         }
         return null;
     }
@@ -289,6 +297,20 @@ final class ReelsBlur {
      */
     float smallReel() {
         return smallBy;
+    }
+
+    /**
+     * How far an open sheet has come up over what's between {@code top} and {@code bottom}, in window
+     * coordinates (0: not at all, 1: past its top).
+     */
+    float sheetOver(int top, int bottom) {
+        return covered(sheetTop(), top, bottom);
+    }
+
+    /** As {@link #sheetOver}, for a sheet whose top shows at {@code sheetTop}, or -1 with none open. */
+    static float covered(int sheetTop, int top, int bottom) {
+        if (sheetTop < 0 || bottom <= top) return 0f;
+        return Math.min(1f, Math.max(0f, (bottom - sheetTop) / (float) (bottom - top)));
     }
 
     /** Whether the ids it needs exist in this Instagram build. */
@@ -351,9 +373,14 @@ final class ReelsBlur {
         } else {
             restoreCommentBar();
         }
+        // The pages are the RecyclerView's children (ViewPager2's only child). It ends above the
+        // pager's bottom on wide screens, where the pager has a padding there.
+        ViewGroup list = (ViewGroup) pager.getChildAt(0);
+        list.getLocationInWindow(location);
+        int listBottom = location[1] + list.getHeight();
         pager.getLocationInWindow(location);
         // No bar on screen (slid off): no strip, and nothing to lift above it.
-        int height = stripTop < 0 ? 0 : location[1] + pager.getHeight() - stripTop;
+        int height = stripTop < 0 ? 0 : listBottom - stripTop;
         // Under the comment bar the reel may not have grown into its room yet: no strip this frame.
         if (opened && height < 0) height = 0;
         if (stripTop >= 0 && height <= 0 && !opened) {
@@ -366,9 +393,8 @@ final class ReelsBlur {
             height = Math.max(1, height + Math.round((stripScale - 1f) * FEATHER_DP * density));
         }
         int pagerLeft = location[0];
-        int pagerBottom = location[1] + pager.getHeight();
         // Under the comment bar the caption ends just above the field, lower than the frost starts.
-        int liftHeight = underBar && captionTop >= 0 ? Math.max(0, pagerBottom - captionTop) : height;
+        int liftHeight = underBar && captionTop >= 0 ? Math.max(0, listBottom - captionTop) : height;
         shadeFrom = underBar && captionTop >= 0 && height > 0
                 ? Math.min(1f, Math.max(0f, (height - liftHeight) / (float) height)) : 0f;
         int pagerTop = location[1];
@@ -380,8 +406,6 @@ final class ReelsBlur {
             ((View) pager.getParent()).getLocationInWindow(other);
             pagerTop = Math.min(pagerTop, other[1]);
         }
-        // The pages are the RecyclerView's children (ViewPager2's only child).
-        ViewGroup list = (ViewGroup) pager.getChildAt(0);
         int sheetTop = sheetTop();
         // Instagram's own shrink above the comments is still handed over to; only the card
         // (for sheets it leaves the reel full size under) is left out, a SurfaceView can't be cut
@@ -391,6 +415,7 @@ final class ReelsBlur {
         View shrunkPage = null;
         boolean shrunkPhotos = false;
         float shrunkBy = 0f;
+        boolean cards = false;
         holdNow.clear();
         boolean glassSeek = !plain && LiquidGlassNavBarPatch.REELS_GLASS_SEEK.get();
         boolean glassButtons = !plain && ReelButtonsGlass.supported() && LiquidGlassNavBarPatch.REELS_GLASS_BUTTONS.get();
@@ -409,7 +434,9 @@ final class ReelsBlur {
                     strips.put(video, strip);
                     video.getOverlay().add(strip);
                 }
-                float handoff = fill(video, page, pagerTop, fullScreen, cardTop);
+                boolean card = inCard(video, page);
+                cards |= card;
+                float handoff = fill(video, page, pagerTop, fullScreen, card ? -1 : cardTop, !card);
                 pageShrunkBy = handoff;
                 if (handoff > shrunkBy) {
                     shrunk = video;
@@ -451,7 +478,8 @@ final class ReelsBlur {
         // backdrop's, behind the clock too.
         // The band also stays for the start of the shrink, before the backdrop reaches behind the
         // clock: the status bar showed black for a frame as the comments opened and closed.
-        if (fullScreen && (shrunk == null || shrunkBy < KEEP_DURING_HANDOFF)) {
+        // A card doesn't reach the status bar: nothing of it goes on behind the clock.
+        if (fullScreen && !cards && (shrunk == null || shrunkBy < KEEP_DURING_HANDOFF)) {
             updateTopBand(pager, list, pagerLeft, pagerTop);
         } else if (topBand != null) {
             topBand.hide();
@@ -513,7 +541,7 @@ final class ReelsBlur {
         View infoHost = info != null && info.getParent() instanceof View && info.getParent() != page
                 ? (View) info.getParent() : null;
         View scrubber = scrubberId != 0 ? page.findViewById(scrubberId) : null;
-        View scrubberHost = scrubber != null ? pageLevel(scrubber, page) : null;
+        View scrubberHost = scrubber != null ? pageLevel(scrubber, page, tallHost(page)) : null;
         fade(infoHost, by);
         fade(scrubberHost, by);
     }
@@ -671,6 +699,21 @@ final class ReelsBlur {
     }
 
     /**
+     * Whether Instagram shows the reel as a card: on a wide screen (an unfolded phone) it keeps 9:16,
+     * with rounded corners and room all around it, instead of filling the page. Such a reel stays as
+     * Instagram has it: zoomed, the card only cut more of it off, and the video behind the status
+     * bar was wider than the card under it (#240).
+     */
+    private static boolean inCard(View video, View page) {
+        if (video.getWidth() >= page.getWidth()) return false;
+        for (ViewParent p = video.getParent(); p instanceof View && p != page; p = p.getParent()) {
+            View v = (View) p;
+            if (v.getClipToOutline() && v.getWidth() < page.getWidth()) return true;
+        }
+        return false;
+    }
+
+    /**
      * Full screen, as on iOS: Instagram fits a 9:16 reel into the page, which now runs on behind
      * the bar, so it got black bars above and below. Zoom it to fill the whole screen instead, from
      * behind the status bar down to the bottom edge, cropping its sides, as iOS does. The page
@@ -694,9 +737,10 @@ final class ReelsBlur {
      *
      * @param pagerTop where the pages rest, in window coordinates (the status bar's bottom)
      * @param sheetTop where an open sheet's top shows, in window coordinates, or -1 with none
+     * @param zoom     whether to zoom the reel: not one Instagram shows as a card (see {@link #inCard})
      * @return how far the small reel has taken over from the zoom (0: not at all, 1: wholly)
      */
-    private float fill(View video, View page, int pagerTop, boolean fullScreen, int sheetTop) {
+    private float fill(View video, View page, int pagerTop, boolean fullScreen, int sheetTop, boolean zoom) {
         filledPhotos = false;
         if (!(video instanceof ViewGroup)) return 0f;
         ViewGroup layout = (ViewGroup) video;
@@ -755,7 +799,7 @@ final class ReelsBlur {
             int h = layer.getHeight();
             float scale = 1f;
             float ty = 0f;
-            if (layer.getVisibility() != View.GONE && w > 0 && h > 0 && h / (float) w >= PORTRAIT_RATIO) {
+            if (zoom && layer.getVisibility() != View.GONE && w > 0 && h > 0 && h / (float) w >= PORTRAIT_RATIO) {
                 float want = screenH / (float) h;
                 if (want >= 1f && want <= maxScale) {
                     scale = want;
@@ -778,9 +822,9 @@ final class ReelsBlur {
                     // the comments opened, and the other way round as they closed.
                     float s = own[BASE_SCALE];
                     float left = 1f - Math.min(1f, (1f - s) / Math.max(0.05f, 1f - shrinkEnd));
-                    float zoom = 1f + (scale - 1f) * left;
+                    float zoomed = 1f + (scale - 1f) * left;
                     ty = own[BASE_TY] + s * ty * left;
-                    scale = s * zoom;
+                    scale = s * zoomed;
                 } else if (handoff > 0f && own != null) {
                     scale += (own[BASE_SCALE] - scale) * handoff;
                     ty += (own[BASE_TY] - ty) * handoff;
@@ -1042,7 +1086,7 @@ final class ReelsBlur {
         }
 
         View scrubber = scrubberId != 0 ? page.findViewById(scrubberId) : null;
-        View scrubberHost = scrubber != null ? pageLevel(scrubber, page) : null;
+        View scrubberHost = scrubber != null ? pageLevel(scrubber, page, tallHost(page)) : null;
         // While a page changes height (a reel opened under the comment bar grows into its room),
         // the seek bar's page-sized host can for a moment be the one holding the caption's host.
         // Moved, it lifted the caption twice, and Litho, counting that move, left the caption's
@@ -1078,12 +1122,27 @@ final class ReelsBlur {
             shifted.put(scrubberHost, Boolean.TRUE);
             undoLithoOffset(scrubber, scrubberHost, seekBy);
         }
+        liftButtons(page, infoHost, by);
         if (underBar && settling(page)) {
             holdStill(infoHost, 0);
             holdStill(scrubberHost, 0);
         }
         clipAtBar(infoHost);
         clipAtBar(scrubberHost);
+    }
+
+    /** Keeps the buttons beside a card in line with its caption, which was lifted by {@code by}. */
+    private void liftButtons(View page, View infoHost, int by) {
+        View buttons = buttonsId != 0 ? page.findViewById(buttonsId) : null;
+        if (buttons == null) return;
+        // On the reel itself, as on a phone, they're lifted with the caption.
+        View video = page.findViewById(videoId);
+        boolean beside = infoHost != null && !holds(infoHost, buttons) && video != null && inCard(video, page);
+        if (!beside && !shifted.containsKey(buttons)) return;
+        float want = beside ? -by : 0f;
+        if (buttons.getTranslationY() != want) buttons.setTranslationY(want);
+        if (beside) shifted.put(buttons, Boolean.TRUE);
+        else shifted.remove(buttons);
     }
 
     /** Whether HushGram lifts the reels' caption and seek bar as well (see {@link SharedLift}). */
@@ -1444,14 +1503,24 @@ final class ReelsBlur {
     }
 
     /**
-     * The ancestor of {@code view} sitting in a page-sized container (or the page), which can be
-     * moved up without being clipped. Null if there is none.
+     * How tall the containers are that hold a whole reel of {@code page}: as the page, or as the card
+     * it's in. A card is shorter than its page, so nothing in it was as tall: the seek bar's host
+     * was taken to be the whole card, which can't be moved, and the seek bar stayed under the bar (#240).
      */
-    private static View pageLevel(View view, View page) {
+    private int tallHost(View page) {
+        View video = page.findViewById(videoId);
+        return video != null && inCard(video, page) ? Math.min(video.getHeight(), page.getHeight()) : page.getHeight();
+    }
+
+    /**
+     * The ancestor of {@code view} sitting in a container at least {@code tall} (or the page), which
+     * can be moved up without being clipped. Null if there is none.
+     */
+    private static View pageLevel(View view, View page, int tall) {
         View v = view;
         while (v.getParent() instanceof View && v.getParent() != page) {
             View parent = (View) v.getParent();
-            if (parent.getHeight() >= page.getHeight()) return v;
+            if (parent.getHeight() >= tall) return v;
             v = parent;
         }
         return v.getParent() == page ? v : null;

@@ -77,6 +77,8 @@ final class ChatGlass {
     private static final long LOOK_MS = 200;
     /** Layout corrections in a row before giving up and leaving the chat alone. */
     private static final int MAX_CORRECTIONS = 8;
+    /** Of those, how many of one view under the header make it the one that doesn't settle. */
+    private static final int MAX_PUSHES = 3;
     /** Times Instagram may reset the list's padding in a row before the chat is left alone. */
     private static final int MAX_PADDING_FIGHTS = 12;
     /** Full blur: how often changes inside the rows (a GIF, typing dots) are recorded again at most. */
@@ -199,6 +201,11 @@ final class ChatGlass {
         private Session session;
         private long lookAt;
         private boolean failed, pending;
+        /** The chat the glass wouldn't settle in, if one (see {@link GiveUps}). */
+        private final GiveUps gaveUp = new GiveUps();
+        /** Times the glass threw in this window: it stays off here after a few. */
+        private int errors;
+        private static final int MAX_ERRORS = 3;
 
         Watcher(Activity activity, View decor) {
             this.activity = activity;
@@ -228,11 +235,23 @@ final class ChatGlass {
         }
 
         private void fail(Throwable t) {
+            Log.e(LiquidGlassNavBarPatch.TAG, "Chat glass failed, the chat is left as Instagram draws it", t);
+            Health.report(FEATURE, t);
+            Object chat = session != null ? session.list : null;
+            // The next chat may be fine. One that throws outside a chat, or again and again, isn't tried on.
+            if (chat != null && ++errors < MAX_ERRORS) {
+                giveUp();
+                return;
+            }
             failed = true;
             decor.getViewTreeObserver().removeOnPreDrawListener(this);
             decor.removeCallbacks(lookLater);
-            Log.e(LiquidGlassNavBarPatch.TAG, "Chat glass failed, the chat is left as Instagram draws it", t);
-            Health.report(FEATURE, t);
+            endQuietly();
+        }
+
+        /** Back to Instagram's layout in this chat, for now. */
+        private void giveUp() {
+            gaveUp.add(session.list, SystemClock.uptimeMillis());
             endQuietly();
         }
 
@@ -257,10 +276,9 @@ final class ChatGlass {
                 }
                 int r = session.frame();
                 if (r < 0) {
-                    // Couldn't be settled: back to Instagram's layout, and no new try for this window.
-                    failed = true;
-                    decor.getViewTreeObserver().removeOnPreDrawListener(this);
-                    endQuietly();
+                    // Couldn't be settled: back to Instagram's layout. Chats share a window with the
+                    // ones opened after them, so only this one is left alone (#223).
+                    giveUp();
                     return false;
                 }
                 return r == 0;
@@ -300,9 +318,13 @@ final class ChatGlass {
             boolean compose = false;
             if (!(l instanceof ViewGroup) || !l.isShown() || l.getWidth() == 0) {
                 l = composeList != 0 ? decor.findViewById(composeList) : null;
-                if (!(l instanceof ViewGroup) || !l.isShown() || l.getWidth() == 0) return false;
+                if (!(l instanceof ViewGroup) || !l.isShown() || l.getWidth() == 0) {
+                    gaveUp.none();
+                    return false;
+                }
                 compose = true;
             }
+            if (!gaveUp.mayTry(l, lookAt)) return false;
             View h = decor.findViewById(header);
             if (h == null || !h.isShown() || h.getHeight() == 0) return false;
             View c = null;
@@ -359,6 +381,8 @@ final class ChatGlass {
         /** For pushed views: where it was before the last push, and whether pushing does nothing. */
         int movedFrom = Integer.MIN_VALUE;
         boolean stuck;
+        /** How often it was pushed since the layout last settled. */
+        int moves;
 
         Edge(View view, boolean top) {
             this.view = view;
@@ -947,6 +971,10 @@ final class ChatGlass {
 
             if (changed) {
                 if (++corrections > MAX_CORRECTIONS) {
+                    if (letPushedBe()) {
+                        corrections = 0;
+                        return 1;
+                    }
                     Log.w(LiquidGlassNavBarPatch.TAG, "Chat glass: the chat wouldn't settle, left as it was");
                     return -1;
                 }
@@ -955,7 +983,7 @@ final class ChatGlass {
             }
             if (compose) {
                 if (settled < 3 && ++settled == 3) {
-                    corrections = 0;
+                    calm();
                     clearFills(topBar, topBar.getWidth(), 0);
                     clearFills(bottomBar, bottomBar.getWidth(), 0);
                 }
@@ -1021,13 +1049,19 @@ final class ChatGlass {
             }
             // Moves that follow a settled layout (the keyboard, a growing text field) start the count again.
             if (settled < 3 && ++settled == 3) {
-                corrections = 0;
+                calm();
                 paddingFights = 0;
                 // Instagram may have put a fill back without the bar's size changing.
                 clearFills(topBar, topBar.getWidth(), 0);
                 clearFills(bottomBar, bottomBar.getWidth(), 0);
             }
             return 0;
+        }
+
+        /** The layout held still for a few frames: what it took to get there no longer counts. */
+        private void calm() {
+            corrections = 0;
+            for (Edge e : pushed) e.moves = 0;
         }
 
         private void startFlip() {
@@ -1140,7 +1174,10 @@ final class ChatGlass {
                         continue;
                     }
                     e.sync();
-                    c.getLocationInWindow(a);
+                    // Where it sits, not where it is drawn: one that pops in at a growing size is drawn
+                    // somewhere else on every frame, and pushing it after that never settled (#223).
+                    g.getLocationInWindow(a);
+                    a[1] += Math.round(c.getTop() + c.getTranslationY()) - g.getScrollY();
                     if (e.current() != e.base && a[1] == e.movedFrom) {
                         // Its layout doesn't follow the margin: leave it where Instagram puts it.
                         e.stuck = true;
@@ -1152,6 +1189,7 @@ final class ChatGlass {
                                 : e.current();
                         if (m != e.current()) {
                             e.movedFrom = a[1];
+                            e.moves++;
                             changed |= e.apply(m);
                         }
                     }
@@ -1159,6 +1197,23 @@ final class ChatGlass {
                 }
             }
             return changed;
+        }
+
+        /**
+         * What's pushed below the header keeps moving: whatever was pushed since things last held still
+         * stays where Instagram has it, rather than the whole chat losing its glass.
+         * @return whether there was any
+         */
+        private boolean letPushedBe() {
+            boolean any = false;
+            for (Edge e : pushed) {
+                if (e.stuck || e.moves < MAX_PUSHES) continue;
+                e.stuck = true;
+                any = true;
+                e.apply(e.base);
+                note("Chat glass: a view under the header keeps moving, left where it was");
+            }
+            return any;
         }
 
         private Edge pushedEdge(View v) {
