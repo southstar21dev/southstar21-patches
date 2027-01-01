@@ -62,7 +62,7 @@ class TranslationsTest {
         val all = readLanguages(File(root, "i18n"))
         assertTrue(all.size >= 34)
         val apps = File(root, "extensions").listFiles()!!.filter { File(it, "build.gradle.kts").isFile && it.name != "shared" }
-        assertEquals(6, apps.size)
+        assertEquals(7, apps.size)
         for (app in apps) {
             // The same folders the app's build hands to the task.
             val folders = Regex("""code\.from\((.*)\)""").find(File(app, "build.gradle.kts").readText())!!.groupValues[1]

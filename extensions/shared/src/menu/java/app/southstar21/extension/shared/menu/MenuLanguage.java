@@ -5,7 +5,7 @@ import android.content.Context;
 import app.southstar21.extension.shared.settings.Tr;
 
 /** The menu's language: the phone's (the default), the app's, or one picked in the menu. A reset leaves it. */
-final class MenuLanguage {
+public final class MenuLanguage {
     private static final String KEY = "menu_language";
 
     private MenuLanguage() {
@@ -22,7 +22,7 @@ final class MenuLanguage {
         apply(app, context);
     }
 
-    static void apply(MenuApp app, Context context) {
+    public static void apply(MenuApp app, Context context) {
         try {
             Tr.use(context, choice(app, context));
         } catch (Throwable ignored) {

@@ -10,6 +10,8 @@ Every patch with its settings and how it works. For what the patches are and how
 
 **Instagram with HushGram or Piko:** both can be patched in together, but a few of their settings overlap with these patches (HushGram's Glass tab bar and our navigation bar, for one). **Compatibility** in the patches menu lists the ones you have on, and for each one you pick whose to keep, yours or these. Turning one on in HushGram's settings shows a warning, and you can keep it or turn it straight back off. Where HushGram or Piko takes over something these patches would change, like the tab bar, the share menu, the font or the accent color, ours stands down and the page says so. HushGram 0.0.27 is tested on Instagram 460. Piko 3.13.0 supports Instagram 458 and these patches 460, so no version works with both right now: on 460 only two of Piko's patches apply.
 
+**Chrome** is part of the system on most phones, so a patched one can't take its place. Turn on **Expert mode** in Morphe Manager, patch with Morphe Patches ticked too and pick only its **Clone app** next to the bar: that makes a second Chrome beside the original. It has its own tabs, history and bookmarks. Google doesn't let a patched Chrome sign in. [Sign in with MicroG](#sign-in-with-microg-chrome) is an optional patch for that, not yet tried with a real account. More in [Chrome's section](#liquid-glass-navigation-bar-chrome).
+
 **Reddit, X and YouTube with other patches:** [their sections](#the-bar-in-reddit-x-youtube-and-pinterest) say how the bar gets along with Morphe Patches, bin0culars and Piko.
 
 ## Patches
@@ -493,6 +495,37 @@ Glass bends what's behind it on Android 13 and newer. Android 12 gets the blur w
 
 - **Where to set it up:** the southstar21 Patches card in Pinterest's settings, or hold Home.
 - **Which tabs:** the ones Pinterest gives your account, which aren't the same for everyone.
+
+### Liquid Glass navigation bar (Chrome)
+
+A floating bar for Chrome 159.0.8154.112, on Android 12L or newer, as [Liquid Glass or Solid, with the same garages](#the-bar-in-reddit-x-youtube-and-pinterest) as there. Chrome has no bar at the bottom, so this one holds buttons: **Back, Forward, New tab, Tabs** and **Menu**. Each does what Chrome's own does, and Tabs shows Chrome's own icon with the number of tabs. The address bar stays where you have it, at the top or at the bottom.
+
+- **How to install it:** with *Clone app* from Morphe Patches, as a second Chrome. See [the top of this page](#signing-in-versions-and-other-patches).
+- **Where to set it up:** hold Menu in the bar, or open the southstar21 Patches card at the top of Chrome's settings. Holding Tabs does what holding Chrome's own button does.
+- **Pages run on behind the bar**, down to the edge of the screen, on Chrome's own pages too. Scrolling down shrinks the bar, scrolling back up a little brings it back to its size. At the end of a page it slides away, so the last lines are free.
+- **A site's own buttons at the bottom.** If a site has a bar or a banner fixed there, ours slides away while you scroll down and stands under theirs when it comes back. A page that doesn't scroll ends above the bar. On a page that does, the bar only notices the site's buttons once you scroll, so until then it can be in front of them: scroll a little. See-through ones can go unnoticed, but they are free at the end of the page.
+- **Out of the way** while you type an address, search in a page, look at your tabs or watch a video in full screen, and while the keyboard is open.
+- **Incognito** has a dark bar that shows nothing of the page behind it, and it slides away whenever you scroll down.
+- **Buttons only.** There is no open tab, so there is no selection and no lens: the button you press gives a little instead. The garages leave out what is about those, and there is no Material 3 Expressive here: its bars are made around the open tab.
+- **Only this version.** Chrome gets a new version every few weeks, and the bar needs the one it was made for. Don't stay on an old one for long: updates also fix security holes.
+
+<details>
+<summary>How it works</summary>
+
+Chrome draws web pages into a surface of their own, outside its views, where the bar can't see them. So while something of the bar shows what's behind it, a copy of the strip under it is made with `PixelCopy`, at a quarter of the size: about every other frame while the page moves, twice a second while it doesn't. It stays in memory, is written over by the next one and is never saved or sent. In incognito, and on pages Android doesn't allow screenshots of, nothing is copied. The same copies show whether something stays at the bottom while the page scrolls. How far a page is scrolled, and how long it is, Chrome tells its own views, and the bar listens along. Where a page needs room, it comes from Chrome's own stack of bottom controls, in the place it has for a bar of its own. Pages made for screens without edges get the height of the bar added to their safe area instead.
+
+</details>
+
+### Sign in with MicroG (Chrome)
+
+Lets a patched Chrome 159.0.8154.112 use the Google accounts in Morphe's MicroG, the same one patched YouTube and YouTube Music sign in with. It's off by default and works with or without the bar.
+
+- **Before you start:** install Morphe's MicroG (`app.morphe.android.gms`) if you don't have it yet. Chrome uses that one, no second one is needed.
+- **Without MicroG** Chrome works as before. *Add account to device* then only says that MicroG is missing. Nothing is downloaded.
+- **Only Morphe's MicroG.** Before each list of accounts and each token, the certificate of the installed MicroG is compared with Morphe's. Another app under the same name is turned away.
+- **Only accounts.** The list of accounts, adding one, what an account may do and its tokens go to MicroG. Safe Browsing, location, casting and everything else ask Google Play services, with Chrome's own check of them.
+- **What Google sees:** MicroG presents this Chrome as the original one. Google may refuse that or ask you to confirm it's you. Try it with an account you can do without first.
+- **What doesn't work with it:** Google Password Manager and passkeys. MicroG has no such services. Signing in again from Chrome's *Verify it's you* doesn't go through MicroG either: remove the account in MicroG and add it again.
 
 ## Settings menu
 

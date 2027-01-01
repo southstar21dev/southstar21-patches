@@ -22,7 +22,7 @@ public final class TestPreferences implements SharedPreferences {
     static class TestApp extends BarApp {
         final char letter;
         final String name;
-        boolean yields;
+        boolean yields, expressive = true;
 
         TestApp(char letter, String name) {
             this.letter = letter;
@@ -42,6 +42,11 @@ public final class TestPreferences implements SharedPreferences {
         @Override
         public java.util.List<BarTab> previewTabs(android.app.Activity activity) {
             return new java.util.ArrayList<>();
+        }
+
+        @Override
+        public boolean expressive() {
+            return expressive;
         }
 
         @Override

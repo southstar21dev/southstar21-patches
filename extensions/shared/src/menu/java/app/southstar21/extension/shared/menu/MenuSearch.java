@@ -105,7 +105,8 @@ final class MenuSearch {
         List<Hit> hits = new ArrayList<>();
         java.util.Set<String> seen = new java.util.HashSet<>();
         String own = "Menu";
-        hits.add(new Hit(STYLE_KEY, "tabs", MenuHome.STYLE, "Solid, Liquid Glass or Material 3 Expressive.", MenuPages.BAR,
+        hits.add(new Hit(STYLE_KEY, "tabs", MenuHome.STYLE, BarMenu.has(BarMenu.EXPRESSIVE)
+                ? "Solid, Liquid Glass or Material 3 Expressive." : "Solid or Liquid Glass.", MenuPages.BAR,
                 () -> home(STYLE_KEY)));
         // The style is the row above; what it's stored as isn't a setting to anyone.
         seen.add(BarSettings.SOLID.key);

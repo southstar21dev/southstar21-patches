@@ -31,7 +31,12 @@ public final class BarMenu {
 
     /** The style that is picked. */
     public static int style() {
-        return !BarSettings.SOLID.get() ? GLASS : BarSettings.EXPRESSIVE.get() ? EXPRESSIVE : SOLID;
+        return !BarSettings.SOLID.get() ? GLASS : BarSettings.expressiveChosen() ? EXPRESSIVE : SOLID;
+    }
+
+    /** Whether the app has {@code style} ({@link BarApp#expressive}). */
+    public static boolean has(int style) {
+        return style != EXPRESSIVE || BarKit.app().expressive();
     }
 
     /** Picks one; the live bar follows at once. */
@@ -40,7 +45,7 @@ public final class BarMenu {
     }
 
     /**
-     * The three styles as small real bars with their names, each as it is set up now. A tap picks one.
+     * The app's styles as small real bars with their names, each as it is set up now. A tap picks one.
      *
      * @param picked runs after a tap picked another
      */
@@ -53,8 +58,9 @@ public final class BarMenu {
         Fluid.Palette pal = BarKit.palette(activity);
         float density = activity.getResources().getDisplayMetrics().density;
         LinearLayout row = new LinearLayout(activity);
-        GarageTile[] tiles = new GarageTile[STYLES.length];
-        TextView[] names = new TextView[STYLES.length];
+        int count = has(EXPRESSIVE) ? STYLES.length : EXPRESSIVE;
+        GarageTile[] tiles = new GarageTile[count];
+        TextView[] names = new TextView[count];
         Runnable show = () -> {
             int now = style();
             for (int i = 0; i < tiles.length; i++) {
@@ -64,7 +70,7 @@ public final class BarMenu {
                 names[i].setTypeface(i == now ? Fluid.BOLD : Fluid.MEDIUM);
             }
         };
-        for (int i = 0; i < STYLES.length; i++) {
+        for (int i = 0; i < count; i++) {
             int style = i;
             LinearLayout one = new LinearLayout(activity);
             one.setOrientation(LinearLayout.VERTICAL);

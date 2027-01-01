@@ -1,0 +1,6 @@
+# Optional hooks expected on Chrome 159.0.8154.112 (version code 815411204): one `<patch>/<hook>: ok|missing` per line.
+# Checked by .github/scripts/check_hooks.sh in the verify workflow.
+Liquid Glass navigation bar/row in the settings: ok
+Liquid Glass navigation bar/Chrome's own bottom bar: ok
+Liquid Glass navigation bar/pages in one layer: ok
+Sign in with MicroG/Android's list of accounts: ok

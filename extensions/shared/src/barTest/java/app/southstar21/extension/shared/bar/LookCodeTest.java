@@ -312,7 +312,7 @@ public class LookCodeTest {
 
     @Test
     public void everyAppHasItsOwnCodesAndTurnsDownTheOthers() throws Exception {
-        String[] names = {"Reddit", "X", "YouTube", "Pinterest", "YouTube Music"};
+        String[] names = {"Reddit", "X", "YouTube", "Pinterest", "YouTube Music", "Chrome"};
         for (boolean expressive : new boolean[]{false, true}) {
             for (int a = 0; a < LookCode.APPS.length(); a++) {
                 LookCode mine = new LookCode(LookCode.APPS.charAt(a), expressive);

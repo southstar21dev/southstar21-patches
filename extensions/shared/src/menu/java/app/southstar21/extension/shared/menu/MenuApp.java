@@ -25,6 +25,11 @@ public class MenuApp {
         this.version = version == null || version.isEmpty() ? "" : version.startsWith("v") ? version : "v" + version;
     }
 
+    /** Whether the bar takes the place of one the app has. Chrome has none. */
+    public boolean hasOwnBar() {
+        return true;
+    }
+
     /** The app's name as its users know it. */
     public final String name() {
         return bar.name();

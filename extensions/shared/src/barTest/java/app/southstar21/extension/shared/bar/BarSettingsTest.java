@@ -186,6 +186,30 @@ public class BarSettingsTest {
     }
 
     @Test
+    public void anAppWithoutExpressiveNeverShowsIt() {
+        BarMenu.pick(BarMenu.EXPRESSIVE);
+        app.expressive = false;
+        BarKit.refresh();
+        assertFalse(BarMenu.has(BarMenu.EXPRESSIVE));
+        assertEquals(ExpressiveLayout.NONE, BarStyle.get().expressive);
+        // At its next start: what everybody begins with, not the solid bar Expressive was stored beside.
+        BarSettings.dropExpressive();
+        assertEquals(BarMenu.GLASS, BarMenu.style());
+        assertFalse(BarSettings.SOLID.get());
+        BarMenu.pick(BarMenu.SOLID);
+        BarSettings.dropExpressive();
+        assertEquals(BarMenu.SOLID, BarMenu.style());
+    }
+
+    @Test
+    public void theOthersKeepExpressive() {
+        BarMenu.pick(BarMenu.EXPRESSIVE);
+        BarSettings.dropExpressive();
+        assertEquals(BarMenu.EXPRESSIVE, BarMenu.style());
+        assertTrue(BarMenu.has(BarMenu.EXPRESSIVE));
+    }
+
+    @Test
     public void badgesStayShort() {
         assertEquals("", BarTab.badgeText(BarTab.DOT));
         assertEquals("", BarTab.badgeText(0));

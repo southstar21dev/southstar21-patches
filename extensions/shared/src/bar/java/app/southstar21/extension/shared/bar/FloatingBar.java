@@ -276,6 +276,14 @@ public final class FloatingBar {
     }
 
     /**
+     * How much of that blur shows, 1 as it is to begin with to 0 for none, every frame if need be: for an app
+     * whose page has something at the very bottom that has to be readable once the bar is {@link #setAway}.
+     */
+    public void setEdgeAmount(float amount) {
+        if (attached) controller.setEdgeAmount(amount);
+    }
+
+    /**
      * The same blur at the screen's top, behind the status bar, for an app whose pages go on up there: from
      * {@code statusBar} px, that one's height, and a little below, fading out downwards. 0 for none, as it is
      * to begin with. It follows the switches of the one at the bottom; where that is off the page only fades to

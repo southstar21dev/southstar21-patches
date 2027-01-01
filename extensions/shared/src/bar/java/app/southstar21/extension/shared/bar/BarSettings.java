@@ -87,7 +87,7 @@ public final class BarSettings {
 
     /** Whether the bar is one of the Expressive ones. */
     public static boolean expressiveChosen() {
-        return SOLID.get() && EXPRESSIVE.get();
+        return SOLID.get() && EXPRESSIVE.get() && BarKit.app().expressive();
     }
 
     /** False for the docked bar, which pages always end above. */
@@ -95,7 +95,12 @@ public final class BarSettings {
         return !expressiveChosen() || EXPRESSIVE_BAR.get() + 1 != ExpressiveLayout.DOCKED;
     }
 
-    /** Picks one of the three styles. */
+    /** Whoever had Expressive picked in an app that no longer has it gets the style everybody starts with. */
+    static void dropExpressive() {
+        if (EXPRESSIVE.get() && !BarKit.app().expressive()) pickStyle(false, false);
+    }
+
+    /** Picks one of the styles. */
     public static void pickStyle(boolean solid, boolean expressive) {
         if (EXPRESSIVE.get() != expressive) EXPRESSIVE.set(expressive);
         if (SOLID.get() != solid) SOLID.set(solid);

@@ -239,7 +239,8 @@ final class BarPreview extends FrameLayout implements GarageStage {
     @Override
     public void selectTab(float place) {
         if (twin != null) twin.selectTab(place);
-        if (bar.getChildCount() > 0) select(bar.getChildAt(demoTab(Math.round(place * (TABS - 1)))));
+        // Buttons have no selection to act anything out with.
+        if (bar.getChildCount() > 0 && !bar.buttonsOnly()) select(bar.getChildAt(demoTab(Math.round(place * (TABS - 1)))));
     }
 
     void selectDemo(int index) {
@@ -489,7 +490,7 @@ final class BarPreview extends FrameLayout implements GarageStage {
     @Override
     public void glide(boolean on) {
         if (twin != null) twin.glide(on);
-        if (gliding == on) return;
+        if (gliding == on || bar.buttonsOnly()) return;
         gliding = on;
         stir();
         if (on) {

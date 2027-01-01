@@ -1,5 +1,7 @@
 package app.southstar21.extension.shared.bar;
 
+import java.util.List;
+
 /** One tab, as the app hands it over. Doesn't change: hand over a new list for new tabs or badges. */
 public final class BarTab {
     /** {@link #badge}: a dot without a number. */
@@ -52,6 +54,12 @@ public final class BarTab {
     /** A button in the bar rather than a tab: tapped, the selection stays where it is. */
     public BarTab button() {
         return new BarTab(id, label, icon, badge, progress, false, spoken);
+    }
+
+    /** Whether none of {@code tabs} can ever be the open one. */
+    static boolean areButtons(List<BarTab> tabs) {
+        for (BarTab tab : tabs) if (tab.opens) return false;
+        return !tabs.isEmpty();
     }
 
     /** What a badge says: "" for a dot, at most three characters. */

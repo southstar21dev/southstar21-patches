@@ -210,7 +210,7 @@ final class BarStyle {
         refraction = i(BarSettings.REFRACTION) / 100f;
         opacity = i(OPACITY) / 100f;
         // The live bar only: glass standing down (see BarApp#glassYields) becomes the plain solid bar.
-        expressive = b(BarSettings.SOLID) && b(BarSettings.EXPRESSIVE)
+        expressive = b(BarSettings.SOLID) && b(BarSettings.EXPRESSIVE) && BarKit.app().expressive()
                 ? choice(BarSettings.EXPRESSIVE_BAR) + 1 : ExpressiveLayout.NONE;
         expressiveColors = choice(BarSettings.EXPRESSIVE_COLORS);
         Integer seed = overrides != null ? overrides.get(BarSettings.EXPRESSIVE_COLORS.customKey()) : null;

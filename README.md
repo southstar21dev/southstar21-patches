@@ -24,7 +24,7 @@
   <!-- APP_BADGES_END -->
 </p>
 
-Patches for six Android apps, applied with [Morphe](https://morphe.software). Every app gets a floating bar and a menu of its own to tune it. Instagram and YouTube Music get a lot more.
+Patches for seven Android apps, applied with [Morphe](https://morphe.software). Every app gets a floating bar and a menu of its own to tune it. Instagram and YouTube Music get a lot more.
 
 ## Pick your app
 
@@ -41,9 +41,11 @@ Patches for six Android apps, applied with [Morphe](https://morphe.software). Ev
   </tr>
 </table>
 
+**Chrome** is the newest one: a floating bar with Back, Forward, New tab, Tabs and Menu, in Liquid Glass or Solid. It runs as a second Chrome beside the original, so [read how to install it](docs/guide.md#liquid-glass-navigation-bar-chrome) first.
+
 ## Three styles
 
-In all six apps. In YouTube Music the mini player follows the bar.
+In every app, except that Chrome only has the first two. In YouTube Music the mini player follows the bar.
 
 <table>
   <tr>

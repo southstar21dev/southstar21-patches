@@ -412,6 +412,10 @@ final class GlassLens extends View implements GlassTouchRouter.Lens {
         dragTarget = null;
         pressedTab = tabAt(localX);
         returnAt = 0;
+        if (buttonsOnly()) {
+            pressButton(pressedTab, true);
+            return;
+        }
         press.target = 1f;
         foldedPress = folded();
         if (foldedPress && expressive == ExpressiveLayout.NONE) {
@@ -456,6 +460,7 @@ final class GlassLens extends View implements GlassTouchRouter.Lens {
     }
 
     private boolean shouldStartDragNow(float downLocalX, float localX) {
+        if (buttonsOnly()) return !onButton(pressedTab, localX);
         if (foldedPress && expressive == ExpressiveLayout.NONE) return false;
         return Math.abs(localX - downLocalX) > touchSlop;
     }
@@ -474,6 +479,11 @@ final class GlassLens extends View implements GlassTouchRouter.Lens {
         dragging = true;
         // A drag along the bar is not a content scroll. Bring a hiding bar back.
         if (hide.target != 0f) hide.target = 0f;
+        if (buttonsOnly()) {
+            // Slid off the button: it lets go, and lifting presses none.
+            pressButton(pressedTab, false);
+            return;
+        }
         if (expressive != ExpressiveLayout.NONE) minimize.target = 0f;
         if (southstar21) {
             x.target = clampX(dragAnchor + localX);
@@ -508,6 +518,10 @@ final class GlassLens extends View implements GlassTouchRouter.Lens {
     }
 
     private void endDragNow(float localX) {
+        if (buttonsOnly()) {
+            release();
+            return;
+        }
         if (southstar21) {
             // Snap to the tab nearest the drop and open it once the drop has nearly arrived, so
             // The app's page switch doesn't stutter the drop on its way. The last crossing
@@ -552,6 +566,10 @@ final class GlassLens extends View implements GlassTouchRouter.Lens {
         if (!dragging && pressedTab != null && pressedTab == lastSelected) expand();
         tracking = false;
         dragging = false;
+        if (buttonsOnly()) {
+            pressButton(pressedTab, false);
+            return;
+        }
         if (southstar21) {
             // Stays swollen until it arrives, then deflates (see step()). If the press didn't
             // select anything, it goes back after a short grace, which a tap's selection beats.
@@ -624,6 +642,28 @@ final class GlassLens extends View implements GlassTouchRouter.Lens {
         return tab instanceof BarView.Tab && !((BarView.Tab) tab).model.opens;
     }
 
+    /** A bar with no tab at all: nothing for a selection to rest on, so the pressed button gives instead. */
+    private boolean buttonsOnly() {
+        return bar instanceof BarView && ((BarView) bar).buttonsOnly();
+    }
+
+    /** No wider than the bar is high, whose edge the light under a button then never reaches. */
+    private void pressButton(View button, boolean down) {
+        if (button instanceof BarView.Tab) {
+            ((BarView.Tab) button).give.press(down, pill.height() / Math.max(0.1f, button.getScaleY()));
+        }
+    }
+
+    /** Whether a finger at {@code lensX} is still on {@code button}, give or take its wobble. */
+    private boolean onButton(View button, float lensX) {
+        if (button == null) return false;
+        float reach = button.getWidth() / 2f * button.getScaleX() * spreadAside() + touchSlop;
+        // Where it is drawn: the Expressive bars move theirs about.
+        float middle = button.getX() + bar.getLeft() - getLeft() + button.getPivotX()
+                + (button.getWidth() / 2f - button.getPivotX()) * button.getScaleX();
+        return Math.abs(lensX - middle) <= reach;
+    }
+
     private void openButton(View button) {
         returnAt = 0;
         if (lastSelected != null) x.target = centerOf(lastSelected);
@@ -640,6 +680,8 @@ final class GlassLens extends View implements GlassTouchRouter.Lens {
     }
 
     private boolean canFold() {
+        // A bar of buttons only has no open tab to fold to.
+        if (lastSelected == null) return false;
         if (expressive == ExpressiveLayout.NONE) return glass.folds() && !scrollHides();
         return expressive != ExpressiveLayout.DOCKED && !scrollHides();
     }
@@ -946,8 +988,18 @@ final class GlassLens extends View implements GlassTouchRouter.Lens {
         return hideSteppedAt == 0 ? 1f / 120f : Math.min((now - hideSteppedAt) / 1e9f, 1f / 30f);
     }
 
-    /** The drop isn't drawn (no tab yet, or the pill isn't measured). Hide still has to finish. */
+    /**
+     * The drop isn't drawn (no tab yet, a bar of buttons only, or the pill isn't measured). Shrink and Hide
+     * still have to finish.
+     */
     private void stepHideWhileUndrawn() {
+        if (!minimize.isAtRest() && Float.isNaN(driven)) {
+            long now = System.nanoTime();
+            minimize.step(lastFrame == 0 ? 1f / 120f : Math.min((now - lastFrame) / 1e9f, 1f / 30f));
+            lastFrame = now;
+            // The bar takes it over before the next frame (see sync).
+            postInvalidateOnAnimation();
+        }
         if (hide.isAtRest()) return;
         stepHide(hideDt());
         applyScrollHide();
@@ -1710,7 +1762,7 @@ final class GlassLens extends View implements GlassTouchRouter.Lens {
     @Override
     protected void onDraw(Canvas canvas) {
         // The drop isn't drawn with no tab selected. Hide still has to finish its spring.
-        if (bar.getVisibility() != VISIBLE || lastSelected == null && !tracking) {
+        if (bar.getVisibility() != VISIBLE || lastSelected == null && (!tracking || buttonsOnly())) {
             clearRestingCapsule();
             stepHideWhileUndrawn();
             return;

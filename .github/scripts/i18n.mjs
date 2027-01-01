@@ -53,6 +53,7 @@ export const SOURCES = [
     // The bar kit and the menu the other apps share, and what each adds to them.
     'extensions/shared/src/bar/java/app/southstar21/extension/shared/bar',
     'extensions/shared/src/menu/java/app/southstar21/extension/shared/menu',
+    app('chrome'),
     app('pinterest'),
     app('reddit'),
     app('x'),
@@ -295,7 +296,7 @@ export function placeholders(s) {
 }
 
 /** Names that stay exactly as they are in every language. */
-export const NAMES = ['Liquid Glass', 'HushGram', 'Piko', 'Instagram', 'YouTube Music', 'YouTube', 'Pinterest', 'Reddit', 'X',
+export const NAMES = ['Liquid Glass', 'HushGram', 'Piko', 'Instagram', 'YouTube Music', 'YouTube', 'Pinterest', 'Reddit', 'X', 'Chrome',
     'Morphe', 'GitHub', 'Google', 'Android', 'iOS', 'Material', 'southstar21', 'Navigation Bar'];
 
 /** Whether {@code text} has {@code name}. X only as a word of its own: EXTRA isn't the app. */
