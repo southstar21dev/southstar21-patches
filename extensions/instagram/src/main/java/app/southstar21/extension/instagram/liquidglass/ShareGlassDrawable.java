@@ -272,8 +272,9 @@ final class ShareGlassDrawable extends Drawable {
             right = w;
             bottom = h;
         }
-        int nw = Math.max(1, (int) Math.ceil((right - left) * SCALE));
-        int nh = Math.max(1, (int) Math.ceil((bottom - top) * SCALE));
+        int nw = pixels(right - left);
+        int nh = pixels(bottom - top);
+        float sx = nw / (right - left), sy = nh / (bottom - top);
 
         boolean again = samePlace && backdrop.hasDisplayList()
                 && backdrop.getWidth() == nw && backdrop.getHeight() == nh;
@@ -283,7 +284,7 @@ final class ShareGlassDrawable extends Drawable {
             RecordingCanvas rc = backdrop.beginRecording(nw, nh);
             loop.begin();
             try {
-                rc.scale(SCALE, SCALE);
+                rc.scale(sx, sy);
                 rc.translate(-left, -top);
                 recordBelow(rc, left, top, right, bottom);
                 rc.drawColor(dark ? Color.BLACK : Color.WHITE, PorterDuff.Mode.DST_OVER);
@@ -324,7 +325,7 @@ final class ShareGlassDrawable extends Drawable {
         try {
             int save = sc.save();
             sc.translate(left, top);
-            sc.scale(1f / SCALE, 1f / SCALE);
+            sc.scale(1f / sx, 1f / sy);
             sc.drawRenderNode(backdrop);
             sc.restoreToCount(save);
 
@@ -336,6 +337,16 @@ final class ShareGlassDrawable extends Drawable {
             sheet.endRecording();
         }
         drawnH = h;
+    }
+
+    /**
+     * How many pixels {@code length} is recorded at: about {@link #SCALE} of it, in whole pixels
+     * the recording is then fitted to. At exactly SCALE the last row was only partly covered at
+     * some heights of the sheet. It came out black there, and the blur stretched it over the bottom
+     * of the sheet, which flickered as the sheet moved (issue #250).
+     */
+    static int pixels(float length) {
+        return Math.max(1, (int) Math.ceil(length * SCALE));
     }
 
     private void drawSheenAndRim(Canvas c, int w, int h, float r) {
@@ -488,7 +499,8 @@ final class ShareGlassDrawable extends Drawable {
      * Background of the bottom action row. The row stays at the bottom of the screen while the
      * sheet is half open, over the recipients. It shows the sheet's own glass again, exactly
      * where it lies under the row (so there is no seam), and fades in over its top edge, so the
-     * people scrolling under the row soften away instead of being cut off.
+     * people scrolling under the row soften away instead of being cut off. Pulled up to full
+     * height the list ends at the row: see {@link #covers}.
      */
     static final class Band extends Drawable {
         private static final float FADE_DP = 22f;
@@ -508,6 +520,18 @@ final class ShareGlassDrawable extends Drawable {
             this.glass = glass;
             this.density = density;
             maskPaint.setBlendMode(BlendMode.DST_IN);
+        }
+
+        /**
+         * Whether the row, where it rests in the full height sheet, covers all of {@code list}'s
+         * bottom padding, so what's drawn in there comes out from under the row nowhere.
+         */
+        boolean covers(View list) {
+            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S || !view.isShown() || list.getPaddingBottom() <= 0
+                    || !offsetIn(list, sheetHost, off)) return false;
+            float paddingTop = off[1] + list.getHeight() - list.getPaddingBottom();
+            return offsetIn(view, sheetHost, off) && off[1] - view.getTranslationY() <= paddingTop + 1f
+                    && off[1] - view.getTranslationY() + view.getHeight() >= paddingTop + list.getPaddingBottom() - 1f;
         }
 
         /** {@code v}'s top left in {@code ancestor}'s coordinates, or false if it isn't inside it. */
@@ -586,11 +610,19 @@ final class ShareGlassDrawable extends Drawable {
         private final View sheet;
         private final int[] containerLoc = new int[2];
         private final int[] sheetLoc = new int[2];
+        private int from = Integer.MAX_VALUE;
 
         Strip(ShareGlassDrawable glass, View container, View sheet) {
             this.glass = glass;
             this.container = container;
             this.sheet = sheet;
+        }
+
+        /** Draws the glass from {@code y} in the window down, where the container ends lower than that. */
+        void from(int y) {
+            if (from == y) return;
+            from = y;
+            invalidateSelf();
         }
 
         @Override
@@ -602,7 +634,7 @@ final class ShareGlassDrawable extends Drawable {
             Rect b = getBounds();
             container.getLocationInWindow(containerLoc);
             sheet.getLocationInWindow(sheetLoc);
-            int top = Math.max(containerLoc[1] + container.getHeight(), sheetLoc[1]);
+            int top = Math.max(Math.min(containerLoc[1] + container.getHeight(), from), sheetLoc[1]);
             if (top >= b.bottom) return;
             int save = canvas.save();
             canvas.clipRect(b.left, top, b.right, b.bottom);

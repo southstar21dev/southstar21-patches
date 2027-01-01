@@ -84,6 +84,8 @@ final class ReelsBlur {
     private final int buttonsId;
     /** The layer over each reel that holds the "2x speed" hint while a reel is held (see {@link #liftHint}). */
     private final int overlayId;
+    /** The reel's media, by which HushGram finds what it lifts (see {@link #hushGramBand}). */
+    private final int mediaId;
     /**
      * How far above the comment field the frost under it starts. Higher than above the pill on the
      * Reels tab: the comment bar is short, and a strip only as tall as it went from sharp to
@@ -257,6 +259,7 @@ final class ReelsBlur {
         sheetPanelId = res.getIdentifier("layout_container_bottom_sheet", "id", PKG);
         buttonsId = res.getIdentifier("clips_ufi_component", "id", PKG);
         overlayId = res.getIdentifier("clips_item_overlay_component", "id", PKG);
+        mediaId = res.getIdentifier("clips_media_component", "id", PKG);
         stripScale = GlassLook.reelsStrip();
     }
 
@@ -464,6 +467,7 @@ final class ReelsBlur {
             fadeReelUi(page, pageShrunkBy);
         }
         if (underBar) alignSeekTouch(list);
+        else raiseSeekTouch(list);
         keepMounted(holdNow);
         // A post of photos gets no backdrop: it's drawn from the video, which such a page hasn't
         // got, and as the video layout's background, which lies over the photos' pager: the
@@ -1107,7 +1111,7 @@ final class ReelsBlur {
         int max = Math.max(0, page.getHeight() - stripTop);
         int by = lowest == Integer.MIN_VALUE ? 0 : Math.min(max, Math.max(0, lowest - stripTop));
         if (infoHost != null && sharedLift) {
-            shareScroll(infoHost, info, page, by);
+            holdCaption(infoHost, by);
         } else if (infoHost != null) {
             if (infoHost.getScrollY() != by) infoHost.setScrollY(by);
             lifted.put(infoHost, Boolean.TRUE);
@@ -1150,15 +1154,59 @@ final class ReelsBlur {
     /** With {@link #sharedLift}: the scroll or lift written here last (px), by view. */
     private final WeakHashMap<View, Integer> ownLift = new WeakHashMap<>();
 
-    /** Scrolls {@code host} by what {@code info} in it still misses of {@code need} (see {@link SharedLift}). */
-    private void shareScroll(View host, View info, View page, int need) {
-        int now = host.getScrollY();
-        Integer kept = ownLift.get(host);
-        int ours = kept != null && kept == now ? now : 0;
-        int own = SharedLift.own(need, raisedBy(info, page), ours);
-        if (own != ours) host.setScrollY(own);
+    /**
+     * Too small a move to see, but HushGram leaves a view alone whose translation isn't its own.
+     * Exact as a float, so it can be told apart from any other.
+     */
+    private static final float NOT_THEIRS = 0.0078125f;
+
+    /**
+     * Scrolls the caption's {@code host} up by {@code need} and keeps HushGram's own lift off it.
+     * HushGram scrolls a host only as far as it has room above its rows, and moves it by the rest.
+     * Litho counts that move, as it would ours (see {@link #lift}): the author, the caption or both
+     * were left pushed down by it, cut off or out of sight, until the reel was laid out again (#246).
+     */
+    private void holdCaption(View host, int need) {
+        if (need <= 0) {
+            // Nothing asked of it here: HushGram may lift it, and only what was written here goes.
+            Integer kept = ownLift.remove(host);
+            if (kept != null && kept == host.getScrollY()) host.setScrollY(0);
+            if (host.getTranslationY() == NOT_THEIRS) host.setTranslationY(0f);
+            return;
+        }
+        long now = SystemClock.uptimeMillis();
+        float moved = host.getTranslationY();
+        if (moved != NOT_THEIRS) {
+            // Taken over from HushGram, which gets to a reel first while Instagram starts: the rows
+            // Litho placed until now may be, or end up, down by what it had moved the host.
+            if (moved < 0f) takenOver.put(host, new long[]{Math.round(-moved), now + TAKEOVER_MS});
+            host.setTranslationY(NOT_THEIRS);
+        }
+        long[] left = takenOver.get(host);
+        if (left != null) {
+            if (now < left[1]) raiseRows(host, left[0], 0);
+            else takenOver.remove(host);
+        }
+        if (host.getScrollY() != need) host.setScrollY(need);
+        ownLift.put(host, need);
         lifted.put(host, Boolean.TRUE);
-        keepOwn(host, own);
+    }
+
+    /** Caption hosts taken over from HushGram: how far it had moved them (px), and until when their rows are watched. */
+    private final WeakHashMap<View, long[]> takenOver = new WeakHashMap<>();
+    /** Longer than any of Litho's moves takes. */
+    private static final long TAKEOVER_MS = 2000;
+
+    /** Puts back the rows in {@code host} that Litho left {@code by} further down (see {@link #undoLithoOffset}). */
+    private static void raiseRows(View host, long by, int depth) {
+        if (!(host instanceof ViewGroup) || depth > 12) return;
+        ViewGroup g = (ViewGroup) host;
+        for (int i = 0; i < g.getChildCount(); i++) {
+            View row = g.getChildAt(i);
+            if (Math.abs(row.getTranslationY() - by) <= 2f) row.setTranslationY(0f);
+            // What a moved row holds came along with it.
+            else raiseRows(row, by, depth + 1);
+        }
     }
 
     /** Moves {@code host} up by what {@code scrubber} in it still misses of {@code need} (see {@link SharedLift}). */
@@ -1166,7 +1214,7 @@ final class ReelsBlur {
         float now = host.getTranslationY();
         Integer kept = ownLift.get(host);
         int ours = kept != null && -kept == now ? kept : 0;
-        int own = SharedLift.own(need, raisedBy(scrubber, page), ours);
+        int own = SharedLift.own(need, raisedBy(scrubber, host, page), ours);
         if (own != ours) host.setTranslationY(-own);
         keepOwn(host, own);
     }
@@ -1176,15 +1224,46 @@ final class ReelsBlur {
         else ownLift.put(host, own);
     }
 
-    /** How far up {@code view} is in {@code page} from where its layout has it: every translation and scroll on the way. */
-    private static int raisedBy(View view, View page) {
-        float up = -view.getTranslationY();
+    /** Per caption or seek bar, the view HushGram moves to lift it (see {@link #hushGramBand}). */
+    private final WeakHashMap<View, WeakReference<View>> bands = new WeakHashMap<>();
+
+    /**
+     * How far up our lift of {@code host}, holding {@code view}, and HushGram's own raise
+     * {@code view} in {@code page}: every scroll on the way, and the translations of the two views
+     * moved to lift it. Not the other translations: those are Litho's, moving the seek bar's frame
+     * to its new place as a reel opens and its page grows. Litho counts our lift in them, so read
+     * as a lift that was missing, each frame added the whole of it once more, and the seek bar
+     * flew off the top of the screen (#251).
+     */
+    private int raisedBy(View view, View host, View page) {
+        View band = hushGramBand(view, page);
+        float up = 0f;
         for (View v = view; v != page && v.getParent() instanceof View; ) {
+            if (v == band || v == host) up -= v.getTranslationY();
             v = (View) v.getParent();
             up += v.getScrollY();
-            if (v != page) up -= v.getTranslationY();
         }
         return Math.round(up);
+    }
+
+    /**
+     * The view HushGram scrolls or moves to lift {@code view}, found the way it does: up from
+     * {@code view}, short of the first container that holds the reel's media as well. Null for none.
+     */
+    private View hushGramBand(View view, View page) {
+        if (mediaId == 0) return null;
+        WeakReference<View> kept = bands.get(view);
+        View band = kept != null ? kept.get() : null;
+        if (band != null && holds(band, view)) return band;
+        View below = view;
+        for (View v = view; v != page && v.getParent() instanceof ViewGroup; v = (View) v.getParent()) {
+            if (((View) v.getParent()).findViewById(mediaId) != null) {
+                bands.put(view, new WeakReference<>(below));
+                return below;
+            }
+            below = v;
+        }
+        return null;
     }
 
     /** Pages that aren't reels, given room for the bar at their bottom (see {@link #padPlain}). */
@@ -1640,6 +1719,7 @@ final class ReelsBlur {
     private void stop() {
         smallBy = 0f;
         restoreCommentBar();
+        lowerSeekTouch();
         keepMounted(java.util.Collections.emptyList());
         if (!active) return;
         active = false;
@@ -1656,6 +1736,7 @@ final class ReelsBlur {
         smallBy = 0f;
         active = false;
         attempt(this::restoreCommentBar);
+        attempt(this::lowerSeekTouch);
         attempt(() -> keepMounted(java.util.Collections.emptyList()));
         putBack(true);
         attempt(() -> {
@@ -1693,7 +1774,9 @@ final class ReelsBlur {
     private void putBack(boolean now) {
         attempt(() -> {
             for (View v : lifted.keySet()) {
-                if (v != null) v.setScrollY(0);
+                if (v == null) continue;
+                v.setScrollY(0);
+                if (v.getTranslationY() == NOT_THEIRS) v.setTranslationY(0f);
             }
             lifted.clear();
             for (java.util.Map.Entry<View, Integer> e : plainPages.entrySet()) {
@@ -1731,6 +1814,7 @@ final class ReelsBlur {
             shifted.clear();
             shiftedHost.clear();
             ownLift.clear();
+            takenOver.clear();
             pageSettle.clear();
         });
         attempt(this::unclipAll);
@@ -1926,6 +2010,18 @@ final class ReelsBlur {
         return insets.getInsets(android.view.WindowInsets.Type.navigationBars()).bottom;
     }
 
+    /** Instagram's touch area for the seek bar, or null while there's none. */
+    private View seekTouch() {
+        View touch = seekTouch != null ? seekTouch.get() : null;
+        if (touch != null && touch.isAttachedToWindow()) return touch;
+        long now = SystemClock.uptimeMillis();
+        if (seekTouchId == 0 || now - seekTouchScan < RESCAN_MS) return null;
+        seekTouchScan = now;
+        touch = root.findViewById(seekTouchId);
+        seekTouch = touch != null ? new WeakReference<>(touch) : null;
+        return touch;
+    }
+
     /**
      * Instagram's seek bar takes touches in a taller strip of its own, kept in its main container
      * a fixed height above that container's bottom. Under the comment bar the reel's container
@@ -1935,15 +2031,8 @@ final class ReelsBlur {
      * the caption), and never below the field's top.
      */
     private void alignSeekTouch(ViewGroup list) {
-        View touch = seekTouch != null ? seekTouch.get() : null;
-        if (touch == null || !touch.isAttachedToWindow()) {
-            long now = SystemClock.uptimeMillis();
-            if (seekTouchId == 0 || now - seekTouchScan < RESCAN_MS) return;
-            seekTouchScan = now;
-            touch = root.findViewById(seekTouchId);
-            seekTouch = touch != null ? new WeakReference<>(touch) : null;
-            if (touch == null) return;
-        }
+        View touch = seekTouch();
+        if (touch == null) return;
         int height = touch.getHeight();
         if (height <= 0) return;
         touch.getLocationInWindow(location);
@@ -1958,6 +2047,39 @@ final class ReelsBlur {
         // Only ever up: below where Instagram has it, it would cover the field all the more.
         float want = Math.min(0f, Math.round(top - layoutTop));
         if (touch.getTranslationY() != want) touch.setTranslationY(want);
+    }
+
+    /**
+     * Over our bar: the seek bar is lifted above it with the caption, and Instagram's touch area for
+     * it stayed behind under the bar, so only the thin seek bar itself could be taken hold of (#245).
+     * It goes up onto the seek bar, unless it reaches it already (HushGram raises it too). Only while the reel rests: a finger that scrolls may
+     * have started on it.
+     */
+    private void raiseSeekTouch(ViewGroup list) {
+        View touch = seekTouch();
+        if (touch == null) return;
+        int height = touch.getHeight();
+        View scrubber = shownScrubber(list);
+        if (height <= 0 || scrubber == null || !rests(list, scrubber)) return;
+        touch.getLocationInWindow(location);
+        float layoutTop = location[1] - touch.getTranslationY();
+        scrubber.getLocationInWindow(other);
+        float top = other[1] + (scrubber.getHeight() - height) / 2f;
+        float want = Math.min(0f, Math.round(top - layoutTop));
+        if (touch.getTranslationY() != want) touch.setTranslationY(want);
+    }
+
+    /** Whether the page {@code view} is on lies still, right where the list shows it. */
+    private boolean rests(ViewGroup list, View view) {
+        View page = view;
+        while (page.getParent() instanceof View && page.getParent() != list) page = (View) page.getParent();
+        return page.getParent() == list && Math.abs(page.getTop() + page.getTranslationY()) < 1f;
+    }
+
+    /** Puts Instagram's touch area for the seek bar back where it lays it out. */
+    private void lowerSeekTouch() {
+        View touch = seekTouch != null ? seekTouch.get() : null;
+        if (touch != null && touch.getTranslationY() != 0f) touch.setTranslationY(0f);
     }
 
     /** The seek bar of the page showing (the one nearest the top of the pager's list), if it shows. */
@@ -1982,8 +2104,6 @@ final class ReelsBlur {
 
     /** Puts the comment bar and the view above it back as Instagram had them. */
     private void restoreCommentBar() {
-        View touch = seekTouch != null ? seekTouch.get() : null;
-        if (touch != null && touch.getTranslationY() != 0f) touch.setTranslationY(0f);
         if (padded.isEmpty() && stretched.isEmpty() && cleared.isEmpty()) return;
         for (java.util.Map.Entry<View, Integer> e : padded.entrySet()) {
             View v = e.getKey();

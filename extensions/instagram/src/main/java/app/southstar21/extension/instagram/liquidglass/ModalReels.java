@@ -12,6 +12,7 @@ import java.lang.ref.WeakReference;
 import java.util.WeakHashMap;
 
 import app.southstar21.extension.instagram.Health;
+import app.southstar21.extension.instagram.compat.HushGramNavStrip;
 
 /**
  * A reel opened from a chat shows in another activity than the bar's (Instagram's modal one),
@@ -41,6 +42,7 @@ final class ModalReels implements ViewTreeObserver.OnPreDrawListener, ViewTreeOb
     private int takenGap = -1;
     private WeakReference<View> gapView;
     private boolean gapWasPadding;
+    private final HushGramNavStrip navStrip = new HushGramNavStrip();
     private final int[] location = new int[2];
 
     private ModalReels(Activity activity) {
@@ -110,6 +112,7 @@ final class ModalReels implements ViewTreeObserver.OnPreDrawListener, ViewTreeOb
      * @return whether it changed the layout
      */
     private boolean enforceGap(boolean want) {
+        navStrip.keepOff(decor, want);
         View taken = gapView != null ? gapView.get() : null;
         if (!want) {
             if (takenGap < 0) return false;

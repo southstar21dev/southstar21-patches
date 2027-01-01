@@ -8,6 +8,7 @@ import android.view.View;
 import android.view.ViewGroup;
 import android.view.ViewTreeObserver;
 import android.widget.FrameLayout;
+import app.southstar21.extension.instagram.compat.HushGramNavStrip;
 import app.southstar21.extension.instagram.compat.Yields;
 import app.southstar21.extension.shared.liquidglass.BackdropSampler;
 import app.southstar21.extension.shared.liquidglass.SurfaceSnapshots;
@@ -1337,6 +1338,8 @@ final class LiquidGlassController implements ViewTreeObserver.OnPreDrawListener 
     /** The view the gap was taken from: its bottom margin, or (gapWasPadding) its bottom padding. */
     private java.lang.ref.WeakReference<View> gapView;
     private boolean gapWasPadding;
+    /** HushGram's black strip over the navigation bar, kept off the reel that runs on under it. */
+    private final HushGramNavStrip navStrip = new HushGramNavStrip();
 
     /** Nothing runs per frame any more: what the header and the reels changed on the pages goes back. */
     private void putPagesBack() {
@@ -1370,6 +1373,7 @@ final class LiquidGlassController implements ViewTreeObserver.OnPreDrawListener 
      */
     private void enforceReelBehindNavigation() {
         boolean want = !preview && !isBarShown() && reelsBlur != null && reelsBlur.behindNavigation();
+        if (!preview) navStrip.keepOff(bar.getRootView(), want);
         View taken = gapView != null ? gapView.get() : null;
         if (!want) {
             if (takenGap < 0) return;
