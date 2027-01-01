@@ -40,6 +40,11 @@ public final class ProfileSettingsButton extends View {
         setOnClickListener(v -> SettingsMenu.show(activity, this));
     }
 
+    /** Whether the button is to be left out, as the menu has it now. */
+    public static boolean hidden() {
+        return CombinedEntry.hidesProfileButton();
+    }
+
     /**
      * Adds the button to the profile top bar if it's showing and doesn't have it yet.
      * Cheap enough to call repeatedly: Instagram rebuilds that bar on some refreshes.
@@ -51,10 +56,13 @@ public final class ProfileSettingsButton extends View {
         View found = activity.findViewById(buttonsId);
         if (!(found instanceof LinearLayout)) return;
         LinearLayout buttons = (LinearLayout) found;
+        boolean hidden = CombinedEntry.hidesProfileButton();
         for (int i = 0; i < buttons.getChildCount(); i++) {
-            if (buttons.getChildAt(i) instanceof ProfileSettingsButton) return;
+            if (!(buttons.getChildAt(i) instanceof ProfileSettingsButton)) continue;
+            if (hidden) buttons.removeViewAt(i);
+            return;
         }
-        if (buttons.getChildCount() == 0) return;
+        if (hidden || buttons.getChildCount() == 0) return;
 
         // Same size as Instagram's own buttons in this bar. Their layout params can be
         // match_parent/weighted, so use the measured width.

@@ -6,6 +6,7 @@ import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertTrue;
 
 import android.view.View;
+import android.view.ViewGroup;
 
 import org.junit.Before;
 import org.junit.Test;
@@ -77,6 +78,70 @@ public class RenderLoopTest {
         assertTrue(a.drawIn(hostA));
         record(b, hostA);
         assertFalse(b.drawIn(hostB));
+    }
+
+    /** A page or a bar's place, holding {@code children}. */
+    private static final class Group extends ViewGroup {
+        private final View[] children;
+
+        Group(View... children) {
+            super(null);
+            this.children = children;
+        }
+
+        @Override
+        protected void onLayout(boolean changed, int l, int t, int r, int b) {
+        }
+
+        @Override
+        public int getChildCount() {
+            return children.length;
+        }
+
+        @Override
+        public View getChildAt(int index) {
+            return children[index];
+        }
+    }
+
+    /** Another patch's blur on {@code page} of what is before the last of {@code views}. */
+    private static RenderLoop.Foreign blur(View page, View... views) {
+        View above = views[views.length - 1];
+        Group parent = new Group(views);
+        return new RenderLoop.Foreign() {
+            @Override
+            public View host() {
+                return page;
+            }
+
+            @Override
+            public View above() {
+                return above;
+            }
+
+            @Override
+            public ViewGroup parent() {
+                return parent;
+            }
+        };
+    }
+
+    /** #244's kind: HushGram's bands on the page record the tab bar, whose glass records the page. */
+    @Test
+    public void aLoopThroughAnotherPatchsBlurIsCut() {
+        RenderLoop.Foreign before = RenderLoop.foreign;
+        try {
+            View page = new Shown(), bar = new Shown(), top = new Shown();
+            RenderLoop.Recording glass = new RenderLoop.Recording("glass");
+            record(glass, page);
+            RenderLoop.foreign = blur(page, page, top, bar);
+            assertTrue("the bar isn't in it", glass.drawIn(bar));
+            RenderLoop.foreign = blur(page, page, bar, top);
+            assertFalse(glass.drawIn(bar));
+            assertTrue("dropped, so drawn plain", glass.drawIn(bar));
+        } finally {
+            RenderLoop.foreign = before;
+        }
     }
 
     @Test

@@ -30,6 +30,31 @@ public class PatchSetsTest {
         }
     }
 
+    /** A version stands on a page as checked only where all of theirs and of these went in together. */
+    @Test
+    public void aSetWithNoCommonVersionSaysSoInsteadOfOneItWasCheckedWith() {
+        for (String app : APPS) {
+            for (PatchSet one : PatchSets.of(app)) {
+                if (one.apart == null) continue;
+                assertTrue(app + " " + one.name, one.versions == null);
+                assertTrue(app + " " + one.name, one.tells());
+            }
+        }
+        assertEquals("458", PatchSets.of("instagram", "RLX Patches").apart);
+        assertNotNull(PatchSets.of("instagram", "Wagg13Patch").apart);
+        assertEquals("21.35.448", PatchSets.of("youtube", "anddea").madeFor);
+    }
+
+    @Test
+    public void everyMakerCheckedHasAPage() {
+        for (String name : new String[]{"RLX Patches", "M3-Redesign", "Wagg13Patch"}) {
+            assertNotNull(name, PatchSets.of("instagram", name));
+        }
+        assertNotNull(PatchSets.of("youtube", "needfish"));
+        assertNotNull(PatchSets.of("youtube", "anddea"));
+        assertNotNull(PatchSets.of("music", "anddea"));
+    }
+
     @Test
     public void noneIsInstalledHere() {
         for (String app : APPS) for (PatchSet one : PatchSets.of(app)) assertFalse(one.name, one.installed());

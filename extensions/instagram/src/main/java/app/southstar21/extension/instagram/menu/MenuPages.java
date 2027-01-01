@@ -197,16 +197,26 @@ final class MenuPages {
                 "Performance", Performance.LINE, null, null));
         list.addView(settingsMenu.sectionHeader("Menu"));
         LinearLayout card = settingsMenu.cardView();
-        card.addView(settingsMenu.rowKit.switchRow(Performance.LIGHTER_MENU, Performance.LIGHTER_MENU.title,
+        View menuRow = settingsMenu.rowKit.switchRow(Performance.LIGHTER_MENU, Performance.LIGHTER_MENU.title,
                 Performance.LIGHTER_MENU.summary, on -> {
                     app.southstar21.extension.shared.settings.HeroView.refreshAll();
                     app.southstar21.extension.instagram.liquidglass.BarCard.refreshAll();
-                }));
+                });
+        menuRow.setTag("setting:" + Performance.LIGHTER_MENU.key);
+        card.addView(menuRow);
         list.addView(card);
         // A shortcut to Navigation bar's Solid style: by far the lightest bar.
         if (app.southstar21.extension.instagram.liquidglass.LiquidGlassNavBarPatch.isIncluded()) {
             list.addView(settingsMenu.sectionHeader("Navigation bar"));
             LinearLayout bar = settingsMenu.cardView();
+            Setting light = Performance.LIGHTWEIGHT_GLASS;
+            settingsMenu.helpPatch = app.southstar21.extension.instagram.liquidglass.LiquidGlassNavBarPatch.SETTINGS;
+            View lightRow = settingsMenu.settingRow(light, false, 0, new HashMap<>());
+            lightRow.setTag("setting:" + light.key);
+            settingsMenu.appliesRows.put(lightRow, light);
+            settingsMenu.appliesPatch = settingsMenu.helpPatch;
+            bar.addView(lightRow);
+            bar.addView(settingsMenu.dividerView(56));
             bar.addView(settingsMenu.rowKit.switchRow(
                     app.southstar21.extension.instagram.liquidglass.LiquidGlassNavBarPatch.SOLID,
                     "Solid navigation bar", "A plain floating bar instead of Liquid Glass: nothing behind it is "
@@ -218,6 +228,7 @@ final class MenuPages {
                         settingsMenu.replaceTopFading();
                     }));
             list.addView(bar);
+            settingsMenu.refreshApplies();
         }
         return settingsMenu.page("Patches", "Performance", list, null);
     }
@@ -609,6 +620,17 @@ final class MenuPages {
             }
             list.addView(card);
             list.addView(settingsMenu.sectionFooter(Tr.t("Tap one to see what happens with both on.") + " " + source.tested()));
+        }
+
+        if (installed) {
+            list.addView(settingsMenu.sectionHeader("Way in"));
+            LinearLayout ways = settingsMenu.cardView();
+            for (BooleanSetting way : new BooleanSetting[]{CombinedEntry.ONE, CombinedEntry.NO_BUTTON}) {
+                View row = settingsMenu.rowKit.switchRow(way, way.title, way.summary, null);
+                row.setTag("setting:" + way.key);
+                ways.addView(row);
+            }
+            list.addView(ways);
         }
 
         DevelopersPage.addAbout(settingsMenu, list, source);

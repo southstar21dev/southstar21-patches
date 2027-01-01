@@ -12,8 +12,10 @@ import android.widget.TextView;
 import app.southstar21.extension.shared.bar.ChoiceSetting;
 import app.southstar21.extension.shared.bar.ColorWheelView;
 import app.southstar21.extension.shared.bar.IntSetting;
+import app.southstar21.extension.shared.bar.OptionDemo;
 import app.southstar21.extension.shared.bar.Setting;
 import app.southstar21.extension.shared.settings.BottomSheet;
+import app.southstar21.extension.shared.settings.Dims;
 import app.southstar21.extension.shared.settings.Fluid;
 import app.southstar21.extension.shared.settings.Tr;
 
@@ -38,12 +40,17 @@ final class MenuSheets {
         return menu.pal();
     }
 
-    /** Slides up a sheet explaining {@code setting}: its name and what it does. */
+    /** Slides up a sheet explaining {@code setting}: its name, its moving picture if it has one, and what it does. */
     void showHelp(Setting setting) {
         Fluid.Palette p = pal();
         LinearLayout sheet = sheetCard();
         sheet.addView(sheetTitle(setting.title));
-        TextView body = Fluid.text(activity, setting.help, 15, p.text, Typeface.DEFAULT);
+        if (setting.preview != null) {
+            LinearLayout.LayoutParams demoLp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(OptionDemo.HEIGHT_DP));
+            demoLp.setMargins(dp(12), dp(10), dp(12), dp(4));
+            sheet.addView(setting.preview.of(activity, dark), demoLp);
+        }
+        TextView body = Fluid.text(activity, setting.explained(), 15, p.text, Typeface.DEFAULT);
         body.setLineSpacing(0, 1.3f);
         body.setGravity(Gravity.CENTER_HORIZONTAL);
         body.setPadding(dp(28), dp(10), dp(28), 0);
@@ -75,7 +82,7 @@ final class MenuSheets {
 
     /** {@link #languageLabel} with the flag of the language it shows, for the Language row. */
     String languageLabelWithFlag(String choice) {
-        return Tr.withFlag(languageCode(choice), languageLabel(choice));
+        return Dims.withFlag(languageCode(choice), languageLabel(choice));
     }
 
     /** The translator's guide: how to fix a language or add one with a pull request. */
@@ -207,7 +214,7 @@ final class MenuSheets {
             reset.setEnabled(false);
             reset.setAlpha(0.4f);
         }
-        TextView other = !TextUtils.isEmpty(setting.help)
+        TextView other = !TextUtils.isEmpty(setting.explained())
                 ? sheetButton("What it does", false, () -> {
                     close[0].run();
                     // Once this sheet is down, not over it while it slides away.

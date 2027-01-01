@@ -48,6 +48,34 @@ internal object UseSurfaceViewFingerprint : Fingerprint(
     },
 )
 
+/**
+ * Making the view of the screen with a held message's reactions and actions (MessageActionsFragment).
+ * The class is the only fragment that names the argument its view model is under.
+ */
+internal object MessageActionsOnViewCreatedFingerprint : Fingerprint(
+    name = "onViewCreated",
+    returnType = "V",
+    parameters = listOf("Landroid/view/View;", "Landroid/os/Bundle;"),
+    classFingerprint = Fingerprint(
+        name = "onCreate",
+        returnType = "V",
+        parameters = listOf("Landroid/os/Bundle;"),
+        strings = listOf("MESSAGE_ACTIONS_VIEW_MODEL_KEY"),
+    ),
+)
+
+/**
+ * Instagram's small pop-up menu (IgdsContextMenu), a PopupWindow of its own: found by the name its
+ * helper logs a failed show under. Every menu is shown by one of the class's overrides of
+ * PopupWindow's methods, whose names can't be obfuscated.
+ */
+internal object ContextMenuFingerprint : Fingerprint(
+    returnType = "V",
+    strings = listOf("IgdsContextMenu_BadTokenException"),
+)
+
+internal val CONTEXT_MENU_SHOWS = setOf("showAsDropDown", "showAtLocation")
+
 /** A static `(View, int)V` call: Instagram's helper that sets a view's bottom margin. */
 internal fun MethodReference.isMarginSetter() = returnType == "V" && parameterTypes.map { it.toString() } == listOf("Landroid/view/View;", "I")
 

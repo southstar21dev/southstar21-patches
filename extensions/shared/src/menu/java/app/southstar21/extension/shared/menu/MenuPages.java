@@ -23,6 +23,7 @@ import java.util.List;
 
 import app.southstar21.extension.shared.bar.BarMenu;
 import app.southstar21.extension.shared.bar.BarSettings;
+import app.southstar21.extension.shared.bar.Performance;
 import app.southstar21.extension.shared.bar.Setting;
 import app.southstar21.extension.shared.community.Community;
 import app.southstar21.extension.shared.community.Reports;
@@ -34,10 +35,10 @@ import app.southstar21.extension.shared.settings.SpringSwitch;
 import app.southstar21.extension.shared.settings.SystemColors;
 import app.southstar21.extension.shared.settings.Tr;
 
-/** The menu's pages behind the first one: Navigation bar, Compatibility and About. */
+/** The menu's pages behind the first one: Navigation bar, Performance, Compatibility and About. */
 @SuppressWarnings("deprecation")
 final class MenuPages {
-    static final String BAR = "Navigation bar", COMPATIBILITY = "Compatibility", ABOUT = "About";
+    static final String BAR = "Navigation bar", PERFORMANCE = Performance.TITLE, COMPATIBILITY = "Compatibility", ABOUT = "About";
     private static final String REPO = "https://github.com/southstar21dev/southstar21-patches";
 
     private final PatchesMenu menu;
@@ -211,6 +212,23 @@ final class MenuPages {
         if (on) for (Bound one : bound) if (!one.applies) PatchesMenu.setEnabledRecursive(one.view, false);
     }
 
+    /** Performance: switches for older phones, to turn off what costs the most to draw. */
+    View performance() {
+        newPage();
+        LinearLayout list = menu.pageList();
+        list.addView(menu.bigTitle(PERFORMANCE, Performance.LINE));
+        String[] headings = {"Menu", BAR};
+        List<Setting> all = Performance.settings();
+        for (int i = 0; i < all.size(); i++) {
+            List<Setting> one = menu.home.shown(java.util.Collections.singletonList(all.get(i)));
+            if (one.isEmpty()) continue;
+            list.addView(menu.sectionHeader(headings[i]));
+            list.addView(menu.rows.card(one));
+        }
+        list.addView(reset(PERFORMANCE, menu.home.shown(all)));
+        return menu.page(null, PERFORMANCE, list);
+    }
+
     /** The way back to the defaults, under a page's settings. */
     private View reset(String title, List<Setting> settings) {
         TextView button = menu.pillButton("Reset to defaults", false,
@@ -295,6 +313,9 @@ final class MenuPages {
         }
         card.addView(menu.home.divider());
         card.addView(menu.home.row("copy", "Copy the versions", "To paste in a bug report", null, p.text, this::copyVersions));
+        card.addView(menu.home.divider());
+        card.addView(menu.home.row("cup", "Support the patches", "Free for everyone. Say thanks with a coffee on Ko-fi.",
+                null, p.text, () -> browse(Community.KOFI)));
         list.addView(card);
 
         list.addView(menu.footnote(Tr.f(reports != null

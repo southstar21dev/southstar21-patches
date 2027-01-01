@@ -4,6 +4,7 @@ import app.morphe.patcher.extensions.InstructionExtensions.addInstructions
 import app.morphe.patcher.extensions.InstructionExtensions.getInstruction
 import app.morphe.patcher.extensions.InstructionExtensions.instructions
 import app.morphe.patcher.patch.PatchException
+import app.morphe.patcher.patch.bytecodePatch
 import app.southstar21.patches.youtubemusic.misc.extension.youTubeMusicPatch
 import app.southstar21.patches.youtubemusic.misc.extension.youTubeMusicSharedExtensionPatch
 import app.southstar21.util.markExtensionIncluded
@@ -18,6 +19,26 @@ private const val EXTENSION_CLASS =
 
 private const val PATCH_NAME = "Disable dynamic player color"
 
+/** Tells the extension which panel shows over the player: for the neutral color, and the glass player's lyrics. */
+internal val youTubeMusicPanelNamePatch = bytecodePatch {
+    dependsOn(youTubeMusicSharedExtensionPatch)
+
+    execute {
+        // The name of each panel shown over the player, which tells the lyrics from the others, read
+        // where YouTube Music checks it for the comments.
+        optionalHook(PATCH_NAME, "panel name") {
+            PanelShownFingerprint.method.apply {
+                val index = instructions.indexOfFirst(::isPanelName) + 1
+                val name = getInstruction<OneRegisterInstruction>(index).registerA
+                addInstructions(
+                    index + 1,
+                    "invoke-static/range { v$name .. v$name }, $EXTENSION_CLASS->panelShown(Ljava/lang/String;)V",
+                )
+            }
+        }
+    }
+}
+
 @Suppress("unused")
 val youTubeMusicDisableDynamicPlayerColorPatch = youTubeMusicPatch(
     name = PATCH_NAME,
@@ -26,7 +47,7 @@ val youTubeMusicDisableDynamicPlayerColorPatch = youTubeMusicPatch(
         "(YouTube Music's default, black, dark grey or your own) in the southstar21 Patches menu in the top bar.",
     default = false,
 ) {
-    dependsOn(youTubeMusicSharedExtensionPatch)
+    dependsOn(youTubeMusicSharedExtensionPatch, youTubeMusicPanelNamePatch)
 
     execute {
         // Both colors through the extension before the method uses them: the neutral color
@@ -83,19 +104,6 @@ val youTubeMusicDisableDynamicPlayerColorPatch = youTubeMusicPatch(
                     move-result v$color
                 """,
             )
-        }
-
-        // The name of each panel shown over the player, which tells the lyrics from the others, read
-        // where YouTube Music checks it for the comments.
-        optionalHook(PATCH_NAME, "panel name") {
-            PanelShownFingerprint.method.apply {
-                val index = instructions.indexOfFirst(::isPanelName) + 1
-                val name = getInstruction<OneRegisterInstruction>(index).registerA
-                addInstructions(
-                    index + 1,
-                    "invoke-static/range { v$name .. v$name }, $EXTENSION_CLASS->panelShown(Ljava/lang/String;)V",
-                )
-            }
         }
 
         markExtensionIncluded(EXTENSION_CLASS)

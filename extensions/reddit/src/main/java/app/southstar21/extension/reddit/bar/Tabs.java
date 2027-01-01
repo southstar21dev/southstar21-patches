@@ -56,12 +56,17 @@ final class Tabs {
         return binoculars && BINOCULARS_KIND.equals(kind) ? null : kind;
     }
 
+    /** Reddit's name for the tab with the search icon at its top. */
+    static final String HOME = "Home";
+
     /** What the kit's bar can show. */
     static final int FEWEST = 2, MOST = 6;
 
     private List<String> order = new ArrayList<>();
     private final Map<String, Tab> byLabel = new HashMap<>();
     private final Map<String, Integer> badges = new HashMap<>();
+    /** What the search icon at the top of Home runs, or null before that was there. */
+    Function0<?> search;
     private boolean changed;
     /** Asked before every frame, so worked out when the tabs change. */
     private boolean complete, fit;
@@ -115,6 +120,11 @@ final class Tabs {
     /** Whether every tab of the list has its button by now. */
     boolean complete() {
         return complete;
+    }
+
+    /** Whether search can be opened: right away, or by way of Home. */
+    boolean canSearch() {
+        return search != null || find(HOME) != null;
     }
 
     /** Whether the floating bar can show them: two to six, each with a name of its own. */

@@ -20,6 +20,7 @@ import app.southstar21.extension.shared.menu.MenuCommunity;
 import app.southstar21.extension.shared.menu.Overlap;
 import app.southstar21.extension.shared.menu.Partner;
 import app.southstar21.extension.shared.settings.Tr;
+import app.southstar21.extension.youtube.bar.NavigationBarPatch;
 import app.southstar21.extension.youtube.compat.Compatibility;
 
 /** YouTube, as the bar kit and the settings menu know it. */
@@ -30,6 +31,11 @@ public final class YouTubeApp extends BarApp {
         @Override
         protected CommunityApp community() {
             return new MenuCommunity(this, "youtube").looksFor("Morphe Patches", Compatibility::changed); // i18n: skip
+        }
+
+        @Override
+        public String stopped() {
+            return NavigationBarPatch.failure();
         }
 
         @Override
@@ -51,6 +57,9 @@ public final class YouTubeApp extends BarApp {
 
         @Override
         public String withoutEffect(Context context, Setting setting) {
+            if (setting == NavigationBarPatch.glassMiniplayer() && !Compatibility.minimalMiniplayer()) {
+                return "Needs Morphe's Minimal miniplayer: choose it under Miniplayer type in Morphe's settings.";
+            }
             boolean shrinks = BarSettings.SHRINK_ON_SCROLL.get() && BarSettings.SCROLL_ACTION.get() == BarSettings.SCROLL_SHRINK;
             if (setting != BarSettings.SHRINK_ON_SCROLL || !shrinks || BarSettings.floats()) return null;
             return "The Docked bar keeps its size. Hide works on it.";
@@ -78,6 +87,11 @@ public final class YouTubeApp extends BarApp {
         add(tabs, activity, "subscriptions", "subscriptions");
         add(tabs, activity, "gnp_sender_name_you", "person_circle");
         return tabs;
+    }
+
+    @Override
+    public List<Setting> ownBehavior() {
+        return Collections.singletonList(NavigationBarPatch.glassMiniplayer());
     }
 
     private static void add(List<BarTab> tabs, Activity activity, String label, String icon) {

@@ -13,6 +13,7 @@ import android.graphics.Color;
 import android.graphics.LinearGradient;
 import android.graphics.Outline;
 import android.graphics.Paint;
+import android.graphics.RectF;
 import android.graphics.RecordingCanvas;
 import android.graphics.RenderEffect;
 import android.graphics.RenderNode;
@@ -23,6 +24,7 @@ import android.view.View;
 import android.view.ViewGroup;
 
 import app.southstar21.extension.shared.liquidglass.GlassShaders;
+import app.southstar21.extension.shared.liquidglass.PageEdges;
 import app.southstar21.extension.shared.liquidglass.Siblings;
 import app.southstar21.extension.shared.liquidglass.SurfaceSnapshots;
 import app.southstar21.extension.shared.settings.ColorMath;
@@ -222,6 +224,9 @@ final class LensPainter {
         drawThroughShader(canvas, r, dark, dropShader, Math.round(amount * (1f + ca) + 4 * density), alpha);
     }
 
+    private PageEdges edges;
+    private final RectF pageArea = new RectF();
+
     /**
      * Records everything up to and including the tab bar around {@link #lens}, with {@code pad}
      * px to spare for samples outside it, and draws it through {@code effect} clipped to the lens.
@@ -241,6 +246,7 @@ final class LensPainter {
             scene = new RenderNode("LiquidGlassLensScene");
             scene.setUseCompositingLayer(true, null);
             clip = new RenderNode("LiquidGlassLensClip");
+            edges = new PageEdges("LiquidGlassLensEdges");
         }
 
         float originX = owner.getLeft() + owner.lens.left - pad;
@@ -266,7 +272,10 @@ final class LensPainter {
         effect.setFloatUniform("center", w / 2f, h / 2f);
         effect.setFloatUniform("halfSize", owner.lens.width() / 2f, owner.lens.height() / 2f);
         effect.setFloatUniform("radius", r);
-        scene.setRenderEffect(RenderEffect.createRuntimeShaderEffect(effect, "content"));
+        pageArea.set(-originX, -originY, parent.getWidth() - originX, parent.getHeight() - originY);
+        RenderNode page = edges.around(scene, w, h, pageArea, 0f);
+        if (page != scene) scene.setRenderEffect(null);
+        page.setRenderEffect(RenderEffect.createRuntimeShaderEffect(effect, "content"));
 
         int lw = Math.round(owner.lens.width());
         int lh = Math.round(owner.lens.height());
@@ -279,7 +288,7 @@ final class LensPainter {
         RecordingCanvas cc = clip.beginRecording();
         try {
             cc.translate(-pad, -pad);
-            cc.drawRenderNode(scene);
+            cc.drawRenderNode(page);
         } finally {
             clip.endRecording();
         }

@@ -30,6 +30,13 @@ public class TopEdgeTest {
     }
 
     @Test
+    public void onlyASolidColorGoesUnderTheBarBesideThePage() {
+        assertEquals(0xFFEEF1F3, TopEdge.argb(0xFFEEF1F300000000L));
+        assertEquals(0, TopEdge.argb(0x80EEF1F300000000L));
+        assertEquals(0, TopEdge.argb(0x3C003C003C00FC07L));
+    }
+
+    @Test
     public void withoutThePatchEverythingIsReddits() {
         assertEquals(60f, TopEdge.underHome(60f), 0f);
         assertEquals(56f, TopEdge.titleHeight(TopEdge.under(56f)), 0f);
@@ -56,5 +63,26 @@ public class TopEdgeTest {
         first.badge("Inbox", 3);
         Tabs second = new Tabs(first);
         assertEquals(3, second.badgeOf(new Tabs.Tab("Inbox", "Inbox", false, null, null, null, null, true)));
+    }
+
+    private static long at(float x, float y) {
+        return (long) Float.floatToRawIntBits(x) << 32 | Float.floatToRawIntBits(y) & 0xFFFFFFFFL;
+    }
+
+    @Test
+    public void besideABarThePageStartsFurtherIn() {
+        assertTrue(TopEdge.inPlace(at(0f, 0f), 0));
+        assertTrue(TopEdge.inPlace(at(243f, 0f), 243));
+        assertTrue(TopEdge.inPlace(at(242f, 0f), 243));
+        // On its way in from the side, or not at the top.
+        assertFalse(TopEdge.inPlace(at(500f, 0f), 243));
+        assertFalse(TopEdge.inPlace(at(-300f, 0f), 0));
+        assertFalse(TopEdge.inPlace(at(243f, 90f), 243));
+    }
+
+    @Test
+    public void withoutABarTheScreensModifierIsReddits() {
+        Object theirs = new Object();
+        assertTrue(theirs == PageSide.modifier(theirs));
     }
 }

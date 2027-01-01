@@ -4,13 +4,16 @@ import android.util.Log;
 
 import java.nio.charset.StandardCharsets;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.concurrent.CopyOnWriteArrayList;
 
+import app.southstar21.extension.shared.settings.Tr;
 import app.southstar21.extension.youtubemusic.YouTubeMusicHooks;
 
 /**
- * The audio of the song that's on: its codec, bitrate and sample rate, as YouTube Music's player
+ * The audio of the song that's on: its codec, bitrate, sample rate and channels, as YouTube Music's player
  * picked it. The player tells its own Stats for nerds of each audio and video format it turns to;
  * the patch hands the audio's on here. A format is a message from YouTube's server, read here by
  * its field numbers, which are the server's and stay the same across versions.
@@ -18,24 +21,24 @@ import app.southstar21.extension.youtubemusic.YouTubeMusicHooks;
 @SuppressWarnings("unused")
 public final class AudioQuality {
     // The format's fields.
-    private static final int MIME_TYPE = 5, BITRATE = 6, AVERAGE_BITRATE = 31, SAMPLE_RATE = 45;
+    private static final int MIME_TYPE = 5, BITRATE = 6, AVERAGE_BITRATE = 31, SAMPLE_RATE = 45, CHANNELS = 46;
     /** The songs whose format is kept: the one that's on, and those loaded ahead. */
     private static final int KEPT = 12;
 
-    private static final Map<String, String> songs = new LinkedHashMap<String, String>() {
+    private static final Map<String, Audio> songs = new LinkedHashMap<String, Audio>() {
         @Override
-        protected boolean removeEldestEntry(Map.Entry<String, String> eldest) {
+        protected boolean removeEldestEntry(Map.Entry<String, Audio> eldest) {
             return size() > KEPT;
         }
     };
     /** Told when a song's format came in or changed. */
-    private static volatile Runnable listener;
+    private static final List<Runnable> listeners = new CopyOnWriteArrayList<>();
 
     private AudioQuality() {
     }
 
     public static void onChange(Runnable changed) {
-        listener = changed;
+        listeners.add(changed);
     }
 
     /** Called by the patch with each audio format the player turns to; null when there's none. */
@@ -44,15 +47,14 @@ public final class AudioQuality {
         try {
             String song = song(format);
             byte[] message = song == null ? null : message(format);
-            String words = message == null ? null : words(message);
-            if (words == null) return;
+            Audio audio = message == null ? null : read(message);
+            if (audio == null) return;
             synchronized (songs) {
-                if (words.equals(songs.get(song))) return;
+                if (audio.same(songs.get(song))) return;
                 songs.remove(song);
-                songs.put(song, words);
+                songs.put(song, audio);
             }
-            Runnable changed = listener;
-            if (changed != null) changed.run();
+            for (Runnable changed : listeners) changed.run();
         } catch (Throwable t) {
             Log.w(YouTubeMusicHooks.TAG, "Audio quality", t);
         }
@@ -70,6 +72,12 @@ public final class AudioQuality {
 
     /** The audio of the song that's on, e.g. "Opus, 141 kbps, 48 kHz"; null when it isn't known. */
     public static String now() {
+        Audio audio = playing();
+        return audio == null ? null : audio.words();
+    }
+
+    /** The audio of the song that's on; null when it isn't known. */
+    static Audio playing() {
         String song = PlayingSong.id();
         if (song == null) return null;
         synchronized (songs) {
@@ -77,10 +85,56 @@ public final class AudioQuality {
         }
     }
 
+    /** What the player plays a song in. A number that the server left out is 0. */
+    static final class Audio {
+        final String codec;
+        final long bits, rate, channels;
+
+        Audio(String codec, long bits, long rate, long channels) {
+            this.codec = codec;
+            this.bits = bits;
+            this.rate = rate;
+            this.channels = channels;
+        }
+
+        boolean same(Audio other) {
+            return other != null && codec.equals(other.codec) && bits == other.bits && rate == other.rate
+                    && channels == other.channels;
+        }
+
+        private String kbps() {
+            return Math.round(bits / 1000f) + " kbps";
+        }
+
+        /** "Opus, 141 kbps, 48 kHz". */
+        String words() {
+            String words = codec + ", " + kbps();
+            return rate > 0 ? words + ", " + kilohertz(rate) + " kHz" : words;
+        }
+
+        /** "Opus, 48 kHz, 141 kbps, Stereo". */
+        String line() {
+            StringBuilder line = new StringBuilder(codec);
+            if (rate > 0) line.append(", ").append(kilohertz(rate)).append(" kHz");
+            line.append(", ").append(kbps());
+            if (channels > 0) {
+                line.append(", ").append(channels == 1 ? Tr.t("Mono") : channels == 2 ? Tr.t("Stereo")
+                        : Tr.f("%s channels", channels));
+            }
+            return line.toString();
+        }
+    }
+
     /** What a format's message says of its audio, in words; null when it's missing its codec or its bitrate. */
     static String words(byte[] message) {
+        Audio audio = read(message);
+        return audio == null ? null : audio.words();
+    }
+
+    /** What a format's message says of its audio; null when it's missing its codec or its bitrate. */
+    static Audio read(byte[] message) {
         String mime = null;
-        long bitrate = 0, average = 0, rate = 0;
+        long bitrate = 0, average = 0, rate = 0, channels = 0;
         int[] at = {0};
         while (at[0] < message.length) {
             long tag = varint(message, at);
@@ -90,6 +144,7 @@ public final class AudioQuality {
                 if (field == BITRATE) bitrate = value;
                 else if (field == AVERAGE_BITRATE) average = value;
                 else if (field == SAMPLE_RATE) rate = value;
+                else if (field == CHANNELS) channels = value;
             } else if (wire == 2) {
                 int length = (int) varint(message, at);
                 if (length < 0 || length > message.length - at[0]) return null;
@@ -106,12 +161,10 @@ public final class AudioQuality {
         String codec = codec(mime);
         // What it averages, as people know a bitrate; the other one is its peak.
         long bits = average > 0 ? average : bitrate;
-        if (codec == null || bits < 1000) return null;
-        String words = codec + ", " + Math.round(bits / 1000f) + " kbps";
-        return rate > 0 ? words + ", " + kilohertz(rate) + " kHz" : words;
+        return codec == null || bits < 1000 ? null : new Audio(codec, bits, rate, channels);
     }
 
-    private static long varint(byte[] message, int[] at) {
+    static long varint(byte[] message, int[] at) {
         long value = 0;
         for (int shift = 0; shift < 64; shift += 7) {
             if (at[0] >= message.length) throw new IllegalArgumentException("Cut short");

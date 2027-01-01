@@ -219,7 +219,7 @@ public final class LookSettings {
          * stories are live hooks, so they are left out: changing only them needs no new table.
          */
         public String key() {
-            return "v5-" + style + "-" + Integer.toHexString(accent) + "-" + dark + "-" + light + "-" + tint + "-"
+            return "v6-" + style + "-" + Integer.toHexString(accent) + "-" + dark + "-" + light + "-" + tint + "-"
                     + (rings ? 1 : 0) + (bubbles ? 1 : 0) + (badges ? 1 : 0) + (heart ? 1 : 0) + (icons ? 1 : 0) + "-"
                     + corners + "-" + ringWidth + "-" + buttons + "-" + (thickStoryBar ? 1 : 0);
         }

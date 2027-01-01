@@ -8,6 +8,8 @@ import app.southstar21.extension.instagram.settings.Settings;
 
 import java.io.File;
 import java.util.Arrays;
+import java.util.List;
+import java.util.Locale;
 
 /**
  * Recolors the colors Instagram keeps as literals in code (Compose palettes, a few buttons) or
@@ -37,6 +39,50 @@ public final class LookCodeColors {
         int rgb = argb & 0xFFFFFF;
         int i = Arrays.binarySearch(k, rgb);
         return i < 0 ? argb : (argb & 0xFF000000) | values[i];
+    }
+
+    /**
+     * Your bubbles' gradient for a chat theme's colors as Instagram keeps them ("D300C5"), or null
+     * for Instagram to work them out itself: Look is off or in Instagram's colors, or the chat has
+     * a theme somebody picked, which keeps its own colors.
+     */
+    public static int[] bubbles(List<?> theme) {
+        if (!isDefaultGradient(theme)) return null;
+        int[] k = keys;
+        if (k == null) k = build();
+        return bubbles(k, values);
+    }
+
+    /** The default gradient from a map of {@link Palette#codeColors}, or null when it isn't in there. */
+    static int[] bubbles(int[] keys, int[] values) {
+        int[] out = new int[Palette.CHAT_GRADIENT.length];
+        for (int n = 0; n < out.length; n++) {
+            int i = Arrays.binarySearch(keys, Palette.BUBBLE_KEY | Palette.CHAT_GRADIENT[n]);
+            if (i < 0 || i >= values.length) return null;
+            out[n] = 0xFF000000 | values[i];
+        }
+        return out;
+    }
+
+    /** The default theme's colors as Instagram writes them, made once: chats ask with every theme they bind. */
+    private static final String[] DEFAULT_GRADIENT = hex(Palette.CHAT_GRADIENT);
+
+    private static String[] hex(int[] colors) {
+        String[] out = new String[colors.length];
+        for (int i = 0; i < colors.length; i++) out[i] = String.format(Locale.ROOT, "%06X", colors[i]);
+        return out;
+    }
+
+    /** Whether these are the default chat theme's three colors, with or without a number sign. */
+    static boolean isDefaultGradient(List<?> theme) {
+        if (theme == null || theme.size() != Palette.CHAT_GRADIENT.length) return false;
+        for (int n = 0; n < Palette.CHAT_GRADIENT.length; n++) {
+            if (!(theme.get(n) instanceof String)) return false;
+            String color = (String) theme.get(n);
+            if (color.startsWith("#")) color = color.substring(1);
+            if (!color.equalsIgnoreCase(DEFAULT_GRADIENT[n])) return false;
+        }
+        return true;
     }
 
     /**

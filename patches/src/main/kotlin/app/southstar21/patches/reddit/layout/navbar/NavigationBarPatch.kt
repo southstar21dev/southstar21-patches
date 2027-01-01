@@ -56,6 +56,8 @@ val redditNavigationBarPatch = bytecodePatch(
         val sidebar = optionalHook(PATCH_NAME, "row in the sidebar") { findSidebar() }
         val top = optionalHook(PATCH_NAME, "pages behind the status bar") { findTopPages(bar.modifier) }
         val ends = optionalHook(PATCH_NAME, "inbox and profile behind the bar") { findPageEnds(bar.modifier) }
+        val search = optionalHook(PATCH_NAME, "search beside the bar") { findSearch() }
+        val layout = optionalHook(PATCH_NAME, "page beside the bar") { findScreenLayout(bar.modifier) }
 
         fillComposeStubs(bar, compose)
         fillPageStubs(pages)
@@ -65,6 +67,9 @@ val redditNavigationBarPatch = bytecodePatch(
         hookColors(bar)
         hookHeights(bar)
         ends?.let { hookPageEnds(it, bar.modifier) }
+        search?.let { hookSearch(it) }
+        // The page keeps the room free with a padding, which comes with the hook above.
+        if (ends != null) layout?.let { hookScreenLayout(it, bar.modifier) }
         hookSideRail(bar)
         hookSidebarHelper(sidebarHelper)
         mutable(bar.bar).addInstructions(

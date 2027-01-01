@@ -30,6 +30,12 @@ public final class Compatibility {
                 .where(Partner.WAGG)
                 .state(glass && ours ? Overlap.State.SETTLED : Overlap.State.CLEAR, !glass ? "Not in this build"
                         : ours ? "Hidden under this bar" : "Visible, because this bar is off"));
+        // A switch in their settings, off at first: its glass is on Pinterest's bar, out of sight under this one.
+        boolean theirs = PatchSets.installed(APP, Partner.BROWZOMJE);
+        all.add(new Overlap("Liquid glass navigation", "Puts glass on Pinterest's own bar, which this bar takes the place of.")
+                .from(Partner.BROWZOMJE)
+                .state(theirs && ours ? Overlap.State.SETTLED : Overlap.State.CLEAR,
+                        !theirs ? "Not in this build" : ours ? "Without effect on this bar" : "Works together"));
         return all;
     }
 

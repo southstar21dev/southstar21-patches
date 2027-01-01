@@ -68,6 +68,10 @@ val youTubeMusicSharedExtensionPatch = bytecodePatch {
     extendWith("extensions/youtubemusic.mpe")
 
     execute {
+        MusicActivityOnCreateFingerprint.method.addInstruction(
+            0,
+            "invoke-static/range { p0 .. p0 }, $YOUTUBE_MUSIC_HOOKS_CLASS->onMainActivityCreate(Landroid/app/Activity;)V",
+        )
         MusicActivityWindowFocusFingerprint.method.addInstruction(
             0,
             "invoke-static { p0 }, $YOUTUBE_MUSIC_HOOKS_CLASS->onMainActivityWindowFocusChanged(Landroid/app/Activity;)V",

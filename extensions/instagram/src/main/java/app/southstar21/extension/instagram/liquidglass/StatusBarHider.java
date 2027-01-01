@@ -9,7 +9,7 @@ import android.view.WindowInsetsController;
 import android.view.WindowManager;
 
 /**
- * Hides and shows only the status bar for Hide-on-scroll.
+ * Hides and shows only the status bar while a feed is scrolled down.
  * <p>
  * One hide edge starts with everything at once: {@code hide()} on the bar's
  * {@link View#getWindowInsetsController()} (or the decor's, or the window's), with

@@ -71,6 +71,11 @@ public abstract class BarApp {
         return java.util.Collections.emptyList();
     }
 
+    /** The app's own switches for what else shrinks with the bar, right after the kit's for that in the menu. */
+    public List<Setting> ownShrinking() {
+        return java.util.Collections.emptyList();
+    }
+
     /** The bar's color for badges. */
     public int badgeColor(boolean dark) {
         return 0xFFFF3B30;

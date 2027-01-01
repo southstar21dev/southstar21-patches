@@ -21,6 +21,7 @@ import app.southstar21.patches.x.shared.parameters1
 import app.southstar21.patches.x.shared.string
 import app.southstar21.patches.x.shared.theOnly
 import app.southstar21.util.markExtensionIncluded
+import app.southstar21.util.optionalHook
 import com.android.tools.smali.dexlib2.Opcode
 import com.android.tools.smali.dexlib2.iface.Method
 import com.android.tools.smali.dexlib2.iface.instruction.OneRegisterInstruction
@@ -53,6 +54,8 @@ val xNavigationBarPatch = bytecodePatch(
         val haze = findHaze(pill)
         val post = findPostButton(look, pill)
         val wide = findWideScreen()
+        // Only a switch goes without it.
+        val reply = optionalHook("Liquid Glass navigation bar", "reply box") { findReplyBox(pill) }
 
         fillComposeStubs(pill, expand)
         fillSides(sides)
@@ -113,6 +116,7 @@ val xNavigationBarPatch = bytecodePatch(
         )
         hookPostButton(post)
         hookWideScreen(wide, NAV_BAR)
+        if (reply != null) hookReplyBox(reply, post.layer.last())
         markExtensionIncluded(NAV_BAR)
     }
 }

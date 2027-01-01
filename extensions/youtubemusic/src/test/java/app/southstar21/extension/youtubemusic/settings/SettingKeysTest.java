@@ -97,6 +97,13 @@ public class SettingKeysTest {
             "int notification_lock_wallpaper_place 45",
             "boolean notification_lock_wallpaper_quality false",
             "boolean player_mini_spin false",
+            "boolean player_close_button_gap false",
+            "boolean player_cover_quality false",
+            "boolean player_song_counts false",
+            "boolean player_mini_hold_save false",
+            "boolean player_mini_swipe_close false",
+            "boolean bar_fit_buttons false",
+            "boolean bar_song_art false",
             "boolean liquid_glass_jelly true",
             "string home_hidden_shelves ",
             "string home_seen_shelves ",
@@ -113,6 +120,8 @@ public class SettingKeysTest {
         MENU.put("liquid_glass_lightweight", 0);
         MENU.put("glass_look_bottom_blur", true);
         MENU.put("glass_look_edge_only", false);
+        MENU.put("bar_fit_buttons", false);
+        MENU.put("bar_song_art", false);
         MENU.put("liquid_glass_plain_player", false);
         MENU.put("liquid_glass_jelly", true);
         MENU.put("hide_ask_music", true);
@@ -125,11 +134,14 @@ public class SettingKeysTest {
         MENU.put("player_icon_only_buttons", false);
         MENU.put("player_button_ground", 0);
         MENU.put("player_hide_dislike", false);
+        MENU.put("player_close_button_gap", false);
         MENU.put("player_hide_cover_player", false);
         MENU.put("player_cover_size", 0);
         MENU.put("player_square_art", false);
         MENU.put("player_cover_light", false);
+        MENU.put("player_cover_quality", false);
         MENU.put("player_cover_double_tap", false);
+        MENU.put("player_song_counts", false);
         MENU.put("player_title_album", false);
         MENU.put("player_title_hold", false);
         MENU.put("player_button_size", 1);
@@ -141,6 +153,8 @@ public class SettingKeysTest {
         MENU.put("player_mini_spin", false);
         MENU.put("player_mini_save", false);
         MENU.put("player_mini_hide_cast", false);
+        MENU.put("player_mini_hold_save", false);
+        MENU.put("player_mini_swipe_close", false);
         MENU.put("player_mini_drag_seek", true);
         MENU.put("player_mini_seek_seconds", 2);
         MENU.put("player_hold_to_seek", false);
@@ -289,7 +303,7 @@ public class SettingKeysTest {
         for (String loaded : LOADED) {
             String[] parts = loaded.split(" ");
             Class<?> type = parts[0].equals("boolean") ? Boolean.class : parts[0].equals("int") ? Integer.class : String.class;
-            assertEquals(parts[1], parts[1].equals("home_seen_shelves") ? null : type, types.get(parts[1]));
+            assertEquals(parts[1], parts[1].equals("home_seen_shelves") || parts[1].equals("home_hidden_shelves") ? null : type, types.get(parts[1]));
         }
         for (String key : types.keySet()) assertTrue(key, !key.startsWith("community_") && !key.startsWith("compat_"));
         for (String key : Arrays.asList("welcome_shown", "library_filter_chip", "player_song_speeds")) {

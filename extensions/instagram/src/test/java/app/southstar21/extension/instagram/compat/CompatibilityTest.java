@@ -157,7 +157,7 @@ public class CompatibilityTest {
     @Test
     public void thePageNamesTheReleasesTestedOn() {
         assertEquals("Tested with HushGram 0.0.27 on Instagram 460.", Compatibility.Source.HUSHGRAM.tested());
-        assertEquals("Tested with Piko 3.13.0 on Instagram 460.", Compatibility.Source.PIKO.tested());
+        assertEquals("Tested with Piko 3.13.0 and 3.14.0-dev.3 on Instagram 460.", Compatibility.Source.PIKO.tested());
         assertEquals("458 and 460", Compatibility.noteText("%1$s and %2$s"));
     }
 }

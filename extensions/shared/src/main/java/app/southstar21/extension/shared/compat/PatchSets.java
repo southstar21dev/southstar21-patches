@@ -19,20 +19,22 @@ public final class PatchSets {
             case "x":
                 return Arrays.asList(
                         new PatchSet("Piko", "crimera", "crimera/piko", 0xFF12A57A)
-                                .checked("3.13.0, 3.14.0-dev.1", true)
+                                .checked("3.13.0, 3.14.0-dev.4", true)
                                 .told("app.morphe.extension.newx.settings.NewXSettingsActivity")
-                                .patches(132),
+                                // The ones for these X versions: 3.13.0 also has some for older ones only.
+                                .patches(58),
                         new PatchSet("X Swipe Patches", "richomeless", "richomeless/x-swipe-patch", 0xFF4C6FFF)
-                                .checked("1.13.2, 1.14.0-dev.7", true)
+                                .checked("1.16.0, 1.17.0-dev.4", true)
                                 .told("app.template.extension.xswipe.SwipeSettings")
                                 .patches("Ambient mode", "Background audio fades",
-                                        "Bypass country withheld restrictions",
+                                        "Bypass country withheld restrictions", "Clean share links", "Exact post time",
                                         "Floating frosted glass navigation bar", "Hide bars in landscape fullscreen",
                                         "Hosts on their own row", "Import/Export login token", "Modern side menu",
                                         "Open mics first", "Patch settings", "Quiet Space, video unmuted",
-                                        "Smooth Spaces movement", "Smooth video seek bar", "Speaker avatar pulse",
+                                        "Smooth scrolling", "Smooth show more", "Smooth Spaces movement", "Smooth video seek bar",
+                                        "Speaker avatar pulse",
                                         "Swipe video to dismiss", "Sync Spaces mic with audio",
-                                        "Translate in text selection", "Unlock app icons", "Video exact time"),
+                                        "Translate in text selection", "Unlock app icons"),
                         new PatchSet("Piko NewX Handy", "Himare4092", "Himare4092/piko-newx-handy", 0xFF00A3B4)
                                 .checked("1.8.3", false)
                                 .told("app.pikoja.extension.newx.HandySettingsBridge")
@@ -42,11 +44,11 @@ public final class PatchSets {
                                         "Force bottom navigation bar on tablets", "Hide Boost button",
                                         "Hide Grok buttons", "Japanese translation for Piko NewX"),
                         new PatchSet("RLX Patches", "RAMiK4", "RAMiK4/rlx-patches", 0xFFD6455D)
-                                .checked("2.9.1", false)
+                                .checked("2.9.8", false)
                                 .told("app.rlx.extension.newx.RlxDefaults").builtOn("Piko")
-                                .patches(58),
+                                .patches(59),
                         new PatchSet("Ahmed Yarub's Patches", "ahmedyarub", "ahmedyarub/morphe-patches", 0xFF7A5AF8)
-                                .checked("1.41.0", false)
+                                .checked("1.42.0", false)
                                 .told("app.ahmedyarub.extension.x.MainActivity")
                                 .patches("Add ability to copy media link", "Custom download folder",
                                         "Custom share menu", "Custom sharing domain",
@@ -67,31 +69,31 @@ public final class PatchSets {
                                         "Show sensitive media", "Support external downloader",
                                         "Unlock Premium checks"),
                         new PatchSet("X-Posed Patches", "AetherMagee", "AetherMagee/xposed-patches", 0xFF5B6B8C)
-                                .checked("1.3.0", false)
+                                .checked("1.3.0", false).madeFor("12.53.0")
                                 .told("app.xposed.extension.Settings")
                                 .patches("Account location badges", "NewX: Account location badges"),
                         new PatchSet("d3skdev", "d3skdev", "d3skdev/morphe-patches", 0xFFB7791F)
-                                .checked("1.1.1", false)
+                                .checked("1.2.0", false)
                                 .told("app.mypatches.extension.x.ViewCount")
-                                .patches("Disable video loop", "Screen timeout when video stops", "Show view count"),
+                                .patches("Close popup when video ends", "Disable video loop", "Screen timeout when video stops", "Show view count"),
                         new PatchSet("hexain99 Patches", "hexain99", "hexain99/morphe-patches", 0xFF2E9E5B)
-                                .checked("2026.12.10", false)
+                                .checked("2026.12.12", false)
                                 .told("app.hexain99.extension.newx.AccountOrderPatch")
                                 .patches("NewX: Custom account order", "NewX: Fix composer account switcher"),
                         new PatchSet("Stress Free X", "SirKimochi", "SirKimochi/StressFreeX", 0xFF3BA7A0)
-                                .checked("1.0.2", false)
+                                .checked("1.0.2", false).madeFor("12.53.0")
                                 .patches("Hide Follows you indicator", "Hide own follower count",
                                         "Hide own following count"));
             case "reddit":
                 return Arrays.asList(
                         new PatchSet("Morphe", "MorpheApp", "MorpheApp/morphe-patches", 0xFF2F80ED)
-                                .checked("2.8.0, 2.9.0-dev.6", true)
+                                .checked("2.8.0, 2.9.0-dev.8", true)
                                 .told("app.morphe.extension.reddit.settings.Settings")
                                 .patches(108),
                         new PatchSet("bin0culars", "bin0culars", "bin0culars/bin0culars-patches", 0xFF8E5CF7)
-                                .checked("1.26.0, 1.27.0-dev.9", true)
-                                .told("app.bin0culars.extension.reddit.settings.Settings")
-                                .patches(52),
+                                .checked("1.26.0, 1.27.0-dev.12", true)
+                                .told("app.bin0culars.extension.reddit.settings.BinocularsMods")
+                                .patches(58),
                         new PatchSet("Tweakbox Patches", "kryptobolt07", "kryptobolt07/tweakbox-patches", 0xFF0E9AA7)
                                 .checked("1.8.1, 1.9.0-dev.2", false)
                                 .told("app.tweakbox.extension.reddit.Dock")
@@ -113,7 +115,7 @@ public final class PatchSets {
                                         "Morphe settings", "Persistent anonymous browsing", "Quick anonymous toggle",
                                         "Sanitize share links"),
                         new PatchSet("Adobo", "jkennethcarino", "jkennethcarino/adobo", 0xFFA8552A)
-                                .checked("2.0.1, 2.1.0-dev.5", false)
+                                .checked("2.1.0", false)
                                 .told("dev.jkcarino.extension.reddit.frontpage.AdBlocker")
                                 .patches("Colorize comment indent lines", "Disable bottom navigation bar auto-hide",
                                         "Disable home feed auto-refresh", "Disable home feed refresh on back to exit",
@@ -128,7 +130,7 @@ public final class PatchSets {
                                         "Make system navigation bar transparent", "Open external links directly",
                                         "Remove ads and telemetry", "Sanitize share links"),
                         new PatchSet("Santodan Patches", "Santodan", "Santodan/santodan-patches", 0xFF3E7C59)
-                                .checked("0.25.0", false)
+                                .checked("0.25.0", false).madeFor("2026.52.0")
                                 .told("software.santodan.extension.redditfilter.RedditContentFilter")
                                 .patches("Reddit - Content filters (Experimental)",
                                         "Reddit - Content filters (Experimental, any version)",
@@ -139,26 +141,26 @@ public final class PatchSets {
                                         "Reddit - Start as guest",
                                         "Reddit - Start as guest (Experimental, any version)"),
                         new PatchSet("Ahmed Yarub's Patches", "ahmedyarub", "ahmedyarub/morphe-patches", 0xFF7A5AF8)
-                                .checked("1.41.0", false)
+                                .checked("1.42.0", false)
                                 .patches("Remove Reddit Pro section", "Remove Resources and Games on Reddit sections"),
                         new PatchSet("pomee4 Patches", "pomee4", "pomee4/morphe-patches", 0xFFC2487E)
-                                .checked("3.3.2", false)
+                                .checked("3.3.2", false).madeFor("2026.46.0")
                                 .told("app.pomee4.extension.commentswipe.SettingsActivity")
                                 .patches("Swipe actions"),
                         new PatchSet("Reddit Media Sort Patches", "sickduck60", "sickduck60/morphe-reddit-sort", 0xFFC98A00)
-                                .checked("1.0.4", false)
+                                .checked("1.0.4", false).madeFor("2026.40.0")
                                 .told("app.sickduck60.extension.reddit.MediaSortExtension")
                                 .patches("Media type sort"));
             case "youtube":
                 return Arrays.asList(
                         new PatchSet("Morphe", "MorpheApp", "MorpheApp/morphe-patches", 0xFF2F80ED)
-                                .checked("2.8.0, 2.9.0-dev.6", true)
+                                .checked("2.8.0, 2.9.0-dev.8", true)
                                 .told("app.morphe.extension.youtube.settings.Settings")
-                                .patches(152),
+                                .patches(155),
                         new PatchSet("RLX Patches", "RAMiK4", "RAMiK4/rlx-patches", 0xFFD6455D)
-                                .checked("2.9.1", false)
+                                .checked("2.9.8", false)
                                 .told("app.rlx.extension.shared.RlxDefaults").builtOn("Morphe")
-                                .patches(150),
+                                .patches(157),
                         new PatchSet("M3-Redesign", "iAmGodKiller", "iAmGodKiller/M3-Redesign", 0xFF6750A4)
                                 .checked("1.0.270", false)
                                 .told("app.morphe.extension.youtube.patches.fullscreen.YouTubeAddonSettings")
@@ -201,19 +203,28 @@ public final class PatchSets {
                                 .told("app.originisland.extension.WideCommentsPatch")
                                 .patches("Comments under the video", "Origin Island music card", "Pause on fold"),
                         new PatchSet("OrangeTree Patches", "OrangeTree-Dev", "OrangeTree-Dev/Morphe-Patches", 0xFFE8850C)
-                                .checked("2.26.12.27.1725", false)
+                                .checked("2.26.12.31.0549", false).madeFor("21.35.448")
                                 .told("app.orangetree.ytmaitag.extension.ShortsToSubscriptionsPatch")
-                                .patches("Shorts to Subscriptions"));
+                                .patches("Shorts to Subscriptions"),
+                        new PatchSet("needfish", "needfish", "needfish/channel-blocker-patches", 0xFF8A6D3B)
+                                .checked(null, false).apart("21.23.492, 21.28.208, 21.30.216")
+                                .told("app.kitan.extension.youtube.ChannelBlocker")
+                                .patches("Block channel"),
+                        // Its last release for Morphe: newer ones are made for another manager.
+                        new PatchSet("anddea", "anddea", "anddea/revanced-patches", 0xFF00897B)
+                                .checked("4.4.0-dev.9", false).madeFor("21.35.448")
+                                .told("app.morphe.extension.youtube.patches.utils.PatchStatus")
+                                .patches(92));
             case "music":
                 return Arrays.asList(
                         new PatchSet("Morphe", "MorpheApp", "MorpheApp/morphe-patches", 0xFF2F80ED)
-                                .checked("2.8.0, 2.9.0-dev.6", true)
+                                .checked("2.8.0, 2.9.0-dev.8", true)
                                 .told("app.morphe.extension.music.settings.Settings")
-                                .patches(81),
+                                .patches(83),
                         new PatchSet("RLX Patches", "RAMiK4", "RAMiK4/rlx-patches", 0xFFD6455D)
-                                .checked("2.9.1", false)
+                                .checked("2.9.8", false)
                                 .told("app.rlx.extension.shared.RlxDefaults").builtOn("Morphe")
-                                .patches(81),
+                                .patches(83),
                         new PatchSet("M3-Redesign", "iAmGodKiller", "iAmGodKiller/M3-Redesign", 0xFF6750A4)
                                 .checked("1.0.270", false)
                                 .told("app.morphe.extension.music.patches.miniplayer.MusicAddonPreference")
@@ -232,18 +243,23 @@ public final class PatchSets {
                                         "PatchLab Music settings", "Remove background playback restrictions",
                                         "Stability and startup fixes"),
                         new PatchSet("Origin Island Patches", "JacksonJones2003", "JacksonJones2003/origin-island-patches", 0xFF3D5A80)
-                                .checked("1.15.1", false)
+                                .checked("1.15.1", false).madeFor("9.40.51")
                                 .told("app.originisland.extension.WideCommentsPatch")
                                 .patches("Jovi voice requests", "Lyrics in player", "Origin Island music card",
                                         "Pause on fold"),
                         new PatchSet("OrangeTree Patches", "OrangeTree-Dev", "OrangeTree-Dev/Morphe-Patches", 0xFFE8850C)
-                                .checked("2.26.12.27.1725", false)
+                                .checked("2.26.12.31.0549", false)
                                 .told("app.orangetree.ytmaitag.extension.AiTagPatch")
                                 .patches("YouTube Music AI Tagger"),
                         new PatchSet("Zevro Patches", "ZevroGD", "ZevroGD/ZevroPatches", 0xFF9B3FBF)
                                 .checked("1.5.6-dev.10", false)
                                 .told("app.zevro.extension.Spectrogram")
-                                .patches("Spectrogram (experimental)"));
+                                .patches("Spectrogram (experimental)"),
+                        // Its last release for Morphe: newer ones are made for another manager.
+                        new PatchSet("anddea", "anddea", "anddea/revanced-patches", 0xFF00897B)
+                                .checked("4.4.0-dev.9", false).madeFor("9.35.54, 9.40.51")
+                                .told("app.morphe.extension.music.patches.utils.PatchStatus")
+                                .patches(47));
             case "instagram":
                 return Arrays.asList(
                         new PatchSet("HushGram", "SysAdminDoc", "SysAdminDoc/HushGram", 0xFFFF7A00)
@@ -254,8 +270,13 @@ public final class PatchSets {
                                 .checked(null, true)
                                 .told("app.morphe.extension.instagram.settings.Settings")
                                 .patches(73),
+                        new PatchSet("RLX Patches", "RAMiK4", "RAMiK4/rlx-patches", 0xFFD6455D)
+                                .checked(null, false)
+                                .told("app.rlx.extension.instagram.RlxDefaults").builtOn("Piko")
+                                .apart("458")
+                                .patches(77),
                         new PatchSet("Ahmed Yarub's Patches", "ahmedyarub", "ahmedyarub/morphe-patches", 0xFF7A5AF8)
-                                .checked("1.41.0", false)
+                                .checked("1.42.0", false)
                                 .told("app.ahmedyarub.extension.instagram.AutoNotInterested")
                                 .patches("Auto not interested", "Bypass signature check", "Disable analytics",
                                         "Disable screenshot detection", "Download media", "Download voice message",
@@ -265,6 +286,10 @@ public final class PatchSets {
                                         "Make ephemeral media permanent", "Open links externally",
                                         "Reels interested buttons", "Reorder menu options", "Sanitize share links",
                                         "Save deleted messages", "Story replies with floating keyboard"),
+                        new PatchSet("M3-Redesign", "iAmGodKiller", "iAmGodKiller/M3-Redesign", 0xFF6750A4)
+                                .checked("1.0.270", false)
+                                .told("app.morphe.extension.instagram.patches.layout.InstagramLayoutCoordinator")
+                                .patches("Move Reels handle to top", "Replace profile photo with icon"),
                         new PatchSet("Save Instants", "AAK1767", "AAK1767/SaveInstants", 0xFF2AA198)
                                 .checked("1.4.0", false)
                                 .told("app.saveinstants.extension.Settings")
@@ -272,7 +297,14 @@ public final class PatchSets {
                         new PatchSet("Pakon Patches", "Pa-kon", "Pa-kon/morphe-screenshot-patches", 0xFF845EC2)
                                 .checked("1.0.10", false)
                                 .told("app.patches.extension.instagram.SharedPostsPatch")
-                                .patches("Remember position in shared posts", "Swipe between shared posts"));
+                                .patches("Remember position in shared posts", "Swipe between shared posts"),
+                        // Its one patch that takes these versions is Archive current story.
+                        new PatchSet("Wagg13Patch", "WaggBR", "WaggBR/Wagg13Patch_Morphe", 0xFFE0457B)
+                                .checked(null, false)
+                                .told("app.morphe.extension.wagg13.stories.StoryAvatarMenu")
+                                .apart("439, 452, 457")
+                                .patches("Archive current story", "Save Instants to gallery", "Story like history",
+                                        "Story mention indicator", "Watch history"));
             case "pinterest":
                 return Arrays.asList(
                         new PatchSet("HushPinterest", "SysAdminDoc", "SysAdminDoc/HushPinterest", 0xFFC8232C)
@@ -280,9 +312,9 @@ public final class PatchSets {
                                 .told("app.hushpinterest.extension.shared.settings.BaseSettings")
                                 .patches(59),
                         new PatchSet("browzomje Patches", "browzomje", "browzomje/browzomje-patches", 0xFF3C7DD9)
-                                .checked("1.23.0", false)
+                                .checked("1.24.0", false)
                                 .told("app.browzomje.extension.pinterest.AdDetector")
-                                .patches("Choose startup tab", "Copy direct link", "Disable ads",
+                                .patches("Account lock", "Choose startup tab", "Copy direct link", "Disable ads",
                                         "Disable AppsFlyer tracking", "Disable email confirmation dialog",
                                         "Disable Google Engage", "Disable Google Engage worker",
                                         "Disable third-party trackers", "Download board",
@@ -292,7 +324,7 @@ public final class PatchSets {
                                         "Hide Create nav button", "Hide greeting header buttons",
                                         "Hide Notifications nav button", "Hide repeat Save in saved pin menus",
                                         "Hide save for later tooltip", "Hide screenshot share menu",
-                                        "Hide search history", "Hide Search nav button", "Keep Home feed",
+                                        "Hide search history", "Hide Search nav button", "Keep Home feed", "Liquid glass navigation",
                                         "Morphe runtime names", "Morphe settings entry",
                                         "Morphe settings screen (label)", "Morphe settings screen (manifest)",
                                         "Neutralize advertising ID", "Open links in the default browser",

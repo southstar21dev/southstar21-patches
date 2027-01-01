@@ -38,7 +38,7 @@ public class PinterestBarTest {
 
     @Test
     public void compatibilityIsListedWithoutTheOthersInTheApp() {
-        assertEquals(5, PinterestApp.MENU.overlaps(null).size());
+        assertEquals(6, PinterestApp.MENU.overlaps(null).size());
         assertEquals(3, PinterestApp.MENU.partners().size());
     }
 }

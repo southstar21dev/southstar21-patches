@@ -27,7 +27,7 @@ public final class BarHooks {
     static Tabs tabs = new Tabs();
 
     /** Whether this start has our bar, decided once: turning it on or off takes a restart. */
-    private static Boolean on;
+    static Boolean on;
     /** The screen Reddit keeps its bar and the pages over it in. */
     private static Object screen;
     /** Whether the bar's own color is dark, or null before Reddit drew it. */
@@ -54,6 +54,7 @@ public final class BarHooks {
         if (!CrashGuard.allows(context)) return;
         TopEdge.prepare(context);
         StockBar.takeAway(FloatingBar.height(context) / context.getResources().getDisplayMetrics().density);
+        PageSide.prepare();
         on = true;
     }
 
@@ -61,12 +62,21 @@ public final class BarHooks {
         return on != null && on;
     }
 
+    private static volatile String gaveUp;
+
+    /** Why ours went in this start, or null. */
+    static String gaveUp() {
+        return gaveUp;
+    }
+
     /** Ours is of no use any more in this start: Reddit's bar is back for good. */
     static void giveUp(String why, Throwable t) {
+        if (gaveUp == null) gaveUp = why;
         Log.e(RedditHooks.TAG, why, t);
         on = false;
         try {
             StockBar.setAway(false);
+            PageSide.set(0f);
         } catch (Throwable again) {
             Log.e(RedditHooks.TAG, "Reddit's bar can't be put back", again);
         }

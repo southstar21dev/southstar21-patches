@@ -44,4 +44,20 @@ public class TopBarIconsTest {
         assertFalse(TopBarIcons.isTitle("title_logo_chevron_container"));
         assertFalse(TopBarIcons.isTitle("action_bar_title_view"));
     }
+
+    @Test
+    public void beyondTheTitleOnlyTheCheckMarkKeepsItsColorWhereTheTitleIsColored() {
+        assertTrue(TopBarIcons.isBadge("action_bar_title_verified_badge"));
+        assertTrue(TopBarIcons.isBadge("action_bar_title_not_verified_badge"));
+        assertFalse(TopBarIcons.isBadge("action_bar_title"));
+        assertFalse(TopBarIcons.isBadge("action_bar_title_chevron"));
+        assertFalse(TopBarIcons.isBadge("action_bar_username_container"));
+    }
+
+    @Test
+    public void onlyAPageOfAListIsSearched() {
+        assertTrue("a tab's page", TopBarIcons.fills(1080, 2200, 1080, 2200));
+        assertFalse("a post's picture row", TopBarIcons.fills(1080, 1350, 1080, 2200));
+        assertFalse("a story in the tray", TopBarIcons.fills(220, 300, 1080, 300));
+    }
 }

@@ -15,7 +15,7 @@ Open `i18n/editor.html` in Chrome or Edge, then Open a language file and pick `<
 
 ## Adding a language
 
-1. Add it to `languages.json`, for example `"de": "Deutsch"`. Use the language code Android uses (`de`, `pt`, `zh-TW`). A code with a region (`pt-BR`) is matched first, then the language alone (`pt`).
+1. Add it to `languages.json`, for example `"de": "Deutsch"`. Use the language code Android uses (`de`, `pt`). A code with a region (`pt-BR`) is matched first, then the language alone (`pt`). Chinese goes by script instead: `zh-Hans` (Simplified) is for phones set to Simplified Chinese, such as `zh-CN` and `zh-SG`. Phones set to Traditional Chinese (`zh-TW`, `zh-HK`, `zh-Hant`) show English until there is a `zh-Hant`.
 2. Run `node .github/scripts/i18n.mjs sync`. It makes `<code>.json` with every string and an empty value.
 3. Fill in the values and open a pull request against `dev`.
 

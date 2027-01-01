@@ -95,6 +95,13 @@ public final class PinterestHooks {
         }
     }
 
+    /**
+     * Moves {@code list}'s rows {@code by} px down, through its layout manager and with no scroll to tell of.
+     * Filled by the patch: the names are Pinterest's.
+     */
+    public static void offsetRows(View list, int by) {
+    }
+
     /** Any page has its views, before they are first laid out. */
     public static void onPageCreated(View page) {
         try {

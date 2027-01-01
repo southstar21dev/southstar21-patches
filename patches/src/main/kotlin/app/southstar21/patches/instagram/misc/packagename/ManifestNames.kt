@@ -33,6 +33,21 @@ internal class ManifestNames(private val authorities: Set<String>, private val p
     }
 
     fun isPermission(name: String) = name in permissions
+
+    /**
+     * The package another patch has moved the providers to, going by the app's [strings], or null. HushGram and Piko
+     * both put it in front of their names, with a dot or a line between.
+     */
+    fun movedElsewhere(strings: Set<String>): String? {
+        val found = mutableMapOf<String, MutableSet<String>>()
+        (strings - authorities).forEach { string ->
+            val authority = authorities.firstOrNull { string.endsWith(it) } ?: return@forEach
+            val front = string.removeSuffix(authority)
+            if (front.last() in "._" && isPackageName(front.dropLast(1))) found.getOrPut(front.dropLast(1)) { mutableSetOf() } += authority
+        }
+        // One alone could be another app's.
+        return found.maxByOrNull { it.value.size }?.takeIf { it.value.size >= 3 }?.key
+    }
 }
 
 private val Element.elements: List<Element>
@@ -46,6 +61,8 @@ private fun Element.move(name: String, to: String) = setAttribute("android:$name
 private fun Element.providers(): List<Element> = elements.filter { it.tagName == "provider" && (it.parentNode as? Element)?.tagName == "application" }
 
 private fun Element.authorities(): List<String> = android("authorities").split(';').map { it.trim() }.filter { it.isNotEmpty() }
+
+internal fun packageOf(document: Document): String = document.documentElement.getAttribute("package")
 
 internal fun manifestNames(document: Document): ManifestNames {
     val manifest = document.documentElement

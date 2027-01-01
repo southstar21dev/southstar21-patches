@@ -5,8 +5,10 @@ import app.morphe.patcher.extensions.InstructionExtensions.instructions
 import app.morphe.patcher.patch.PatchException
 import app.morphe.patcher.patch.booleanOption
 import app.morphe.patcher.patch.intOption
+import app.southstar21.patches.youtubemusic.layout.playercolor.youTubeMusicPanelNamePatch
 import app.southstar21.patches.youtubemusic.misc.extension.youTubeMusicPatch
 import app.southstar21.patches.youtubemusic.misc.extension.youTubeMusicSharedExtensionPatch
+import app.southstar21.patches.youtubemusic.misc.playback.closePlayerPatch
 import app.southstar21.util.extensionMethod
 import app.southstar21.util.markExtensionIncluded
 import com.android.tools.smali.dexlib2.Opcode
@@ -31,7 +33,7 @@ val youTubeMusicLiquidGlassNavBarPatch = youTubeMusicPatch(
         "refraction on Android 13+ and blur on Android 12+.",
     default = true,
 ) {
-    dependsOn(youTubeMusicSharedExtensionPatch)
+    dependsOn(youTubeMusicSharedExtensionPatch, youTubeMusicPanelNamePatch, closePlayerPatch)
 
     val blurRadius by intOption(
         key = "blurRadius",

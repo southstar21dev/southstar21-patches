@@ -266,7 +266,7 @@ final class Attachments {
      * Takes the picture's metadata out of the copy (where and when it was taken, the phone), the
      * pixels as they were; false if it can't be read that way.
      */
-    private static boolean stripMetadata(File file, String mime) {
+    static boolean stripMetadata(File file, String mime) {
         try {
             byte[] bytes = new byte[(int) file.length()];
             try (InputStream in = new java.io.FileInputStream(file)) {
@@ -276,7 +276,7 @@ final class Attachments {
             }
             byte[] clean = Metadata.strip(bytes, mime);
             if (clean == null) return false;
-            if (clean.length == bytes.length) return true;
+            if (java.util.Arrays.equals(clean, bytes)) return true;
             try (OutputStream out = new FileOutputStream(file)) {
                 out.write(clean);
             }

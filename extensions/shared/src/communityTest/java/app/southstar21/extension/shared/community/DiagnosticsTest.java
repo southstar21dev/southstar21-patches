@@ -2,7 +2,6 @@ package app.southstar21.extension.shared.community;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNull;
-import static org.junit.Assert.assertTrue;
 
 import org.junit.Test;
 
@@ -88,27 +87,13 @@ public class DiagnosticsTest {
         assertNull(word("hushgram_blob", null));
     }
 
+    /** A user name in small letters reads like a choice's name, whatever the key says. */
     @Test
-    public void stoppedMessagesKeepOnlyJavasOwnWords() {
-        assertEquals("Attempt to invoke virtual method 'int android.view.View.getWidth()' on a null object reference",
-                Diagnostics.safeMessage("Attempt to invoke virtual method 'int android.view.View.getWidth()' on a "
-                        + "null object reference"));
-        assertEquals("Index 5 out of bounds for length 3", Diagnostics.safeMessage("Index 5 out of bounds for length 3"));
-        // Quoted text could be anything on the screen.
-        assertEquals("For input string: \"...\"", Diagnostics.safeMessage("For input string: \"my secret caption\""));
-        assertEquals("Unknown tab '...'", Diagnostics.safeMessage("Unknown tab 'holiday pics'"));
-        // Links, handles, paths and long numbers.
-        assertEquals("Bad ... at ...", Diagnostics.safeMessage("Bad https://example.com/x at @someone"));
-        assertEquals("Can't open ...", Diagnostics.safeMessage("Can't open /data/user/0/com.instagram.android/x"));
-        assertEquals("No user #", Diagnostics.safeMessage("No user 17841400000000000"));
-        // Only the first line, and nothing written in another script or with emoji.
-        assertEquals("first", Diagnostics.safeMessage("first\nsecond with text"));
-        assertNull(Diagnostics.safeMessage("Не найдено"));
-        assertNull(Diagnostics.safeMessage("caption \uD83D\uDE00"));
-        assertNull(Diagnostics.safeMessage("   "));
-        assertNull(Diagnostics.safeMessage(null));
-        String longer = Diagnostics.safeMessage("word ".repeat(60));
-        assertTrue(longer.length() <= Diagnostics.MAX_SAFE_MESSAGE);
-        assertTrue(longer.endsWith("..."));
+    public void neverAWordThatMayBeAName() {
+        assertEquals("Changed", word("piko_hidden_people", "annasmith"));
+        assertEquals("Changed", word("piko_hidden_people", "anna_smith"));
+        assertEquals("Changed", word("piko_order", "home,annasmith"));
+        assertEquals("Changed", word("piko_hidden_people", new HashSet<>(Arrays.asList("annasmith", "bob_1999"))));
+        assertEquals("Changed", word("piko_hidden_people", new HashSet<>(Arrays.asList("reels", "Anna"))));
     }
 }

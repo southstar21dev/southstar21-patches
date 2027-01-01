@@ -3,6 +3,8 @@
 Shared extension/settings row: ok
 Liquid Glass navigation bar/SurfaceView check: ok
 Liquid Glass navigation bar/Reels viewer created: ok
+Liquid Glass navigation bar/held message: ok
+Liquid Glass navigation bar/pop-up menus: ok
 Liquid Glass navigation bar/chats from the start: ok
 Liquid Glass navigation bar/seek bar on every reel: ok
 Liquid Glass navigation bar/navigation gap: ok
@@ -56,6 +58,7 @@ Look/BaseColors: ok
 Look/indigo button style: ok
 Look/indigo link: ok
 Look/chat theme colors: ok
+Look/chat bubbles: ok
 Look/Meta blue: ok
 Look/glow carousel pages: ok
 Look/glow: ok

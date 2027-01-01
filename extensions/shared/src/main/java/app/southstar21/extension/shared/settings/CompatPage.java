@@ -176,10 +176,13 @@ public final class CompatPage {
             card.addView(all, matchWrap());
             list.addView(card);
             list.addView(host.footnote("Nothing changes until you pick."));
-        } else if (partner.set != null && partner.entries.isEmpty()) {
+        } else if (partner.set != null && partner.set.apart == null && partner.entries.isEmpty()) {
             list.addView(host.sectionHeader(null));
             LinearLayout card = host.card();
-            card.addView(fineRow("Works together", Tr.t("Both patch together without a problem, with every patch of theirs on.")));
+            // Only patched with both: the row says no more than that.
+            card.addView(partner.set.used
+                    ? fineRow("Works together", Tr.t("Both patch together without a problem, with every patch of theirs on."))
+                    : fineRow("Patches together", Tr.t("Nothing more fails with both than with theirs alone.")));
             list.addView(card);
         } else if (installed) {
             list.addView(host.sectionHeader(null));
@@ -451,7 +454,12 @@ public final class CompatPage {
         list.addView(card);
         List<String> notes = new ArrayList<>();
         if (set.builtOn != null) notes.add(Tr.f("Built on %s, so what its page says counts here too.", set.builtOn));
-        if (!set.used) notes.add(Tr.t("Checked by patching with both. Not used side by side yet."));
+        if (set.apart != null) {
+            notes.add(Tr.f("No %1$s version works with all of both yet: theirs are made for %1$s %2$s.", host.app(), set.apart));
+        } else {
+            if (set.madeFor != null) notes.add(Tr.f("Both go together on %1$s %2$s. Theirs fail on other versions.", host.app(), set.madeFor));
+            if (!set.used) notes.add(Tr.t("Checked by patching with both. Not used side by side yet."));
+        }
         if (!notes.isEmpty()) list.addView(host.footnote(String.join(" ", notes)));
     }
 

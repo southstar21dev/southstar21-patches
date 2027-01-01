@@ -26,7 +26,8 @@ import app.southstar21.extension.shared.bar.BooleanSetting;
 /** The account's picture for its tab, round, loaded the way Reddit loads its own. */
 final class Avatar {
     static final BooleanSetting PLAIN = new BooleanSetting("reddit_profile_icon",
-            "Profile icon", "Shows a person in the bar instead of your account's picture.", false, false);
+            "Profile icon", "Shows a person in the bar instead of your account's picture.", false, false)
+            .preview(AvatarDemo::new);
 
     /** Bigger than the bar ever shows it. */
     private static final int SIZE_PX = 144;

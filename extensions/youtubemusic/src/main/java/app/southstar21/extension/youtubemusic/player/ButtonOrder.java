@@ -108,6 +108,7 @@ public final class ButtonOrder {
     public static void prepare(Object context, Object element) {
         try {
             if (!PlayerTweaksPatch.isIncluded() || element == null) return;
+            boolean counts = Settings.songCounts();
             List<String> wanted = Settings.buttonOrder();
             // A new order (or Reset): bars YouTube Music builds again from the same elements
             // must not keep the old one.
@@ -116,9 +117,15 @@ public final class ButtonOrder {
                 buttons.clear();
                 orderedFor = wanted;
             }
-            if (wanted.isEmpty()) return;
+            if (wanted.isEmpty() && !counts) return;
             CharSequence path = LithoPaths.path(context);
             if (path == null || !startsWith(path, BAR_PATH) || !endsWith(path, COLLECTION_SUFFIX)) return;
+            if (counts) {
+                for (int i = 0, n = childCount(element); i < n; i++) {
+                    if (SongLikes.read(bytes(child(element, i)))) break;
+                }
+            }
+            if (wanted.isEmpty()) return;
             if (orders.containsKey(element)) return;
             int count = childCount(element);
             List<int[]> ranked = new ArrayList<>();

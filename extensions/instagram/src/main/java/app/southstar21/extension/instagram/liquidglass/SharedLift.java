@@ -1,11 +1,11 @@
 package app.southstar21.extension.instagram.liquidglass;
 
 /**
- * Our part of a lift when another patch set raises the same caption and seek bar over the bar.
- * HushGram's Run Reels behind the tab bar moves them by a fixed amount, scrolling a view or, as soon
+ * Our part of a lift when another patch set raises the same seek bar over the bar.
+ * HushGram's Run Reels behind the tab bar moves it by a fixed amount, scrolling a view or, as soon
  * as that view holds a scroll that isn't its own, translating it. Each frame both sides then undid
- * what the other had just written, and the caption, the buttons and the seek bar jumped up and down
- * (#193). Here only what the other side leaves missing is added, so the two settle.
+ * what the other had just written, and the seek bar jumped up and down (#193). Here only what the
+ * other side leaves missing is added, so the two settle. The caption is held by ReelsBlur alone (#246).
  */
 final class SharedLift {
     private SharedLift() {

@@ -17,6 +17,7 @@ import java.util.List;
 
 import app.southstar21.extension.shared.bar.BarMenu;
 import app.southstar21.extension.shared.bar.BarSettings;
+import app.southstar21.extension.shared.bar.Performance;
 import app.southstar21.extension.shared.bar.Setting;
 import app.southstar21.extension.shared.community.Reports;
 import app.southstar21.extension.shared.settings.CompatModel;
@@ -152,7 +153,7 @@ final class MenuHome {
     private void addAppRows(LinearLayout list) {
         String heading = null;
         LinearLayout card = null;
-        for (MenuRow one : menu.app.rows()) {
+        for (MenuRow one : menu.app.allRows()) {
             if (one.setting != null && !menu.app.shows(one.setting)) continue;
             if (card == null || !one.heading.equals(heading)) {
                 heading = one.heading;
@@ -237,6 +238,9 @@ final class MenuHome {
         list.addView(menu.sectionHeader("Menu"));
         LinearLayout card = menu.cardView();
         int text = pal().text;
+        card.addView(tagged(MenuSearch.PERFORMANCE_KEY, row("bolt", MenuPages.PERFORMANCE, Performance.LINE, null, text,
+                () -> menu.push(menu.pageBuilders::performance, true))));
+        card.addView(divider());
         card.addView(row("info", MenuPages.ABOUT, "Versions, source code, bug reports", null, text,
                 () -> menu.push(menu.pageBuilders::about, true)));
         card.addView(divider());
@@ -267,6 +271,7 @@ final class MenuHome {
     /** Every setting in the menu: the bar's and the app's own. */
     List<Setting> settings() {
         List<Setting> all = new ArrayList<>(BarSettings.all());
+        all.addAll(Performance.settings());
         for (MenuRow one : menu.app.rows()) if (one.setting != null) all.add(one.setting);
         return shown(Values.once(all));
     }
@@ -363,7 +368,8 @@ final class MenuHome {
         glass.setImageDrawable(MenuIcons.line("search", p.sub, density, 20, 2.2f));
         pill.addView(glass, new LinearLayout.LayoutParams(dp(20), dp(20)));
         TextView words = Fluid.text(activity, hint, 16, p.sub, Typeface.DEFAULT);
-        words.setSingleLine(true);
+        // Longer languages take a second line on a narrow phone.
+        words.setMaxLines(2);
         words.setEllipsize(TextUtils.TruncateAt.END);
         LinearLayout.LayoutParams wordsLp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
         wordsLp.setMarginStart(dp(10));

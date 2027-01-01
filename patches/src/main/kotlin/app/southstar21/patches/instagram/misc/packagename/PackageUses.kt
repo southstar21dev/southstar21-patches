@@ -22,6 +22,8 @@ private const val REACH = 80
 private val Instruction.string get() = ((this as? ReferenceInstruction)?.reference as? StringReference)?.string
 private val Instruction.call get() = (this as? ReferenceInstruction)?.reference as? MethodReference
 
+internal fun stringsOf(method: Method): List<String> = method.implementation?.instructions?.mapNotNull { it.string }.orEmpty()
+
 /** The registers an invoke hands over, in order. */
 private val Instruction.arguments: List<Int>
     get() = when (this) {

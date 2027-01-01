@@ -175,6 +175,7 @@ final class Sheets {
         glance.addView(ui.hairline(Ui.indent(true)));
         glance.addView(ui.infoRow("cloud", ui.text1, "Themes come from the southstar21 Patches server", ui.text1,
                 "Adding one sends a random id made for this install, nothing about you.", null));
+        addNotesRow(glance);
         glance.addView(ui.hairline(Ui.indent(true)));
         glance.addView(ui.infoRow("person", ui.text1, "An account is optional", ui.text1,
                 "Only to share and rate, with Google or GitHub.", null));
@@ -389,6 +390,7 @@ final class Sheets {
                 ? "What you write, screenshots you add, and the phone details and settings you leave on. You see "
                 + "all of it before it's sent."
                 : "What you write, screenshots you add, and the app's version and the patches'. You see all of it before it's sent.", null));
+        addNotesRow(glance);
         glance.addView(ui.hairline(Ui.indent(true)));
         glance.addView(ui.infoRow("nocam", ui.text1, CommunityApp.named("Your Instagram account is never used",
                 "Your account in the %s app is never used"), ui.text1,
@@ -404,6 +406,14 @@ final class Sheets {
         card.addView(capped(body, 0.7f), fill());
         card.addView(agreeButtons(close, agree), below(14));
         close[0] = present(card, false, null);
+    }
+
+    /** Agreeing also turns on a request at every start, in Instagram, the one app with Health: said before agreeing. */
+    private void addNotesRow(LinearLayout glance) {
+        if (!ThemeCodes.INSTAGRAM.equals(CommunityApp.get().id())) return;
+        glance.addView(ui.hairline(Ui.indent(true)));
+        glance.addView(ui.infoRow("pulse", ui.text1, "Instagram asks for my notes as it starts", ui.text1,
+                "Such as a known issue on a new version. The request says nothing about you.", null));
     }
 
     private Runnable agreeAndThen(Runnable then) {
@@ -544,7 +554,7 @@ final class Sheets {
                 "Delete your account?", "This can't be undone.",
                 "Deleted for good", new String[][]{{Tr.f("Your account, %s", me.handle)},
                         {"The themes you shared, and their ratings and adds"}, {"Your ratings of other themes"},
-                        {"Your bug reports. Their issues on GitHub say “Removed by the reporter”; screenshots may stay."}},
+                        {"The reports you sent while signed in, or from this app. Their issues on GitHub say “Removed by the reporter”; screenshots may stay."}},
                 "Stays on this phone", new String[][]{{"Builds you saved, and themes you added from others"}},
                 "They leave the backups within 14 days. You're signed out once it's done.", "Delete for good",
                 () -> Api.deleteAccount((ok, error) -> {

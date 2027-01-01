@@ -20,6 +20,7 @@ import android.view.View;
 import android.view.ViewConfiguration;
 import android.view.ViewGroup;
 
+import app.southstar21.extension.shared.Errors;
 import app.southstar21.extension.shared.liquidglass.GlassTouchRouter;
 import app.southstar21.extension.shared.liquidglass.Spring;
 import app.southstar21.extension.shared.settings.Dims;
@@ -169,7 +170,7 @@ final class LiquidGlassLens extends View implements GlassTouchRouter.Lens {
     public boolean onTouchEvent(MotionEvent event) {
         if (event.getActionMasked() == MotionEvent.ACTION_DOWN) {
             layout.updatePill();
-            claimedDown = pill.contains(event.getX(), event.getY());
+            claimedDown = !broken && pill.contains(event.getX(), event.getY());
         }
         return false;
     }
@@ -177,6 +178,15 @@ final class LiquidGlassLens extends View implements GlassTouchRouter.Lens {
     /** Finger down on the pill: pop the lens towards it. */
     @Override
     public void beginPress(float localX) {
+        if (broken) return;
+        try {
+            beginPressNow(localX);
+        } catch (Throwable t) {
+            stop(t);
+        }
+    }
+
+    private void beginPressNow(float localX) {
         tracking = true;
         dragging = false;
         dragTarget = null;
@@ -210,6 +220,15 @@ final class LiquidGlassLens extends View implements GlassTouchRouter.Lens {
 
     @Override
     public void dragTo(float localX) {
+        if (broken) return;
+        try {
+            dragToNow(localX);
+        } catch (Throwable t) {
+            stop(t);
+        }
+    }
+
+    private void dragToNow(float localX) {
         dragging = true;
         if (southstar21) {
             x.target = clampX(dragAnchor + localX);
@@ -235,6 +254,15 @@ final class LiquidGlassLens extends View implements GlassTouchRouter.Lens {
     /** Finger lifted after a drag: snap onto the nearest tab and open it. */
     @Override
     public void endDrag(float localX) {
+        if (broken) return;
+        try {
+            endDragNow(localX);
+        } catch (Throwable t) {
+            stop(t);
+        }
+    }
+
+    private void endDragNow(float localX) {
         if (southstar21) {
             // Snap to the tab nearest the drop and open it once the drop has nearly arrived, so
             // YouTube Music's page switch doesn't stutter the drop on its way. The last crossing
@@ -266,6 +294,15 @@ final class LiquidGlassLens extends View implements GlassTouchRouter.Lens {
     /** Tap finished or gesture cancelled: YouTube Music handles the tap, the lens settles back. */
     @Override
     public void release() {
+        if (broken) return;
+        try {
+            releaseNow();
+        } catch (Throwable t) {
+            stop(t);
+        }
+    }
+
+    private void releaseNow() {
         tracking = false;
         dragging = false;
         if (southstar21) {
@@ -381,6 +418,7 @@ final class LiquidGlassLens extends View implements GlassTouchRouter.Lens {
     }
 
     private void step() {
+        boolean moved = isAnimating();
         long now = System.nanoTime();
         float dt = lastFrame == 0 ? 1f / 120f : Math.min((now - lastFrame) / 1e9f, 1f / 30f);
         lastFrame = now;
@@ -397,7 +435,15 @@ final class LiquidGlassLens extends View implements GlassTouchRouter.Lens {
             if (!tracking && lastSelected != null) x.target = centerOf(lastSelected);
         }
         if (southstar21) stepSouthstar21(dt, now);
-        if (isAnimating() || tracking) postInvalidateOnAnimation();
+        if (anotherFrame(moved, isAnimating(), tracking)) postInvalidateOnAnimation();
+    }
+
+    /**
+     * Whether to draw again: also once after the last step, as the tabs' size is only set before
+     * drawing, from where the springs were then.
+     */
+    static boolean anotherFrame(boolean movedBefore, boolean moving, boolean tracking) {
+        return movedBefore || moving || tracking;
     }
 
     private void stepSouthstar21(float dt, long now) {
@@ -454,8 +500,57 @@ final class LiquidGlassLens extends View implements GlassTouchRouter.Lens {
 
     // endregion
 
+    /** An error in drawing or in a touch: from then on the lens draws nothing and takes no touch. */
+    private boolean broken;
+
     @Override
     protected void onDraw(Canvas canvas) {
+        if (broken) return;
+        int saves = canvas.getSaveCount();
+        try {
+            drawLens(canvas);
+        } catch (Throwable t) {
+            canvas.restoreToCount(saves);
+            stop(t);
+        }
+    }
+
+    /**
+     * Never take the app down over a cosmetic patch. Nothing moves the drop after this, so what it
+     * was doing ends here: the tab waiting for it is opened, and the swollen tabs go back.
+     */
+    private void stop(Throwable t) {
+        broken = true;
+        Errors.caught("The bar's lens", t); // i18n: skip
+        View target = pendingClick;
+        pendingClick = null;
+        tracking = dragging = settleOnArrival = false;
+        try {
+            for (View child : tabs.transformed()) {
+                child.setScaleX(1f);
+                child.setScaleY(1f);
+                // The tabs' place is only ours while the southstar21 style moves them.
+                if (southstar21) {
+                    child.setTranslationX(0f);
+                    child.setTranslationY(0f);
+                }
+            }
+            glass.setPaneTransform(1f, 0f);
+            if (target != null) bar.post(() -> open(target));
+        } catch (Throwable again) {
+            Errors.caught("Putting the tabs back", again); // i18n: skip
+        }
+    }
+
+    private static void open(View tab) {
+        try {
+            tab.performClick();
+        } catch (Throwable t) {
+            Errors.caught("Opening the tab", t); // i18n: skip
+        }
+    }
+
+    private void drawLens(Canvas canvas) {
         asked = false;
         if (bar.getVisibility() != VISIBLE || lastSelected == null && !tracking) return;
         layout.updatePill();

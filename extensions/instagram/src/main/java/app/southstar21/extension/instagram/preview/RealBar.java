@@ -68,7 +68,8 @@ public final class RealBar {
         try {
             int id = IgIds.find(activity, "tab_bar");
             View v = id == 0 ? null : activity.findViewById(id);
-            if (!(v instanceof ViewGroup) || !v.isShown() || v.getWidth() == 0 || v.getHeight() == 0) return null;
+            if (!(v instanceof ViewGroup) || !v.isShown() || v.getWidth() == 0 || v.getHeight() == 0
+                    || v.getRotation() != 0f) return null;
             ViewGroup group = (ViewGroup) v;
             // The pill, from the outline the glass or solid bar gives it; else the whole bar.
             RectF pill = new RectF(0, 0, v.getWidth(), v.getHeight());

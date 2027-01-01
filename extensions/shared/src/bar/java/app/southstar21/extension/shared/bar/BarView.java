@@ -20,6 +20,7 @@ import android.widget.LinearLayout;
 import java.util.ArrayList;
 import java.util.List;
 
+import app.southstar21.extension.shared.liquidglass.SideBar;
 import app.southstar21.extension.shared.settings.Dims;
 import app.southstar21.extension.shared.settings.SystemColors;
 import app.southstar21.extension.shared.settings.Tr;
@@ -131,6 +132,26 @@ final class BarView extends LinearLayout {
     }
 
     // endregion
+
+    private float back;
+
+    /** Turns each tab's icon and badge together around the tab's middle, upright in a bar that stands; the tab keeps its place. */
+    void turnTabs(float back) {
+        if (this.back == 0f && back == 0f) return;
+        this.back = back;
+        for (int i = 0; i < getChildCount(); i++) {
+            View tab = tab(i), inside = tab(i).icon;
+            if (back == 0f) {
+                inside.setRotation(0f);
+                SideBar.pivotBack(inside);
+                continue;
+            }
+            float px = tab.getWidth() / 2f - inside.getLeft(), py = tab.getHeight() / 2f - inside.getTop();
+            if (inside.getRotation() != back) inside.setRotation(back);
+            if (inside.getPivotX() != px) inside.setPivotX(px);
+            if (inside.getPivotY() != py) inside.setPivotY(py);
+        }
+    }
 
     // region Something of the app's in the bar's row
 

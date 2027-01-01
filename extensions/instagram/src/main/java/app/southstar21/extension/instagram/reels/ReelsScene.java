@@ -28,7 +28,7 @@ final class ReelsScene extends Scene {
 
     @Override
     protected boolean captionAtEnd() {
-        return focus == DisableReelsPatch.NO_SCROLLING || focus == DisableReelsPatch.BLOCK_PLAYER;
+        return acted() == DisableReelsPatch.NO_SCROLLING || acted() == DisableReelsPatch.BLOCK_PLAYER;
     }
 
     @Override
@@ -41,15 +41,26 @@ final class ReelsScene extends Scene {
 
     @Override
     protected boolean captionAtBottom() {
-        return focus == DisableReelsPatch.HIDE_IN_FEED || focus == DisableReelsPatch.HIDE_IN_EXPLORE;
+        return acted() == DisableReelsPatch.HIDE_IN_FEED || acted() == DisableReelsPatch.HIDE_IN_EXPLORE;
     }
 
     @Override
     protected void paintScene(Canvas c) {
-        if (focus == DisableReelsPatch.HIDE_IN_EXPLORE) explore(c);
-        else if (focus == DisableReelsPatch.NO_SCROLLING) player(c);
-        else if (focus == DisableReelsPatch.BLOCK_PLAYER) chat(c);
+        if (acted() == DisableReelsPatch.HIDE_IN_EXPLORE) explore(c);
+        else if (acted() == DisableReelsPatch.NO_SCROLLING) player(c);
+        else if (acted() == DisableReelsPatch.BLOCK_PLAYER) chat(c);
         else feed(c);
+    }
+
+    /**
+     * The option whose picture is shown. The patch's own preview shows the Home feed, or if that's off,
+     * another that's on, so that Off and On differ.
+     */
+    private Object acted() {
+        if (focus != DisableReelsPatch.SETTINGS.enabled || DisableReelsPatch.HIDE_IN_FEED.get()) return focus;
+        if (DisableReelsPatch.HIDE_IN_EXPLORE.get()) return DisableReelsPatch.HIDE_IN_EXPLORE;
+        if (DisableReelsPatch.NO_SCROLLING.get()) return DisableReelsPatch.NO_SCROLLING;
+        return DisableReelsPatch.BLOCK_PLAYER.get() ? DisableReelsPatch.BLOCK_PLAYER : focus;
     }
 
     /** How strongly to outline what goes, while it's there. */
@@ -61,6 +72,9 @@ final class ReelsScene extends Scene {
 
     private void feed(Canvas c) {
         float gone = onF(DisableReelsPatch.HIDE_IN_FEED);
+        // Only Quiet shared reels is on: it has no picture of its own, so the feed stands for the patch.
+        if (focus == DisableReelsPatch.SETTINGS.enabled && DisableReelsPatch.QUIET_SHARES.get()
+                && !DisableReelsPatch.HIDE_IN_FEED.get()) gone = patchOn() ? loop() : 0f;
         avatar(c, 24f, 22f, 11f, 0, false);
         words(c, 42f, 17f, 64f, 9f, ink);
         photo(c, 0f, 40f, w, 46f, 1, 0f);

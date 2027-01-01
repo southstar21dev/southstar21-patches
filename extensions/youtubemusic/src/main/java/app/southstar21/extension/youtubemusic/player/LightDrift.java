@@ -35,6 +35,12 @@ final class LightDrift {
         return time;
     }
 
+    /** From 0 to 1 with a slow start and a slow end. */
+    static float ease(float t) {
+        float x = Math.max(0f, Math.min(1f, t));
+        return x * x * (3f - 2f * x);
+    }
+
     /** How far the first or the second of the two pictures is turned, in degrees: they turn against each other. */
     float angle(int which) {
         return which == 0 ? time * 360f / 30f : 180f - time * 360f / 45f;

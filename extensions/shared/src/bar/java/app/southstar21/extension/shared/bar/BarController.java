@@ -7,6 +7,7 @@ import android.view.ViewTreeObserver;
 import android.widget.FrameLayout;
 
 import app.southstar21.extension.shared.liquidglass.BackdropSampler;
+import app.southstar21.extension.shared.liquidglass.SideBar;
 import app.southstar21.extension.shared.liquidglass.SurfaceSnapshots;
 import app.southstar21.extension.shared.settings.Dims;
 
@@ -55,8 +56,7 @@ final class BarController implements ViewTreeObserver.OnPreDrawListener, Guard.F
     final Guard guard = new Guard(this::stopped);
     /** This pre-draw changed a size or margin, so the frame about to be drawn is stale. */
     private boolean relaidOut;
-    private int skippedFrames;
-    private static final int MAX_SKIPPED_FRAMES = 2;
+    private final SkippedFrames skipped = new SkippedFrames();
     /** The selected tab last frame, to notice a page switch. */
     private View lastTab;
     /** After a page switch, the videos under the bar aren't copied for this long. */
@@ -342,8 +342,8 @@ final class BarController implements ViewTreeObserver.OnPreDrawListener, Guard.F
             bar.postDelayed(sampleLater, SETTLED_SAMPLE_MS - since);
             return;
         }
-        if (paused || !bar.isAttachedToWindow() || bar.getVisibility() != View.VISIBLE
-                || styleSource.get().solid) return;
+        if (paused || !bar.isAttachedToWindow() || bar.getVisibility() != View.VISIBLE || lens.isOut()
+                || styleSource.get().solid || turn != 0f) return;
         glass.getPill().round(sampleRect);
         // What the window shows now has the last change in it: the samples taken while it
         // changed copied the frame before.
@@ -368,7 +368,11 @@ final class BarController implements ViewTreeObserver.OnPreDrawListener, Guard.F
     public boolean beforeFrame() {
         // One that's hidden (a preview's page put away, the garage's twin while there's no line, the
         // app's own container the bar stands in) shows nothing: invalidating its glass would only keep its window drawing empty frames.
-        if (preview ? !bar.isShown() : !host().isShown()) return true;
+        if (preview ? !bar.isShown() : !host().isShown()) {
+            // Nor does the glint need the sensor there.
+            lens.setTiltUnseen(true);
+            return true;
+        }
         if (!preview) {
             // Covered by the settled menu: nobody sees the bar. Checked every frame, so a cover
             // that went away without a word (its window torn down) never leaves it stopped.
@@ -399,12 +403,16 @@ final class BarController implements ViewTreeObserver.OnPreDrawListener, Guard.F
         enforce(live);
         // A solid bar shows nothing of what's behind it: no copies, redraws or sampling for it.
         boolean solid = styleSource.get().solid;
+        // Nor does one that is slid off the screen: only the blur along the bottom stays.
+        boolean seen = bar.getVisibility() == View.VISIBLE && !lens.isOut();
+        lens.setTiltUnseen(!seen);
         if (bar.getVisibility() == View.VISIBLE && !preview && !solid) {
             // Copy the videos under the bar, its glass and lens (which pokes out above it) and
             // the edge blur, down to the bottom of the screen.
             ViewGroup parent = (ViewGroup) bar.getParent();
             float top = bar.getTop() + bar.getTranslationY() - dp(100);
             snapshotRegion.set(bar.getLeft(), top, bar.getRight(), Math.max(top, parent.getHeight() + bottomInset));
+            if (turn != 0f) aroundBar(snapshotRegion);
             // A copy of a playing video changes every frame without the views knowing.
             if (!live && snapshots.copying(snapshotRegion)) {
                 live = true;
@@ -412,12 +420,12 @@ final class BarController implements ViewTreeObserver.OnPreDrawListener, Guard.F
             }
             if (live) snapshots.update(snapshotRegion);
         }
-        if (bar.getVisibility() == View.VISIBLE && !solid && live) {
+        if (seen && !solid && live) {
             // Content behind the bar may have changed this frame: record it again.
             glass.invalidateSelf();
         }
         // The solid bar's lens shows nothing of what's behind the bar, only the bar itself.
-        lens.sync((live && !solid) || barDirty);
+        lens.sync((live && !solid && seen) || barDirty);
         View tab = lens.selectedTabView();
         if (tab != lastTab) {
             boolean switched = lastTab != null && tab != null;
@@ -427,7 +435,7 @@ final class BarController implements ViewTreeObserver.OnPreDrawListener, Guard.F
                 SurfaceSnapshots.pauseCopies(SWITCH_COPY_PAUSE_MS);
             }
         }
-        if (bar.getVisibility() == View.VISIBLE && !preview && !solid && live) {
+        if (seen && !preview && !solid && live && turn == 0f) {
             glass.getPill().round(sampleRect);
             sampler.maybeSample(sampleRect, dp(20));
             // These samples copy the frame before this one: one more once it has settled.
@@ -438,12 +446,7 @@ final class BarController implements ViewTreeObserver.OnPreDrawListener, Guard.F
         // A frame drawn now would still show the old layout. Skip it and draw once the new layout
         // is in; the cap keeps this from ever stalling drawing. A preview draws every frame, which
         // keeps a slider being dragged in step with the finger.
-        if (relaidOut && !preview && skippedFrames < MAX_SKIPPED_FRAMES) {
-            skippedFrames++;
-            return false;
-        }
-        skippedFrames = 0;
-        return true;
+        return !skipped.skip(relaidOut && !preview);
     }
 
     /** The state of the views below the bar last frame (see {@link #contentChanged}). */
@@ -492,6 +495,7 @@ final class BarController implements ViewTreeObserver.OnPreDrawListener, Guard.F
             top = Math.min(top, bottomBlur.getTop() + bottomBlur.getTranslationY());
         }
         watchRegion.set(0, top, parent.getWidth(), parent.getHeight() + bottomInset);
+        if (turn != 0f) aroundBar(watchRegion);
         if (behind != null) {
             // The host may move over it, with the app's own container.
             parent.getLocationInWindow(location);
@@ -512,8 +516,11 @@ final class BarController implements ViewTreeObserver.OnPreDrawListener, Guard.F
         if (topEdge > 0 && topBlur != null) {
             watchRegion.bottom = topBlur.getHeight();
             watchRegion.top = 0;
+            watchRegion.left = 0;
+            watchRegion.right = parent.getWidth();
             topLive = topWatch.changed(parent, 0, barIndex, watchRegion, null);
             watchRegion.set(0, top, parent.getWidth(), parent.getHeight() + bottomInset);
+            if (turn != 0f) aroundBar(watchRegion);
         }
         return contentWatch.changed(parent, 0, barIndex, watchRegion, null);
     }
@@ -530,7 +537,9 @@ final class BarController implements ViewTreeObserver.OnPreDrawListener, Guard.F
         glass.setDark(dark);
         bar.setDark(dark);
         updateSystemBarInsets();
+        enforceSide();
         enforceGeometry();
+        placeAtSide();
         stepSide();
         // Before the blur, so it sees this frame's slide.
         lens.applyScrollHide();
@@ -569,7 +578,7 @@ final class BarController implements ViewTreeObserver.OnPreDrawListener, Guard.F
         if (topBlur == null || topBlur.getVisibility() != View.VISIBLE) return;
         BarStyle style = styleSource.get();
         topBlur.setLip(style.edgeOnly);
-        topBlur.setPlain(!style.frostedEdge);
+        topBlur.setPlain(!style.frostedEdge || style.lightweight);
         topBlur.setDark(dark, BarKit.app().page(dark));
         // On its way out it keeps the height it had.
         int height = topEdge > 0 ? topEdge + topBlur.tailPx() : topBlur.getLayoutParams().height;
@@ -579,7 +588,7 @@ final class BarController implements ViewTreeObserver.OnPreDrawListener, Guard.F
             relaidOut = true;
         }
         // Without the blur nothing in it is the page's.
-        if (topLive && style.frostedEdge) topBlur.invalidate();
+        if (topLive && style.frostedEdge && !style.lightweight) topBlur.invalidate();
     }
 
     private android.view.WindowInsets reachInsets;
@@ -666,6 +675,7 @@ final class BarController implements ViewTreeObserver.OnPreDrawListener, Guard.F
         // it is while the bar slides off. Edge only: a lip at the bottom of the screen instead.
         BarStyle style = styleSource.get();
         bottomBlur.setLip(style.edgeOnly);
+        bottomBlur.setPlain(style.lightweight);
         // A solid bar copies no videos: they stay sharp holes for a strip it mostly covers.
         bottomBlur.setSnapshots(style.solid ? null : snapshots);
         int height = style.edgeOnly ? bottomBlur.lipPx() : bar.getHeight() + bottomInset + bottomBlur.extraTop;
@@ -678,13 +688,13 @@ final class BarController implements ViewTreeObserver.OnPreDrawListener, Guard.F
         }
         // The previews' pages are the kit's own.
         bottomBlur.setDark(dark, preview ? 0 : BarKit.app().page(dark));
-        boolean shown = bar.getVisibility() == View.VISIBLE && bar.getHeight() > 0 && edgeBlurs();
+        boolean shown = bar.getVisibility() == View.VISIBLE && bar.getHeight() > 0 && edgeBlurs() && turn == 0f;
         if (shown && !preview) unclipAbove(height - bottomInset);
         int visibility = shown ? View.VISIBLE : View.GONE;
         if (bottomBlur.getVisibility() != visibility) bottomBlur.setVisibility(visibility);
         if (bottomBlur.getAlpha() != bar.getAlpha()) bottomBlur.setAlpha(bar.getAlpha());
         // Records what's behind it again, like the glass: only while that may have changed.
-        if (shown && live) bottomBlur.invalidate();
+        if (shown && live && !style.lightweight) bottomBlur.invalidate();
     }
 
     /** How high the blur was when the parents that end below its top were last let draw above themselves. */
@@ -722,7 +732,12 @@ final class BarController implements ViewTreeObserver.OnPreDrawListener, Guard.F
     /** How far above the bar that blur reaches, in px, 0 without it. */
     int edgeBlurAbove() {
         // The lip is lower than the bar.
-        return edgeBlurs() && !styleSource.get().edgeOnly ? bottomBlur.extraTop : 0;
+        return edgeBlurs() && !styleSource.get().edgeOnly ? bottomBlur.extraTop - bottomBlur.clearPx() : 0;
+    }
+
+    /** That blur reaches at most {@code px} above the bar. */
+    void setEdgeRoom(int px) {
+        bottomBlur.setClear(bottomBlur.extraTop - px);
     }
 
     void setEdgeBlur(boolean on) {
@@ -753,6 +768,35 @@ final class BarController implements ViewTreeObserver.OnPreDrawListener, Guard.F
         glass.invalidateSelf();
     }
 
+    /** What a tab takes in a bar that is as wide as its tabs need. */
+    private static final int FIT_TAB_DP = 80;
+    private boolean fit;
+    private int appliedFitTabs;
+
+    void setFit(boolean on) {
+        if (fit == on) return;
+        fit = on;
+        appliedForWidth = -1;
+        glass.invalidateSelf();
+    }
+
+    /** How much of the way to that width it goes: a demo moves it there and back. */
+    private float fitBy = 1f;
+
+    void fitBy(float amount) {
+        if (fitBy == amount) return;
+        fitBy = amount;
+        appliedForWidth = -1;
+        glass.invalidateSelf();
+        bar.postInvalidateOnAnimation();
+    }
+
+    private int shownTabs() {
+        int tabs = 0;
+        for (int i = 0; i < bar.getChildCount(); i++) if (bar.getChildAt(i).getVisibility() == View.VISIBLE) tabs++;
+        return tabs;
+    }
+
     /** From the bar's end to the edge it is measured from, were {@code room} px beside it taken: see {@link FloatingBar#margin}. */
     int marginWith(int room) {
         BarStyle style = styleSource.get();
@@ -766,7 +810,11 @@ final class BarController implements ViewTreeObserver.OnPreDrawListener, Guard.F
     private int margin(BarStyle style, int usable, int expressive) {
         if (expressive > 0) return Math.max(0, (usable - expressive) / 2);
         int margin = dp(style.sideMarginDp);
-        int maxPill = dp(MAX_PILL_WIDTH_DP);
+        if (fit && !style.docked()) {
+            int wanted = shownTabs() * dp(FIT_TAB_DP) + 2 * dp(style.tabInsetDp);
+            margin += Math.round(fitBy * Math.max(0, (usable - wanted) / 2 - margin));
+        }
+        int maxPill = turn != 0f ? sideLength : dp(MAX_PILL_WIDTH_DP);
         return usable - 2 * margin > maxPill ? (usable - maxPill) / 2 : margin;
     }
 
@@ -793,7 +841,7 @@ final class BarController implements ViewTreeObserver.OnPreDrawListener, Guard.F
         if (side == null || !side.wanted() || !side.visible() || bar.getVisibility() != View.VISIBLE) return false;
         glass.getPill();
         into.set(side.place);
-        into.offset(bar.getLeft() + bar.getTranslationX(), bar.getTop() + bar.getTranslationY());
+        SideBar.toParent(bar, into);
         return true;
     }
 
@@ -817,7 +865,7 @@ final class BarController implements ViewTreeObserver.OnPreDrawListener, Guard.F
     private void stepSide() {
         if (side == null || !side.step()) return;
         // What's behind the bar is the same: only the shape changes.
-        glass.invalidateCapsule();
+        glass.invalidateLook();
         bar.invalidateOutline();
         bar.postInvalidateOnAnimation();
     }
@@ -863,6 +911,7 @@ final class BarController implements ViewTreeObserver.OnPreDrawListener, Guard.F
 
     /** How much room the bar takes at its parent's bottom, in px: its own height, with its gap. */
     int reserved() {
+        if (turn != 0f) return 0;
         return appliedHeight > 0 ? appliedHeight : restingHeight(styleSource.get(), density, preview);
     }
 
@@ -874,18 +923,137 @@ final class BarController implements ViewTreeObserver.OnPreDrawListener, Guard.F
     }
 
     private static int gap(BarStyle style, float density, boolean preview) {
-        return !preview && BarKit.app().padsBelow() ? 0 : Dims.dp(density, style.bottomGapDp);
+        if (preview || !BarKit.app().padsBelow()) return Dims.dp(density, style.bottomGapDp);
+        return style.docked() ? 0 : Dims.dp(density, BarSettings.BOTTOM_LIFT.get());
+    }
+
+    float size() {
+        return glass.currentScale();
+    }
+
+    float wholeHeight() {
+        return glass.getFullPill().height();
     }
 
     /** The bar's shape right now, in its host's coordinates. */
     void bounds(android.graphics.RectF into) {
         into.set(glass.getPill());
-        into.offset(bar.getLeft() + bar.getTranslationX(), bar.getTop() + bar.getTranslationY());
+        SideBar.toParent(bar, into);
     }
 
     boolean floats() {
         return !styleSource.get().docked();
     }
+
+    // region At the side
+
+    /** The app wants the bar at the side of a wide screen (see {@link FloatingBar#setAtSide}). */
+    private boolean atSide;
+    /** How far the bar is turned while it stands there (see {@link SideBar}), 0 at the bottom. */
+    private float turn;
+    /** How long the standing bar may be, in px. */
+    private int sideLength;
+    /** How far the system bars and the cutout reach into the bar's host: left, top, right, bottom. */
+    private final int[] sideInsets = new int[4];
+    private final float[] sidePivot = new float[2];
+
+    void setAtSide(boolean on) {
+        if (atSide == on) return;
+        atSide = on;
+        bar.postInvalidateOnAnimation();
+    }
+
+    /** Whether the bar stands or lies now: a fold, a split screen, the style or the app can change it at any time. */
+    private void enforceSide() {
+        boolean stand = atSide && styleSource.get().expressive == ExpressiveLayout.NONE
+                && (preview || bar.getResources().getConfiguration().smallestScreenWidthDp >= SideBar.WIDE_DP);
+        float want = stand ? SideBar.turn(bar.getLayoutDirection() == View.LAYOUT_DIRECTION_RTL) : 0f;
+        if (want != turn) {
+            turn = want;
+            // Where Hide had it, before the pivot goes.
+            lens.setTurn(want);
+            lens.applyScrollHide();
+            bar.setRotation(want);
+            if (!stand) SideBar.pivotBack(bar);
+            // Nothing of the page is behind it there.
+            if (stand) glass.setBackdropLuminance(-1f);
+            appliedForWidth = -1;
+            relaidOut = true;
+        }
+        bar.turnTabs(-want);
+        if (!stand) return;
+        ViewGroup parent = (ViewGroup) bar.getParent();
+        readSideInsets(parent);
+        int length = Math.min(dp(MAX_PILL_WIDTH_DP), parent.getHeight() - sideInsets[1] - sideInsets[3]
+                - 2 * dp(styleSource.get().sideMarginDp));
+        if (length != sideLength) {
+            sideLength = length;
+            appliedForWidth = -1;
+        }
+    }
+
+    private void readSideInsets(ViewGroup parent) {
+        if (preview) return;
+        android.view.WindowInsets insets = bar.getRootWindowInsets();
+        if (insets == null) return;
+        int left, top, right, bottom;
+        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.R) {
+            android.graphics.Insets i = insets.getInsets(android.view.WindowInsets.Type.systemBars()
+                    | android.view.WindowInsets.Type.displayCutout());
+            left = i.left;
+            top = i.top;
+            right = i.right;
+            bottom = i.bottom;
+        } else {
+            left = insets.getStableInsetLeft();
+            top = insets.getStableInsetTop();
+            right = insets.getStableInsetRight();
+            bottom = insets.getStableInsetBottom();
+        }
+        View root = bar.getRootView();
+        placeAtRest(parent);
+        sideInsets[0] = Math.max(0, left - location[0]);
+        sideInsets[1] = Math.max(0, top - location[1]);
+        sideInsets[2] = Math.max(0, right - (root.getWidth() - location[0] - parent.getWidth()));
+        sideInsets[3] = Math.max(0, bottom - (root.getHeight() - location[1] - parent.getHeight()));
+    }
+
+    /** Turns the bar and the lens over it into place: the middle of the bar's bottom at the middle of the edge. */
+    private void placeAtSide() {
+        if (turn == 0f || bar.getWidth() <= 0) return;
+        ViewGroup parent = (ViewGroup) bar.getParent();
+        boolean right = turn < 0f;
+        int top = sideInsets[1], bottom = parent.getHeight() - sideInsets[3];
+        int tx = (right ? parent.getWidth() - sideInsets[2] : sideInsets[0]) - bar.getLeft();
+        int ty = (top + bottom) / 2 - bar.getTop();
+        // On whole pixels, or every icon would be a little soft.
+        int middle = bar.getWidth() / 2;
+        if (((tx + bar.getHeight() + ty - middle) & 1) != 0) ty++;
+        SideBar.pivot(middle, bar.getHeight(), tx, ty, right, sidePivot);
+        if (bar.getPivotX() != sidePivot[0] || bar.getPivotY() != sidePivot[1]) {
+            bar.setPivotX(sidePivot[0]);
+            bar.setPivotY(sidePivot[1]);
+            forceFrames(WAKE_FRAMES);
+        }
+        // The lens is the bar's size and extraTop, half of it on each side (see GlassLens.sync).
+        float lensY = sidePivot[1] + lens.extraTop / 2f;
+        if (lens.getPivotX() != sidePivot[0]) lens.setPivotX(sidePivot[0]);
+        if (lens.getPivotY() != lensY) lens.setPivotY(lensY);
+    }
+
+    /** The page's room for the bar beside it, 0 while it lies: the bar with its gap, and that gap again. */
+    int beside() {
+        return turn == 0f ? 0 : sideInsets[turn < 0f ? 2 : 0] + (appliedHeight > 0 ? appliedHeight : restingHeight(styleSource.get(), density, preview)) + dp(styleSource.get().bottomGapDp);
+    }
+
+    /** What's around the standing bar, in its host's coordinates. */
+    private void aroundBar(android.graphics.RectF out) {
+        out.set(glass.around());
+        SideBar.toParent(bar, out);
+        out.inset(-dp(24), -dp(24));
+    }
+
+    // endregion
 
     private void enforceGeometry() {
         int width = bar.getWidth();
@@ -937,6 +1105,11 @@ final class BarController implements ViewTreeObserver.OnPreDrawListener, Guard.F
                 : lens.expressive().width(style, usable);
         if (expressiveWidth != appliedExpressiveWidth) {
             appliedExpressiveWidth = expressiveWidth;
+            appliedForWidth = -1;
+        }
+        int fitTabs = fit ? shownTabs() : 0;
+        if (fitTabs != appliedFitTabs) {
+            appliedFitTabs = fitTabs;
             appliedForWidth = -1;
         }
         int margin = margin(style, usable, expressiveWidth);
@@ -1010,7 +1183,8 @@ final class BarController implements ViewTreeObserver.OnPreDrawListener, Guard.F
 
     /** What the bar has to keep clear of: the navigation bar under it, and in landscape a bar or a cutout beside it. */
     private void measureClear() {
-        android.view.WindowInsets insets = preview ? null : bar.getRootWindowInsets();
+        // Standing, it's kept clear of all that by where it's put (see placeAtSide).
+        android.view.WindowInsets insets = preview || turn != 0f ? null : bar.getRootWindowInsets();
         int left = 0, right = 0, bottom = 0;
         if (insets != null) {
             if (insets != clearInsets) readClear(insets);

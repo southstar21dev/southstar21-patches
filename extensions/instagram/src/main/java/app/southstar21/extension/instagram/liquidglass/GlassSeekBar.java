@@ -1,5 +1,6 @@
 package app.southstar21.extension.instagram.liquidglass;
 
+import android.content.Context;
 import android.graphics.Canvas;
 import android.graphics.Color;
 import android.graphics.ColorFilter;
@@ -19,6 +20,8 @@ import android.widget.SeekBar;
 
 import app.southstar21.extension.shared.liquidglass.JellyFeel;
 import java.lang.ref.WeakReference;
+import java.util.WeakHashMap;
+import java.util.function.Consumer;
 
 /**
  * The seek bar under a reel, as iOS 26 glass: a thin strip of frosted glass with a white fill for
@@ -31,9 +34,13 @@ import java.lang.ref.WeakReference;
  * it. On Android 12 and older, and on canvases that aren't hardware accelerated, the lens is a
  * plain white capsule.
  */
-final class GlassSeekBar extends Drawable {
+final class GlassSeekBar extends GuardedDrawable {
     /** The strip's thickness at rest and while dragged, and the lens's size. */
     private static final float TRACK_DP = 3f, TRACK_DRAGGED_DP = 7f;
+    /** The same with Thicker seek bar on. The lens stays well taller than the strip. */
+    private static final float THICK_DP = 6f, THICK_DRAGGED_DP = 10f;
+    /** At rest with Floating seek bar on, and how far it ends from the sides: as far as the caption. */
+    private static final float FLOATING_DP = 2f, INSET_DP = 16f;
     private static final float LENS_W_DP = 38f, LENS_H_DP = 24f;
     /** Room around the lens for its shadow, in its render node. */
     private static final float LENS_PAD_DP = 8f;
@@ -122,6 +129,10 @@ final class GlassSeekBar extends Drawable {
     private float rate;
     /** How long Instagram's last two steps were apart (ms). */
     private float interval = 250f;
+    /** Thicker seek bar: 1 with it, 0 without; between them only while a preview changes over. */
+    private float thick;
+    /** Floating seek bar, the same way. */
+    private float floating;
     /** How shown the seek bar is (its own alpha and its parents'), 0 when it isn't. */
     private float shown;
     /** The video layout's place in the page. */
@@ -154,6 +165,17 @@ final class GlassSeekBar extends Drawable {
         this.page = new WeakReference<>(page);
         this.video = video != null ? new WeakReference<>(video) : null;
         boolean changed = false;
+        float thickNow = LiquidGlassNavBarPatch.REELS_SEEK_THICK.get() ? 1f : 0f;
+        if (thick != thickNow) {
+            thick = thickNow;
+            changed = true;
+        }
+        float floatingNow = LiquidGlassNavBarPatch.REELS_SEEK_FLOATING.get() ? 1f : 0f;
+        if (floating != floatingNow) {
+            floating = floatingNow;
+            changed = true;
+        }
+        inset(seekBar, floatingNow > 0f ? Math.round(INSET_DP * density) : 0);
         if (getBounds().width() != page.getWidth() || getBounds().height() != page.getHeight()) {
             setBounds(0, 0, page.getWidth(), page.getHeight());
             changed = true;
@@ -218,6 +240,38 @@ final class GlassSeekBar extends Drawable {
         // The next frame for the springs and the glide, which nothing else may ask for: a paused
         // reel, or the moment the finger lifts, drew no frames, and the lens shrank in jumps.
         if (springing || moving) page.postInvalidateOnAnimation();
+    }
+
+    /** In a preview, what the lens shows in place of a reel's video. */
+    private Consumer<Canvas> picture;
+
+    /**
+     * Once a frame in a preview, which has no seek bar of Instagram's: the strip from {@code left} to
+     * {@code right} at {@code cy}, how far it has played, whether a finger holds it, and how much it is
+     * the thicker and the floating one. {@code picture} draws what's under it, for the lens.
+     */
+    void act(Context context, Consumer<Canvas> picture, float left, float right, float cy, float p, boolean dragged,
+             float thick, float floating) {
+        this.picture = picture;
+        this.thick = thick;
+        this.floating = floating;
+        float in = INSET_DP * density * floating;
+        left += in;
+        right -= in;
+        shown = 1f;
+        track.set(left, cy, right, cy);
+        long now = SystemClock.uptimeMillis();
+        float dt = stepped == 0 ? 0f : Math.min(0.05f, (now - stepped) / 1000f);
+        stepped = now;
+        if (dragged && !held) {
+            jelly = LiquidGlassNavBarPatch.jelly(context);
+            stretch.stop();
+        }
+        held = dragged;
+        progress = p;
+        grow.target = dragged ? 1f : 0f;
+        grow.step(dt);
+        if (jelly) stretch.step(dt, left + (right - left) * p, grow.velocity, dragged);
     }
 
     /** Whether the seek bar was held last frame, and the tenth of the reel it was on then. */
@@ -289,11 +343,38 @@ final class GlassSeekBar extends Drawable {
         return progress != before || rate > 0f && now - reportedAt < interval * 1.5f;
     }
 
+    /** The seek bars moved in from the sides: the padding they had, and the one they were given. */
+    private static final WeakHashMap<SeekBar, int[]> insets = new WeakHashMap<>();
+
+    /**
+     * Moves the ends of {@code seekBar} {@code by} in from its sides, or back with 0. By its padding: it's
+     * what a seek bar goes by to find where in the reel a finger is, so the thumb stays under it.
+     */
+    private static void inset(SeekBar seekBar, int by) {
+        int[] was = insets.get(seekBar);
+        if (by == 0 && was == null) return;
+        int left = seekBar.getPaddingLeft(), right = seekBar.getPaddingRight();
+        // Instagram may have given it another since.
+        if (was == null || left != was[2] || right != was[3]) was = new int[]{left, right, left, right};
+        int toLeft = by == 0 ? was[0] : Math.max(by, was[0]), toRight = by == 0 ? was[1] : Math.max(by, was[1]);
+        if (left != toLeft || right != toRight) {
+            seekBar.setPadding(toLeft, seekBar.getPaddingTop(), toRight, seekBar.getPaddingBottom());
+        }
+        if (by == 0) {
+            insets.remove(seekBar);
+        } else {
+            was[2] = toLeft;
+            was[3] = toRight;
+            insets.put(seekBar, was);
+        }
+    }
+
     /** Turns Instagram's own drawing of {@code seekBar} off (on with {@code on}), keeping its touches. */
     static void hide(SeekBar seekBar, boolean on) {
         int alpha = on ? 0xFF : 0;
         setAlpha(seekBar.getProgressDrawable(), alpha);
         setAlpha(seekBar.getThumb(), alpha);
+        if (on) inset(seekBar, 0);
     }
 
     private static void setAlpha(Drawable d, int alpha) {
@@ -302,10 +383,18 @@ final class GlassSeekBar extends Drawable {
     }
 
     @Override
-    public void draw(Canvas canvas) {
+    String part() {
+        return "Seek bar";
+    }
+
+    @Override
+    void drawNow(Canvas canvas) {
         if (shown <= 0f || track.width() <= 0f) return;
         float g = Math.max(0f, grow.value);
-        float h = (TRACK_DP + (TRACK_DRAGGED_DP - TRACK_DP) * g) * density;
+        float thin = TRACK_DP + (FLOATING_DP - TRACK_DP) * floating;
+        float rest = thin + (THICK_DP - thin) * thick;
+        float dragged = TRACK_DRAGGED_DP + (THICK_DRAGGED_DP - TRACK_DRAGGED_DP) * thick;
+        float h = (rest + (dragged - rest) * g) * density;
         bar.set(track.left, track.centerY() - h / 2f, track.right, track.centerY() + h / 2f);
         float thumbX = track.left + track.width() * progress;
 
@@ -337,7 +426,7 @@ final class GlassSeekBar extends Drawable {
         x = Math.max(track.left + w / 2f - h / 2f, Math.min(track.right - w / 2f + h / 2f, x));
         float cy = track.centerY();
         View video = this.video != null ? this.video.get() : null;
-        if (video == null || Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU || !canvas.isHardwareAccelerated()) {
+        if (video == null && picture == null || Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU || !canvas.isHardwareAccelerated()) {
             float r = h / 2f;
             plainLens.setAlpha(Math.round(0xF2 * g));
             canvas.drawRoundRect(x - w / 2f, cy - r, x + w / 2f, cy + r, r, r, plainLens);
@@ -371,7 +460,11 @@ final class GlassSeekBar extends Drawable {
             rc.drawColor(Color.BLACK);
             int save = rc.save();
             rc.translate(videoX - nodeLeft, videoY - nodeTop);
-            ReelsBlur.drawVideoLayers(rc, video);
+            if (video != null) {
+                float by = ReelsBlur.grownBy(video);
+                if (by != 1f) rc.scale(by, by);
+                ReelsBlur.drawVideoLayers(rc, video);
+            } else picture.accept(rc);
             rc.restoreToCount(save);
             // The strip under the lens, magnified with the video.
             rc.translate(-nodeLeft, -nodeTop);

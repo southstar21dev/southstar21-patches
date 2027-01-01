@@ -12,4 +12,9 @@ public interface Demo {
     void force(BooleanSetting setting, boolean on);
 
     void setOnToggled(Consumer<Boolean> listener);
+
+    /** How tall the sheet shows it. */
+    default int heightDp() {
+        return 220;
+    }
 }

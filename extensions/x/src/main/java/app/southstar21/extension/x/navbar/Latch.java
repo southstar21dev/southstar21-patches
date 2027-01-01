@@ -30,6 +30,11 @@ final class Latch {
         return t == null ? null : where + ": " + t;
     }
 
+    /** In which step of ours, or null. */
+    String where() {
+        return cause == null ? null : where;
+    }
+
     Throwable cause() {
         return cause;
     }

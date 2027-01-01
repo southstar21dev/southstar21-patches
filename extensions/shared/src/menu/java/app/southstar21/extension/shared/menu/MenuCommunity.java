@@ -140,7 +140,16 @@ public class MenuCommunity extends CommunityApp {
         }
         List<String[]> rows = rows(shown);
         rows.add(0, new String[]{MenuHome.STYLE, BarMenu.STYLES[style]});
+        String gone = gone();
+        if (gone != null) rows.add(1, new String[]{"Bar right now", gone}); // i18n: skip
         return rows;
+    }
+
+    /** Why the app's own bar shows although ours is on, in English, or null. */
+    private String gone() {
+        String stopped = app.stopped();
+        return stopped != null ? "Stopped: " + stopped // i18n: skip
+                : app.rests() ? "Resting, the app closed unexpectedly with it on" : null; // i18n: skip
     }
 
     /** {title, value} of each, in English. Two with one name say which switch they hang off. */

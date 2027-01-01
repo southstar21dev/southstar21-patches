@@ -16,7 +16,9 @@ import android.view.ViewGroup;
 import android.view.ViewOutlineProvider;
 import android.view.ViewTreeObserver;
 
+import app.southstar21.extension.instagram.compat.HushGramNavStrip;
 import app.southstar21.extension.shared.liquidglass.JellyFeel;
+import app.southstar21.extension.shared.liquidglass.Siblings;
 import app.southstar21.extension.shared.liquidglass.Spring;
 import java.lang.ref.WeakReference;
 import java.util.ArrayList;
@@ -500,15 +502,21 @@ final class ShareSheetGlass {
         private ShareGlassDrawable.Band band;
         private ShareGlassDrawable.Strip strip;
         private View bandView;
+        /** The list of people while it runs on under the action row (see {@link #runUnderRow}). */
+        private WeakReference<ViewGroup> unclipped;
         private final Rows recipients = new Rows();
         private final Rows actions = new Rows();
         private boolean styled;
         private boolean dark;
         private boolean layoutChanged;
+        /** After a layout, the strip may have something of another patch over it. */
+        private boolean stripBelow;
         private long restyledAt;
         private long refreshedAt;
         private final int[] loc = new int[2];
         private int lastX = Integer.MIN_VALUE, lastY, lastW, lastH;
+        /** {@link Siblings#surfaceChanges} at the last recording. */
+        private int lastSurfaces;
         private final float[] bandOff = new float[2];
         /** Jelly mode: the sheet's own motion on top of Instagram's, or null. */
         private SheetRise rise;
@@ -587,6 +595,17 @@ final class ShareSheetGlass {
                 shapes.frame();
                 return;
             }
+            if (stripBelow) {
+                // HushGram's black cover for the gesture bar comes onto the same overlay with a
+                // layout, over the glass (issue #249). The strip goes on top of it again, and
+                // covers it also where the container reaches down to the bottom of the screen.
+                stripBelow = false;
+                if (strip != null) {
+                    decor.getOverlay().remove(strip);
+                    decor.getOverlay().add(strip);
+                    strip.from(HushGramNavStrip.top(decor));
+                }
+            }
             rise();
             holdButtons();
             keepFresh();
@@ -607,6 +626,7 @@ final class ShareSheetGlass {
             scrollTo(Math.round(rise.contentBehind()));
             // The last one draws the plain edge again.
             glass.setRise(rise.atRest() ? null : rise, loc[1] == lastY && loc[0] == lastX
+                    && Siblings.surfaceChanges(content) == lastSurfaces
                     && SystemClock.uptimeMillis() - refreshedAt < REFRESH_MS);
             content.invalidate();
             if (strip != null) strip.invalidateSelf();
@@ -735,6 +755,26 @@ final class ShareSheetGlass {
             if (a == null && ids.reshareRowTop != 0) a = content.findViewById(ids.reshareRowTop);
             actions.set(a instanceof ViewGroup ? (ViewGroup) a : null);
             if (flat) shapes.share(recipients.list);
+            else runUnderRow(recipients.list);
+        }
+
+        /**
+         * Instagram keeps the action row's height free under the people as padding and cuts them
+         * off there. Half open, the row is moved up over them and its glass fades them out. At full
+         * height it lies right on the padding, and they ended at a hard line above it instead
+         * (issue #250): now they run on under the row there too.
+         */
+        private void runUnderRow(ViewGroup list) {
+            if (list == null || band == null) return;
+            boolean under = band.covers(list);
+            if (under == !list.getClipToPadding()) return;
+            if (under) {
+                unclipped = new WeakReference<>(list);
+                list.setClipToPadding(false);
+            } else if (unclipped != null && unclipped.get() == list) {
+                unclipped = null;
+                list.setClipToPadding(true);
+            }
         }
 
         private void save(View v) {
@@ -980,7 +1020,10 @@ final class ShareSheetGlass {
             int w = content.getWidth(), h = content.getHeight();
             long now = SystemClock.uptimeMillis();
             boolean moved = loc[0] != lastX || loc[1] != lastY || w != lastW || h != lastH;
-            if (moved || now - refreshedAt >= REFRESH_MS) {
+            // A video that starts below the sheet ends up in the recording made before it (see Siblings).
+            int surfaces = Siblings.surfaceChanges(content);
+            if (moved || surfaces != lastSurfaces || now - refreshedAt >= REFRESH_MS) {
+                lastSurfaces = surfaces;
                 lastX = loc[0];
                 lastY = loc[1];
                 lastW = w;
@@ -1003,6 +1046,7 @@ final class ShareSheetGlass {
         @Override
         public void onGlobalLayout() {
             layoutChanged = true;
+            stripBelow = true;
         }
 
         /** Puts back everything the session changed. */
@@ -1014,6 +1058,9 @@ final class ShareSheetGlass {
             for (int i = 0; i < held.size(); i++) held.get(i).end();
             held.clear();
             scrollTo(0);
+            ViewGroup list = unclipped != null ? unclipped.get() : null;
+            if (list != null) list.setClipToPadding(true);
+            unclipped = null;
             if (strip != null) {
                 decor.getOverlay().remove(strip);
                 strip = null;

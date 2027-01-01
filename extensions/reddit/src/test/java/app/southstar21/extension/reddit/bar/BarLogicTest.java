@@ -74,6 +74,21 @@ public class BarLogicTest {
     }
 
     @Test
+    public void searchOpensByWayOfHomeUntilHomeWasThere() {
+        Tabs tabs = new Tabs();
+        assertFalse(tabs.canSearch());
+        tabs.add(tab("Inbox", "UnifiedInbox", true, false));
+        assertFalse(tabs.canSearch());
+        tabs.add(tab("Home", "Home", false, false));
+        assertTrue(tabs.canSearch());
+        // A link opens a second activity: its bar knows nothing of the first one's Home.
+        Tabs second = new Tabs(tabs);
+        assertFalse(second.canSearch());
+        second.search = () -> null;
+        assertTrue(second.canSearch());
+    }
+
+    @Test
     public void badgesShowOnlyWhereRedditDrawsOne() {
         Tabs tabs = filled();
         tabs.badge("UnifiedInbox", 3);

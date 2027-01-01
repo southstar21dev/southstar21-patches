@@ -128,9 +128,17 @@ final class KitBar implements FloatingBar.Listener {
             if (index >= 0) floating.select(id(index));
         }
         floating.setRoom(room);
+        boolean fit = Settings.barFit();
+        if (fit != fitted) {
+            fitted = fit;
+            floating.setFit(fit);
+            tabsVersion++;
+        }
         cutOut(docked);
     }
 
+    /** The bar is only as wide as its tabs need. */
+    private boolean fitted;
     private int side, sideRoom, sideWidth, sideTabs = -1;
     private BarLook sideLook;
     /** Goes up with every change of the tabs. */

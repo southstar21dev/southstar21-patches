@@ -47,33 +47,41 @@ public final class DownloadPatch {
             TAP = Health.feature("Download button", "Tapping it");
 
     static final BooleanSetting IN_FEED = new BooleanSetting("download_feed",
-            "Posts", "Next to Save. A carousel is saved with all its pages.", false,
+            "Posts", "Next to Save. You pick which photos of a carousel to keep.", false,
             () -> !DownloadButtons.theirsInFeed())
-            .help("Adds a download button next to Save under every post. One tap saves the photo or video, "
-                    + "and a carousel is saved with all its pages.")
+            .help("Adds a download button next to Save under every post. A tap opens a small sheet where you pick "
+                    + "what to keep, and share it if you like.")
             .places("Home feed", "Posts opened from a profile");
     static final BooleanSetting IN_REELS = new BooleanSetting("download_reels",
             "Reels", "On top of the buttons on the right.", false, () -> !DownloadButtons.theirsInReels())
-            .help("Adds a download button above Like on every reel. One tap saves the video with its sound.")
+            .help("Adds a download button above Like on every reel. Keep the video with its sound, only the sound, "
+                    + "or the cover picture.")
             .places("Reels");
+    static final BooleanSetting AT_ONCE = new BooleanSetting("download_at_once",
+            "Save right away", "One tap saves everything, without the sheet.", false, false)
+            .help("A tap on the button saves the photo or video at once, and a carousel with all its pages. The ring "
+                    + "in the button and the message at the end show how it goes.")
+            .places("Posts", "Reels");
     public static final PatchSettings SETTINGS = new PatchSettings("download",
             "Download button",
             "Saves photos and videos to the gallery.",
             DownloadPatch::isIncluded, false,
             new SettingsGroup("Show it on",
                     "Where another patch already shows a download button, ours starts switched off.",
-                    IN_FEED, IN_REELS))
+                    IN_FEED, IN_REELS),
+            new SettingsGroup("When you tap it", AT_ONCE))
             .scenes(DownloadScene::create)
-            .heroes(DownloadHero::create, "Keep it with one tap")
+            .heroes(DownloadHero::create, "Pick what to keep")
             .icon(Icons.Glyph.DOWNLOAD, SystemColors.GREEN_LIGHT)
             .about("Adds a download button to posts and reels. It saves the sharpest version Instagram has: "
-                    + "photos to Pictures/Instagram, and videos to Movies/Instagram. Posts already on screen get the "
-                    + "button once they load again.",
+                    + "photos to Pictures/Instagram, videos to Movies/Instagram and sounds to Music/Instagram. Posts "
+                    + "already on screen get the button once they load again.",
                     "So you can keep a photo or video without a screenshot. It only works for what your account can "
                     + "already see. Ask before you share something that isn't yours.");
 
     /** The size of the button's touch area. The icon in it is 24 dp. */
     private static final int FEED_WIDTH = 40, FEED_HEIGHT = 44, REEL_WIDTH = 44, REEL_HEIGHT = 48;
+    private static final int REEL_COLOR = 0xFFFFFFFF;
     static final String BUTTON_TAG = "southstar21_download";
     private static final String ROLE = "android.widget.Button";
 
@@ -180,7 +188,7 @@ public final class DownloadPatch {
             // Save's own color: it follows the theme, and whatever another patch made of it.
             int color = iconColor(buttons.get(buttons.size() - 1));
             if (color == 0) return;
-            Object icon = icon(Click.on(media), Tr.t("Download"), ROLE, BUTTON_TAG, dp(FEED_WIDTH), dp(FEED_HEIGHT),
+            Object icon = icon(Click.on(media, color), Tr.t("Download"), ROLE, BUTTON_TAG, dp(FEED_WIDTH), dp(FEED_HEIGHT),
                     color, false);
             if (icon != null) buttons.add(buttons.size() - 1, icon);
             trace("feed", media);
@@ -196,8 +204,8 @@ public final class DownloadPatch {
             if (!SETTINGS.isActive() || !IN_REELS.get() || holder.size() != 1) return;
             Object media = reelMedia(component);
             if (media == null) return;
-            Object icon = icon(Click.on(media), Tr.t("Download"), ROLE, BUTTON_TAG, dp(REEL_WIDTH), dp(REEL_HEIGHT),
-                    0xFFFFFFFF, true);
+            Object icon = icon(Click.on(media, REEL_COLOR), Tr.t("Download"), ROLE, BUTTON_TAG, dp(REEL_WIDTH), dp(REEL_HEIGHT),
+                    REEL_COLOR, true);
             if (icon == null) return;
             List<Object> both = new ArrayList<>(2);
             both.add(icon);
@@ -220,14 +228,18 @@ public final class DownloadPatch {
     /** What a tap does, in the shape Litho wants it: one of Kotlin's functions with one parameter. */
     static final class Click implements InvocationHandler {
         private final Object media;
+        /** The icon's color, for what takes its place while it saves. */
+        private final int color;
 
-        private Click(Object media) {
+        private Click(Object media, int color) {
             this.media = media;
+            this.color = color;
         }
 
-        static Object on(Object media) throws ClassNotFoundException {
+        static Object on(Object media, int color) throws ClassNotFoundException {
             Class<?> function = Function.TYPE;
-            return Proxy.newProxyInstance(function.getClassLoader(), new Class<?>[]{function}, new Click(media));
+            return Proxy.newProxyInstance(function.getClassLoader(), new Class<?>[]{function},
+                    new Click(media, color));
         }
 
         /** Looked up once, the first time a button is made. */
@@ -260,15 +272,16 @@ public final class DownloadPatch {
                 case "equals":
                     // The same button for the same post, so Litho keeps its view when the row is drawn again.
                     Object other = args[0];
-                    return other != null && Proxy.isProxyClass(other.getClass())
-                            && Proxy.getInvocationHandler(other) instanceof Click
-                            && ((Click) Proxy.getInvocationHandler(other)).media == media;
+                    if (other == null || !Proxy.isProxyClass(other.getClass())
+                            || !(Proxy.getInvocationHandler(other) instanceof Click)) return false;
+                    Click click = (Click) Proxy.getInvocationHandler(other);
+                    return click.media == media && click.color == color;
                 case "hashCode":
                     return System.identityHashCode(media);
                 case "toString":
                     return "southstar21 download"; // i18n: skip
                 default:
-                    save(media, viewIn(args == null || args.length == 0 ? null : args[0]));
+                    save(media, viewIn(args == null || args.length == 0 ? null : args[0]), color);
                     return Function.UNIT;
             }
         }
@@ -285,40 +298,69 @@ public final class DownloadPatch {
                     }
                 }
             } catch (ReflectiveOperationException | RuntimeException ignored) {
-                // Only needed to ask for storage access on Android 9.
+                // Without it there's no sheet, and everything is saved at once.
             }
             return null;
         }
     }
 
-    /** Saves a post after a tap on its button. {@code view} is what was tapped, if that's known. */
-    static void save(Object media, View view) {
+    /** Opens the sheet, or saves at once, after a tap on a post's button. {@code view} is what was tapped, if that's known. */
+    static void save(Object media, View view, int color) {
         try {
             Context context = Settings.applicationOrNull();
             if (context == null && view != null) context = view.getContext();
             if (context == null) return;
             if (!mayWrite(context, view)) return;
             Context app = context;
-            Background.run(() -> start(app, media));
+            // Away from the main thread: a video's list of streams is long.
+            Background.run(() -> read(app, media, view, color));
         } catch (Throwable t) {
             Health.report(TAP, t);
         }
     }
 
-    /** Reads what there is to save, away from the main thread: a video's list of streams is long. */
-    private static void start(Context app, Object media) {
+    private static void read(Context app, Object media, View view, int color) {
         try {
             Post post = Post.read(media);
             if (post.items.isEmpty()) {
                 Downloader.say(app, Tr.t("There's nothing to download in this post"));
                 return;
             }
-            Downloader.save(app, post.id(), post.items, post.names(), post.pages);
+            Job job = new Job(post.id(), post.items, post.names(), post.pages);
+            Background.post(() -> begin(app, job, view, color));
         } catch (Throwable t) {
-            Health.report(TAP, t);
-            Log.w(TAG, "Couldn't start the download", t);
-            Downloader.say(app, Tr.t("Couldn't download this post"));
+            failed(app, t);
         }
+    }
+
+    private static void failed(Context app, Throwable t) {
+        Health.report(TAP, t);
+        Log.w(TAG, "Couldn't start the download", t);
+        Downloader.say(app, Tr.t("Couldn't download this post"));
+    }
+
+    private static void begin(Context app, Job read, View view, int color) {
+        try {
+            if (DownloadStage.again(read.id)) return;
+            Job goesOn = Job.running(read.id), job = goesOn != null ? goesOn : read;
+            Activity activity = activity(view);
+            if (activity != null && view.isAttachedToWindow() && !activity.isFinishing() && !activity.isDestroyed()) {
+                DownloadStage.show(activity, view, color, job, AT_ONCE.get());
+                return;
+            }
+            // Nowhere to show it: it says how it goes in two short messages.
+            Downloader.say(app, Tr.t(goesOn != null ? "Already downloading" : "Downloading"));
+            job.start(app);
+        } catch (Throwable t) {
+            failed(app, t);
+        }
+    }
+
+    /** The activity {@code view} is in, or null. */
+    private static Activity activity(View view) {
+        Context c = view == null ? null : view.getContext();
+        while (c instanceof ContextWrapper && !(c instanceof Activity)) c = ((ContextWrapper) c).getBaseContext();
+        return c instanceof Activity ? (Activity) c : null;
     }
 
     /** Android 9 wants to be asked before an app adds to the gallery. Newer versions don't. */
@@ -326,10 +368,9 @@ public final class DownloadPatch {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q
                 || context.checkSelfPermission(Manifest.permission.WRITE_EXTERNAL_STORAGE)
                 == PackageManager.PERMISSION_GRANTED) return true;
-        Context c = view == null ? null : view.getContext();
-        while (c instanceof ContextWrapper && !(c instanceof Activity)) c = ((ContextWrapper) c).getBaseContext();
-        if (c instanceof Activity) {
-            ((Activity) c).requestPermissions(new String[]{Manifest.permission.WRITE_EXTERNAL_STORAGE}, 0x5322);
+        Activity activity = activity(view);
+        if (activity != null) {
+            activity.requestPermissions(new String[]{Manifest.permission.WRITE_EXTERNAL_STORAGE}, 0x5322);
         }
         Downloader.say(context, Tr.t("Allow storage access, then tap Download again"));
         return false;
@@ -382,16 +423,25 @@ public final class DownloadPatch {
                 }
             }
             String manifest = string(mediaField(media, Key.MANIFEST));
-            if (videos.isEmpty() && manifest == null) {
-                Object info = mediaField(media, Key.IMAGES);
-                List<?> candidates = info == null ? null : imageCandidates(info);
-                if (candidates != null) {
-                    for (Object c : candidates) {
-                        if (c != null) images.add(new Rendition(imageUrl(c), imageWidth(c), imageHeight(c)));
-                    }
+            // A video has them too: its cover.
+            Object info = mediaField(media, Key.IMAGES);
+            List<?> candidates = info == null ? null : imageCandidates(info);
+            if (candidates != null) {
+                for (Object c : candidates) {
+                    if (c != null) images.add(new Rendition(imageUrl(c), imageWidth(c), imageHeight(c)));
                 }
             }
-            return Item.of(images, videos, manifest);
+            return Item.of(images, videos, manifest, hasAudio(media));
+        }
+
+        /** Null if the post doesn't say: asking its model for a field it doesn't have throws. */
+        private static Boolean hasAudio(Object media) {
+            try {
+                Object audio = mediaField(media, Key.HAS_AUDIO);
+                return audio instanceof Boolean ? (Boolean) audio : null;
+            } catch (IllegalArgumentException e) {
+                return null;
+            }
         }
 
         private static String string(Object o) {
@@ -407,7 +457,8 @@ public final class DownloadPatch {
     static final class Key {
         static final int USER = "user".hashCode(), USERNAME = "username".hashCode(), CODE = "code".hashCode(),
                 CAROUSEL = "carousel_media".hashCode(), IMAGES = "image_versions2".hashCode(),
-                VIDEO_VERSIONS = "video_versions".hashCode(), MANIFEST = "video_dash_manifest".hashCode();
+                VIDEO_VERSIONS = "video_versions".hashCode(), MANIFEST = "video_dash_manifest".hashCode(),
+                HAS_AUDIO = "has_audio".hashCode();
 
         private Key() {
         }
@@ -423,6 +474,7 @@ public final class DownloadPatch {
         for (Item i : post.items) {
             s.append(i.video ? " | video " : " | photo ");
             if (i.file != null) s.append(i.file.width).append('x').append(i.file.height);
+            if (i.video) s.append(i.silent ? " silent" : i.sound != null ? " own sound" : " sound in the video only");
             if (i.streams != null) {
                 s.append(" streams ").append(i.streams.video.width).append('x').append(i.streams.video.height)
                         .append(i.streams.audio == null ? " silent" : " with sound");

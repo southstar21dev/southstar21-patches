@@ -27,6 +27,16 @@ final class Rendition {
         return best;
     }
 
+    /** The one with the fewest pixels that's at least {@code width} wide, or the best if none is. */
+    static Rendition smallest(List<Rendition> all, int width) {
+        Rendition small = null;
+        for (Rendition r : all) {
+            if (r == null || !usable(r.url) || r.width < width) continue;
+            if (small == null || r.pixels() < small.pixels()) small = r;
+        }
+        return small != null ? small : best(all);
+    }
+
     /** Only Instagram's encrypted addresses are ever loaded. */
     static boolean usable(String url) {
         return url != null && url.regionMatches(true, 0, "https://", 0, 8) && url.length() > 8;

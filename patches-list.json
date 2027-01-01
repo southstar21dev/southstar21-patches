@@ -38,7 +38,7 @@
     },
     {
       "name": "Change package name",
-      "description": "Installs the patched app next to the original Instagram, as an app of its own with its own login. Pick the package name and app name in the options. Notifications while the app is closed, signing in through the Facebook app and Instagram links that open the app by themselves can't be promised in such a copy, and it doesn't update an Instagram that is already installed.",
+      "description": "Installs the patched app next to the original Instagram, as an app of its own with its own login. Pick the package name and app name in the options. Notifications while the app is closed, signing in through the Facebook app and Instagram links that open the app by themselves can't be promised in such a copy, and it doesn't update an Instagram that is already installed. With another developer's patch for the same selected too, that one gives the name.",
       "default": false,
       "category": null,
       "compatiblePackages": [
@@ -529,7 +529,7 @@
     },
     {
       "name": "Download button",
-      "description": "Adds a download button to posts in the feed and reels. Photos, videos and every page of a carousel are saved to the gallery in the best quality Instagram has for them.",
+      "description": "Adds a download button to posts in the feed and reels. It opens a small sheet where you pick what to keep: photos, videos, only the sound or the cover, in the best quality Instagram has for them.",
       "default": false,
       "category": null,
       "compatiblePackages": [

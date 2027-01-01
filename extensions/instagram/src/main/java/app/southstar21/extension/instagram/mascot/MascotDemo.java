@@ -132,7 +132,14 @@ final class MascotDemo extends FrameLayout implements Demo {
             boolean moving = ValueAnimator.areAnimatorsEnabled();
             long t = clock();
             if (body != null && moving) act(c, body, t, w, h);
-            if (isShown() && moving) postInvalidateOnAnimation();
+            if (!isShown() || !moving) return;
+            // A finger, a heart, a scrolling feed or a growing mascot is drawn every frame; the rest only waits for its next step.
+            if (setting == MascotPatch.FOLLOWS_FINGER || setting == MascotPatch.REACTS_TO_LIKES
+                    || setting == MascotPatch.RUNS_WHILE_SCROLLING || setting == MascotPatch.SIZE) {
+                postInvalidateOnAnimation();
+            } else {
+                postInvalidateDelayed(100);
+            }
         }
 
         private void act(Canvas c, Body body, long t, float w, float h) {

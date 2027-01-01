@@ -46,6 +46,11 @@ public final class PlayingSong {
         return null;
     }
 
+    /** Replaced by the patch: what the server said of the song that's on in this service (its video details), or null. */
+    public static byte[] details(Object service) {
+        return null;
+    }
+
     /** The id of the song that's on, or null; also for one YouTube Music opened with, until it plays. */
     public static String id() {
         try {

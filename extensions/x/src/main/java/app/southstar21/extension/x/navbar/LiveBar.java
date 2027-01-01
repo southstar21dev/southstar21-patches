@@ -114,6 +114,7 @@ final class LiveBar implements FloatingBar.Listener {
         MAIN.removeCallbacks(dress);
         backdrop.leave();
         follower.leave();
+        ReplyBox.whole();
         if (bar != null) bar.detach();
     }
 
@@ -133,6 +134,7 @@ final class LiveBar implements FloatingBar.Listener {
             backdrop.leave();
             // A page without a bar has its button where X puts it.
             follower.leave();
+            ReplyBox.whole();
         });
     }
 
@@ -145,6 +147,7 @@ final class LiveBar implements FloatingBar.Listener {
             backdrop.beforeFrame(own, here.moved);
             if (takesButton()) follower.follow(here, bar.side(buttonAt), buttonAt);
             else follower.leave();
+            ReplyBox.follow(here, bar);
         } catch (Throwable t) {
             NavBar.stopped("Following the page", t);
         }
@@ -179,6 +182,7 @@ final class LiveBar implements FloatingBar.Listener {
 
     private void readSettings() {
         buttonWanted = PostButton.IN_BAR.get();
+        ReplyBox.readSettings();
         button();
         follow();
         // Shrunk for a setting that may be off now.

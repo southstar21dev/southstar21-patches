@@ -55,6 +55,10 @@ public final class TestPreferences implements SharedPreferences {
         return install(new TestApp('R', "Reddit"));
     }
 
+    static TestPreferences empty() {
+        return new TestPreferences();
+    }
+
     static TestPreferences install(BarApp app) {
         TestPreferences prefs = new TestPreferences();
         BarKit.use(app, prefs, new TestPreferences());

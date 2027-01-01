@@ -66,6 +66,10 @@ public final class Bridge {
     public static void layer(Object layer, float scale, float alpha) {
     }
 
+    /** From inside such a layer's own function: how many px further down what's in it is drawn. */
+    public static void lower(Object layer, float px) {
+    }
+
     /** {@code modifier} with {@code dp} of its end left free. */
     public static Object endPadding(Object modifier, float dp) {
         return modifier;
@@ -96,6 +100,19 @@ public final class Bridge {
 
     /** Shows {@code content}, a composable, in a {@link #composeView}. */
     public static void setContent(View view, Object content) {
+    }
+
+    // endregion
+    // region Reply box
+
+    /** Whether the patch found X's box for a reply. */
+    public static boolean hasReplyBox() {
+        return false;
+    }
+
+    /** Whether {@code content}, what X keeps of a reply box, has a text or a picture, or one on its way in. */
+    public static boolean replyFilled(Object content) {
+        return true;
     }
 
     // endregion

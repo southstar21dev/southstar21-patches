@@ -16,6 +16,7 @@ import android.os.Build;
 import android.view.View;
 import android.view.ViewGroup;
 import app.southstar21.extension.instagram.compat.Yields;
+import app.southstar21.extension.shared.Errors;
 import app.southstar21.extension.shared.liquidglass.Siblings;
 import app.southstar21.extension.shared.liquidglass.SurfaceSnapshots;
 import app.southstar21.extension.shared.settings.Dims;
@@ -29,7 +30,7 @@ import app.southstar21.extension.shared.settings.Dims;
  * where something behind it changed, like {@link LiquidGlassDrawable} does for the pill.
  */
 @SuppressLint({"NewApi", "ViewConstructor"})
-final class EdgeBlurView extends View {
+class EdgeBlurView extends View {
     /** How far past the bar (or header) the effect fades out. */
     int extraTop;
     /** At the top of the screen: the effect is strongest at the view's top edge. */
@@ -141,6 +142,38 @@ final class EdgeBlurView extends View {
      */
     void syncLook() {
         if (lookVersion != GlassLook.version()) readLook();
+    }
+
+    /** Lightweight glass is on: the page only fades into the edge, with nothing recorded or blurred. */
+    private boolean plain;
+
+    void setPlain(boolean plain) {
+        if (this.plain == plain) return;
+        this.plain = plain;
+        if (plain) letGo();
+        // The tint is another one (see plainTint).
+        maskHeight = -1;
+        invalidate();
+    }
+
+    /**
+     * The tint at the top with nothing blurred under it: stronger, or the clock and the header's icons
+     * can't be read over a busy photo.
+     */
+    static int plainTint(int alpha) {
+        return alpha + Math.round((0xFF - alpha) * 0.6f);
+    }
+
+    private int topTint(float alpha) {
+        int normal = GlassLook.alpha(alpha);
+        return plain ? plainTint(normal) : normal;
+    }
+
+    /** Keeps no recording of the page. */
+    private void letGo() {
+        if (backdrop != null) backdrop.discardDisplayList();
+        if (levels != null) for (RenderNode level : levels) level.discardDisplayList();
+        if (loop != null) loop.clear();
     }
 
     /** Edge only is on. Call {@link #syncLook()} first: the flag is whatever was read then. */
@@ -288,8 +321,21 @@ final class EdgeBlurView extends View {
         invalidate();
     }
 
+    /** Of what it belongs to. */
+    Guard guard = new Guard(t -> Errors.caught("Navigation bar: Edge blur", t));
+
     @Override
     protected void onDraw(Canvas canvas) {
+        if (guard.broken()) return;
+        int depth = canvas.getSaveCount();
+        try {
+            drawNow(canvas);
+        } catch (Throwable t) {
+            guard.caught(t, canvas, depth);
+        }
+    }
+
+    void drawNow(Canvas canvas) {
         int w = getWidth();
         int h = getHeight();
         if (w <= 0 || h <= 0) return;
@@ -310,7 +356,7 @@ final class EdgeBlurView extends View {
         }
         if (band <= 0) return;
 
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && canvas.isHardwareAccelerated()) {
+        if (!plain && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && canvas.isHardwareAccelerated()) {
             drawBlur(canvas, w, h);
         }
         canvas.drawRect(0, 0, w, band, fadePaint);
@@ -324,9 +370,7 @@ final class EdgeBlurView extends View {
         if (!atTop && Yields.bottomEdgesYieldNow()) {
             if (!standingDown) {
                 standingDown = true;
-                if (backdrop != null) backdrop.discardDisplayList();
-                if (levels != null) for (RenderNode level : levels) level.discardDisplayList();
-                if (loop != null) loop.clear();
+                letGo();
             }
             return;
         }
@@ -522,14 +566,14 @@ final class EdgeBlurView extends View {
         // The tint fades in over the whole tail, then keeps building up to the edge.
         int[] colors = new int[EASE_STOPS + 1];
         float[] stops = new float[EASE_STOPS + 1];
-        int mid = GlassLook.alpha((dark ? 0x70 : 0x60) * milk);
+        int mid = topTint((dark ? 0x70 : 0x60) * milk);
         for (int k = 0; k < EASE_STOPS; k++) {
             float t = k / (float) (EASE_STOPS - 1);
             stops[k] = t * tail;
             colors[k] = withAlpha(base, Math.round(mid * smoothstep(t)));
         }
         stops[EASE_STOPS] = 1f;
-        colors[EASE_STOPS] = withAlpha(base, GlassLook.alpha((dark ? 0xB0 : 0xA0) * milk));
+        colors[EASE_STOPS] = withAlpha(base, topTint((dark ? 0xB0 : 0xA0) * milk));
         fadePaint.setShader(new LinearGradient(0, from, 0, to, colors, stops, Shader.TileMode.CLAMP));
     }
 
@@ -562,7 +606,7 @@ final class EdgeBlurView extends View {
                     Color.BLACK, 0, 0xFF));
         }
         maskVersion++;
-        fadePaint.setShader(easedGradient(from, to, 0f, tail, base, 0, GlassLook.alpha(peak)));
+        fadePaint.setShader(easedGradient(from, to, 0f, tail, base, 0, atTop ? topTint(peak) : GlassLook.alpha(peak)));
     }
 
     private static final int EASE_STOPS = 13;

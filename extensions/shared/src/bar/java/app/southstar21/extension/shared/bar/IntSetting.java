@@ -4,6 +4,7 @@ import android.content.SharedPreferences;
 
 import java.util.concurrent.Callable;
 
+import app.southstar21.extension.shared.settings.StoredValue;
 import app.southstar21.extension.shared.settings.ValueSlider;
 
 /** A number picked with a slider between {@link #min} and {@link #max}. */
@@ -37,7 +38,7 @@ public final class IntSetting extends Setting implements ValueSlider.Range {
 
     public int get() {
         SharedPreferences prefs = BarKit.preferencesOrNull();
-        return prefs == null ? getDefault() : clamp(prefs.getInt(key, getDefault()));
+        return prefs == null ? getDefault() : clamp(StoredValue.number(prefs, key, getDefault()));
     }
 
     @Override

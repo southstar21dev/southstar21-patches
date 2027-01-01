@@ -1,6 +1,8 @@
 package app.southstar21.extension.instagram.download;
 
 import java.io.StringReader;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 import javax.xml.parsers.DocumentBuilderFactory;
 
@@ -18,18 +20,32 @@ import org.xml.sax.InputSource;
 final class Dash {
     /** Longer than any manifest seen, so a broken one can't fill the memory. */
     private static final int MAX_LENGTH = 2_000_000;
+    /** "PT1M4.3S", a length of time as XML writes it. */
+    private static final Pattern LENGTH = Pattern.compile(
+            "mediaPresentationDuration=\"P(?:0D)?T(?:(\\d{1,3})H)?(?:(\\d{1,5})M)?(?:(\\d{1,6}(?:\\.\\d{1,9})?)S)?\"");
 
+    /** Null from {@link #read} when no picture stream can be used. */
     final Rendition video;
-    /** The sound's address; null for a video without sound. */
+    /** The sound's address; null for a video without sound, or with sound that can't be used. */
     final String audio;
+    /** Whether there's a sound stream at all. */
+    final boolean hasSound;
 
-    private Dash(Rendition video, String audio) {
+    private Dash(Rendition video, String audio, boolean hasSound) {
         this.video = video;
         this.audio = audio;
+        this.hasSound = hasSound;
     }
 
     /** The best streams in {@code manifest}, or null if there's nothing usable in it. */
     static Dash parse(String manifest) {
+        Dash d = read(manifest);
+        // Sound that can't be put into the file: the ordinary version, which has it, is the better one.
+        return d == null || d.video == null || d.hasSound && d.audio == null ? null : d;
+    }
+
+    /** All that's known from {@code manifest}, also what can't be joined. Null if it lists no streams. */
+    static Dash read(String manifest) {
         if (manifest == null || manifest.length() > MAX_LENGTH || manifest.indexOf('<') < 0) return null;
         // A manifest has no document type. One that does could make the parser load other files.
         if (manifest.contains("<!DOCTYPE") || manifest.contains("<!ENTITY")) return null;
@@ -66,12 +82,24 @@ final class Dash {
                     videoRate = rate;
                 }
             }
-            // Sound that can't be put into the file: the ordinary version, which has it, is the better one.
-            if (video == null || hasSound && audio == null) return null;
-            return new Dash(video, audio);
+            return sets.getLength() == 0 ? null : new Dash(video, audio, hasSound);
         } catch (Exception e) {
             return null;
         }
+    }
+
+    /** How long the video is by its manifest, 0 if it doesn't say. */
+    static int seconds(String manifest) {
+        if (manifest == null) return 0;
+        Matcher m = LENGTH.matcher(manifest);
+        if (!m.find()) return 0;
+        double all = part(m.group(1)) * 3600 + part(m.group(2)) * 60 + part(m.group(3));
+        // Never 0:00 for a very short one.
+        return all <= 0 ? 0 : (int) Math.max(1, Math.round(all));
+    }
+
+    private static double part(String s) {
+        return s == null ? 0 : Double.parseDouble(s);
     }
 
     /** An attribute of a stream, or of the group it's in. */

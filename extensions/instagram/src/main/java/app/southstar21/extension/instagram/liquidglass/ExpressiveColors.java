@@ -24,13 +24,14 @@ public final class ExpressiveColors {
     final int primary, onPrimary, primaryContainer, onPrimaryContainer, secondaryContainer,
             onSecondaryContainer, surfaceContainer, surfaceContainerHigh, onSurface, onSurfaceVariant,
             tertiaryContainer, onTertiaryContainer;
-    /** The glow bar's, the same in light and dark: the open tab's circle, what's on it, and its deepest color. */
+    /** The glow bar's, the same in light and dark but for a grey circle: the open tab's circle, what's on it, and its deepest color. */
     final int mark, onMark, deep;
     final boolean dark;
 
     /** @param glow {@link #mark}, {@link #onMark} and {@link #deep} */
     private ExpressiveColors(int[] roles, int[] glow, boolean dark) {
-        mark = vivid(glow[0], 0.4f, 0.97f);
+        // Nearly white, a grey one couldn't be seen on the light bar.
+        mark = !dark && grey(glow[0]) ? glow[0] : vivid(glow[0], 0.4f, 0.97f);
         onMark = glow[1];
         deep = vivid(glow[2], 0.66f, 0.95f);
         this.dark = dark;
@@ -54,6 +55,12 @@ public final class ExpressiveColors {
         android.graphics.Color.colorToHSV(color, hsv);
         hsv[0] = (hsv[0] + 60f) % 360f;
         return android.graphics.Color.HSVToColor(hsv);
+    }
+
+    static boolean grey(int color) {
+        int r = color >> 16 & 0xff, g = color >> 8 & 0xff, b = color & 0xff;
+        int most = Math.max(r, Math.max(g, b));
+        return most - Math.min(r, Math.min(g, b)) <= 0.12f * most;
     }
 
     /** {@code color} at least this strong and bright. A grey one stays grey: it has no color to bring out. */

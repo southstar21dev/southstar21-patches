@@ -4,6 +4,7 @@ import android.animation.ValueAnimator;
 import android.content.Context;
 import android.graphics.Canvas;
 import android.os.Build;
+import android.os.PowerManager;
 import android.os.SystemClock;
 import android.provider.Settings;
 import android.view.HapticFeedbackConstants;
@@ -162,7 +163,7 @@ public class MascotView extends View {
     @Override
     protected void onAttachedToWindow() {
         super.onAttachedToWindow();
-        body.setReducedMotion(reducedMotion());
+        readPhone();
         wakeFrames();
     }
 
@@ -186,11 +187,20 @@ public class MascotView extends View {
     protected void onWindowVisibilityChanged(int visibility) {
         super.onWindowVisibilityChanged(visibility);
         if (visibility == VISIBLE && isShown()) {
-            body.setReducedMotion(reducedMotion());
+            readPhone();
             if (!ticking) wakeFrames();
         } else if (visibility != VISIBLE) {
             stopFrames();
         }
+    }
+
+    /** Power saving may have been switched from the quick settings, which only takes the focus. */
+    @Override
+    public void onWindowFocusChanged(boolean focused) {
+        super.onWindowFocusChanged(focused);
+        if (!focused) return;
+        readPhone();
+        if (!ticking) wakeFrames();
     }
 
     @Override
@@ -233,6 +243,12 @@ public class MascotView extends View {
     // endregion
 
     // region Helpers
+
+    private void readPhone() {
+        body.setReducedMotion(reducedMotion());
+        PowerManager power = (PowerManager) getContext().getSystemService(Context.POWER_SERVICE);
+        body.setSavingPower(power != null && power.isPowerSaveMode());
+    }
 
     /** The system's animations are off (developer options or accessibility "remove animations"). */
     private boolean reducedMotion() {

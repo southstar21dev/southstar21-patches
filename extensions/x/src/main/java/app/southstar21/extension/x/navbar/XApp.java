@@ -37,6 +37,16 @@ public final class XApp extends BarApp {
         }
 
         @Override
+        public String stopped() {
+            return NavBar.failure();
+        }
+
+        @Override
+        public boolean rests() {
+            return LastRun.line() != null;
+        }
+
+        @Override
         public List<Overlap> overlaps(Context context) {
             return Compatibility.overlaps(INSTANCE.count);
         }
@@ -133,6 +143,11 @@ public final class XApp extends BarApp {
     @Override
     public List<Setting> ownBehavior() {
         return Arrays.asList(PostButton.IN_BAR, NavBar.ON_WIDE);
+    }
+
+    @Override
+    public List<Setting> ownShrinking() {
+        return Bridge.hasReplyBox() ? Collections.singletonList(ReplyBox.SHRINKS) : Collections.emptyList();
     }
 
     /** X has a theme setting of its own. */

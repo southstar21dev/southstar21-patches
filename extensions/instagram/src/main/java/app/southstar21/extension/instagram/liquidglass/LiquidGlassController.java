@@ -8,8 +8,12 @@ import android.view.View;
 import android.view.ViewGroup;
 import android.view.ViewTreeObserver;
 import android.widget.FrameLayout;
+import app.southstar21.extension.instagram.IgIds;
+import app.southstar21.extension.instagram.compat.HushGramNavStrip;
 import app.southstar21.extension.instagram.compat.Yields;
+import app.southstar21.extension.shared.Errors;
 import app.southstar21.extension.shared.liquidglass.BackdropSampler;
+import app.southstar21.extension.shared.liquidglass.SideBar;
 import app.southstar21.extension.shared.liquidglass.SurfaceSnapshots;
 import app.southstar21.extension.shared.settings.ColorMath;
 import app.southstar21.extension.shared.settings.Dims;
@@ -29,8 +33,7 @@ import app.southstar21.extension.instagram.Health;
  */
 final class LiquidGlassController implements ViewTreeObserver.OnPreDrawListener {
     /** Where each part records that it stopped working. */
-    private static final Health.Feature BAR = Health.feature("Navigation bar", "Floating bar"),
-            SHEET_FILL = Health.feature("Navigation bar", "Fill under sheets"),
+    private static final Health.Feature SHEET_FILL = Health.feature("Navigation bar", "Fill under sheets"),
             HEADER_GLASS = Health.feature("Liquid Glass", "Header glass"),
             REELS_GLASS = Health.feature("Liquid Glass", "Reels glass");
 
@@ -49,7 +52,18 @@ final class LiquidGlassController implements ViewTreeObserver.OnPreDrawListener 
     /** Instagram's own page containers under the bar: the pager of the tabs, and the one beside it. */
     private final int tabPagerId, mainContainerId;
     /** Siblings whose bottom margin reserves room for the tab bar, and which we now manage. */
-    private final java.util.WeakHashMap<View, Boolean> managedContent = new java.util.WeakHashMap<>();
+    private final java.util.WeakHashMap<View, Margin> managedContent = new java.util.WeakHashMap<>();
+
+    /** A page's bottom margin: as Instagram last set it, and as we did. */
+    static final class Margin {
+        int theirs, ours = Integer.MIN_VALUE;
+
+        /** @return {@code target}, to be set over {@code now} */
+        int take(int now, int target) {
+            if (now != ours) theirs = now;
+            return ours = target;
+        }
+    }
     private final BackdropSampler sampler;
     /** Copies of videos playing under the bar, which the glass can't record (see SurfaceSnapshots). */
     private final SurfaceSnapshots snapshots;
@@ -84,6 +98,12 @@ final class LiquidGlassController implements ViewTreeObserver.OnPreDrawListener 
     private int appliedHeight = Integer.MIN_VALUE;
     private int appliedPadLeft = -1, appliedPadTop = -1, appliedPadRight = -1, appliedPadBottom = -1;
     private int basePadLeft, basePadTop, basePadRight, basePadBottom;
+    // Instagram's own look of the bar, put back when ours ends with an error (see putBarBack).
+    private Drawable baseBackground;
+    private final java.util.WeakHashMap<View, Drawable> baseHighlights = new java.util.WeakHashMap<>();
+    private float baseElevation, baseShadow;
+    private android.view.ViewOutlineProvider baseOutline;
+    private boolean baseClip;
     private int appliedForWidth = -1;
     /** How much taller than Instagram's the pill was made when the padding was last applied. */
     private int appliedGrow = -1;
@@ -95,8 +115,10 @@ final class LiquidGlassController implements ViewTreeObserver.OnPreDrawListener 
     private long appliedGeometry = Long.MIN_VALUE;
     /** Driving a preview in the settings rather than Instagram's bar. */
     private boolean preview;
+    /** A preview of a wide screen, where the bar may stand at the side. */
+    boolean previewWide;
     /** A pre-draw threw: the glass stopped for good, and isn't put back on a new attach. */
-    private boolean failed;
+    final Guard guard = new Guard(this::stopped);
     /** This pre-draw changed a size or margin, so the frame about to be drawn is stale. */
     private boolean relaidOut;
     private final FrameHold hold = new FrameHold();
@@ -123,6 +145,8 @@ final class LiquidGlassController implements ViewTreeObserver.OnPreDrawListener 
         this.density = bar.getResources().getDisplayMetrics().density;
         this.glass = new LiquidGlassDrawable(bar, density, styleSource);
         this.lens = new LiquidGlassLens(bar.getContext(), bar, glass, density, styleSource);
+        glass.guard = guard;
+        lens.guard = guard;
         this.reelsTabId = reelsTabId(bar);
         this.tabPagerId = instagramId(bar, "swipeable_tab_view_pager");
         this.mainContainerId = instagramId(bar, "layout_container_main");
@@ -157,10 +181,15 @@ final class LiquidGlassController implements ViewTreeObserver.OnPreDrawListener 
         this.preview = preview;
         lens.setPreview(preview);
         lens.setBelowScreen(() -> bottomInset);
+        lens.setReelBehind(this::contentBehindBar);
         basePadLeft = bar.getPaddingLeft();
         basePadTop = bar.getPaddingTop();
         basePadRight = bar.getPaddingRight();
         basePadBottom = bar.getPaddingBottom();
+        baseElevation = bar.getElevation();
+        baseOutline = bar.getOutlineProvider();
+        baseClip = bar.getClipToPadding();
+        if (shadow != null) baseShadow = shadow.getAlpha();
 
         captureForeignBackground();
         bar.setBackground(glass);
@@ -172,6 +201,7 @@ final class LiquidGlassController implements ViewTreeObserver.OnPreDrawListener 
         if (parent.getClipChildren()) parent.setClipChildren(false);
         if (parent instanceof FrameLayout) {
             bottomBlur = new EdgeBlurView(bar.getContext(), density);
+            bottomBlur.guard = guard;
             bottomBlur.setSnapshots(snapshots);
             parent.addView(bottomBlur, parent.indexOfChild(bar),
                     new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, android.view.Gravity.BOTTOM));
@@ -224,7 +254,7 @@ final class LiquidGlassController implements ViewTreeObserver.OnPreDrawListener 
 
         if (!preview) {
             instants = new FloatingAboveBar(bar.getRootView(), bar.getResources().getIdentifier(
-                    "direct_quick_snap_consumption_preview", "id", "com.instagram.android"));
+                    "direct_quick_snap_consumption_preview", "id", IgIds.packageOf(bar.getResources())));
         }
 
         android.view.Window window = BackdropSampler.windowOf(bar.getContext());
@@ -237,7 +267,7 @@ final class LiquidGlassController implements ViewTreeObserver.OnPreDrawListener 
         bar.addOnAttachStateChangeListener(new View.OnAttachStateChangeListener() {
             @Override
             public void onViewAttachedToWindow(View v) {
-                if (!failed) listen();
+                if (!guard.broken()) listen();
             }
 
             @Override
@@ -410,8 +440,8 @@ final class LiquidGlassController implements ViewTreeObserver.OnPreDrawListener 
             bar.postDelayed(sampleLater, SETTLED_SAMPLE_MS - since);
             return;
         }
-        if (paused || !bar.isAttachedToWindow() || bar.getVisibility() != View.VISIBLE
-                || styleSource.get().solid) return;
+        if (guard.broken() || paused || !bar.isAttachedToWindow() || bar.getVisibility() != View.VISIBLE || glass.isOut()
+                || styleSource.get().solid || turn != 0f) return;
         glass.getArea().round(sampleRect);
         // What the window shows now has the last change in it: the samples taken while it
         // changed copied the frame before.
@@ -424,7 +454,17 @@ final class LiquidGlassController implements ViewTreeObserver.OnPreDrawListener 
     @Override
     public boolean onPreDraw() {
         // Every preview on a page hears every frame the page draws; a settled still sits them out.
-        if (frozen) return true;
+        if (frozen || guard.broken()) return true;
+        try {
+            return frame();
+        } catch (Throwable t) {
+            guard.caught(t);
+            return true;
+        }
+    }
+
+    /** @return whether the window may draw this frame */
+    private boolean frame() {
         // A preview that's hidden (its page put away, the garage's twin while there's no line)
         // shows nothing: invalidating its glass would only keep its window drawing empty frames.
         if (preview && !bar.isShown()) return true;
@@ -446,26 +486,31 @@ final class LiquidGlassController implements ViewTreeObserver.OnPreDrawListener 
         boolean live = true;
         boolean forced = true;
         boolean barDirty = false;
-        if (!preview) {
-            barDirty = bar.isDirty();
-            forced = forcedFrames > 0;
-            live = contentChanged(forced);
-            if (forced) {
-                forcedFrames--;
-                live = true;
-            }
-        }
         relaidOut = false;
         try {
+            if (!preview) {
+                barDirty = bar.isDirty();
+                forced = forcedFrames > 0;
+                live = contentChanged(forced);
+                if (forced) {
+                    forcedFrames--;
+                    live = true;
+                }
+            }
+            if (!preview) reelUnderBar = findReelUnderBar();
             enforce(live);
             // A solid bar shows nothing of what's behind it: no copies, redraws or sampling for it.
             boolean solid = styleSource.get().solid;
+            // Nor does one that Hide has slid off the screen: only the blur along the bottom stays.
+            boolean seen = bar.getVisibility() == View.VISIBLE && !glass.isOut();
+            lens.setTiltOut(glass.isOut());
             if (bar.getVisibility() == View.VISIBLE && !preview && !solid) {
                 // Copy the videos under the bar, its glass and lens (which pokes out above it) and
                 // the edge blur, down to the bottom of the screen.
                 ViewGroup parent = (ViewGroup) bar.getParent();
                 float top = bar.getTop() + bar.getTranslationY() - dp(100);
-                snapshotRegion.set(bar.getLeft(), top, bar.getRight(), Math.max(top, parent.getHeight() + bottomInset));
+                if (turn != 0f) aroundBar(snapshotRegion);
+                else snapshotRegion.set(bar.getLeft(), top, bar.getRight(), Math.max(top, parent.getHeight() + bottomInset));
                 // A copy of a playing video changes every frame without the views knowing.
                 if (!live && snapshots.copying(snapshotRegion)) {
                     live = true;
@@ -473,12 +518,12 @@ final class LiquidGlassController implements ViewTreeObserver.OnPreDrawListener 
                 }
                 if (live) snapshots.update(snapshotRegion);
             }
-            if (bar.getVisibility() == View.VISIBLE && !solid && live) {
+            if (seen && !solid && live) {
                 // Content behind the bar may have changed this frame: record it again.
                 glass.invalidateSelf();
             }
             // The solid bar's lens shows nothing of what's behind the bar, only the bar itself.
-            lens.sync((live && !solid) || barDirty);
+            lens.sync((live && !solid && seen) || barDirty);
             View tab = lens.selectedTabView();
             if (tab != lastTab) {
                 boolean switched = lastTab != null && tab != null;
@@ -537,10 +582,13 @@ final class LiquidGlassController implements ViewTreeObserver.OnPreDrawListener 
                     // The Expressive bars float with round ends: a line all across the screen
                     // touching them looked cramped, so they get a little room.
                     int barTop = location[1] + bar.getTop();
+                    // Hide shrinks the bar on its way out: the caption keeps its place for when it's back.
+                    float pillTop = (ourHideSlide() && styleSource.get().expressive == ExpressiveLayout.NONE
+                            ? glass.getFullPill() : glass.getPill()).top;
                     int stripTop = solid ? barTop - (styleSource.get().floating() ? dp(REELS_ABOVE_EXPRESSIVE_DP) : 0)
-                            : barTop + Math.round(glass.getPill().top) - dp(REELS_STRIP_ABOVE_PILL_DP);
-                    // The docked bar lies under the reel, not over it.
-                    boolean over = !slidOff && !styleSource.get().docked();
+                            : barTop + Math.round(pillTop) - dp(REELS_STRIP_ABOVE_PILL_DP);
+                    // The docked bar lies under the reel, not over it, and one at the side beside it.
+                    boolean over = !slidOff && !styleSource.get().docked() && turn == 0f;
                     if (reelsBlur.onPreDraw(on, opened, solid, over ? stripTop : -1)) relaidOut = true;
                     // The reel may have just gone under (or come out from) the comment bar: the
                     // gap above the navigation bar goes in the same frame, not one later, so the
@@ -548,6 +596,11 @@ final class LiquidGlassController implements ViewTreeObserver.OnPreDrawListener 
                     enforceReelBehindNavigation();
                     // The bar goes with the reel's own UI while the reel is small above a sheet.
                     float alpha = 1f - reelsBlur.smallReel();
+                    // On an unfolded phone the sheet is as narrow as the reel, and the bar stuck
+                    // out on both sides of it.
+                    if (reelUnderBar && !styleSource.get().docked()) {
+                        alpha = Math.min(alpha, 1f - reelsBlur.sheetOver(barTop, barTop + bar.getHeight()));
+                    }
                     if (bar.getAlpha() != alpha) bar.setAlpha(alpha);
                 } catch (Throwable t) {
                     // Everything it changed on the reels goes back with it.
@@ -566,7 +619,7 @@ final class LiquidGlassController implements ViewTreeObserver.OnPreDrawListener 
                     Health.report(SHEET_FILL, t);
                 }
             }
-            if (bar.getVisibility() == View.VISIBLE && !preview && !solid && live) {
+            if (seen && !preview && !solid && live && turn == 0f) {
                 glass.getArea().round(sampleRect);
                 sampler.maybeSample(sampleRect, dp(20));
                 // These samples copy the frame before this one: one more once it has settled.
@@ -575,15 +628,8 @@ final class LiquidGlassController implements ViewTreeObserver.OnPreDrawListener 
             // A size or margin changed: the frames after it may still move things.
             if (relaidOut && !preview) forceFrames(WAKE_FRAMES);
         } catch (Throwable t) {
-            failed = true;
-            bar.getViewTreeObserver().removeOnPreDrawListener(this);
-            Health.report(BAR, t);
-            // Hide's status bar sync ran from here: don't leave the status bar hidden.
-            try {
-                lens.releaseStatusBar();
-            } catch (Throwable ignored) {
-            }
-            putPagesBack();
+            guard.caught(t);
+            return true;
         }
         // A frame drawn now would still show the old layout: the reel's video blanks and the
         // feed and reel swap back and forth while it opens or closes. Skip it and draw once the
@@ -646,7 +692,8 @@ final class LiquidGlassController implements ViewTreeObserver.OnPreDrawListener 
         if (bottomBlur != null && bottomBlur.getVisibility() == View.VISIBLE) {
             top = Math.min(top, bottomBlur.getTop() + bottomBlur.getTranslationY());
         }
-        watchRegion.set(0, top, parent.getWidth(), parent.getHeight() + bottomInset);
+        if (turn != 0f) aroundBar(watchRegion);
+        else watchRegion.set(0, top, parent.getWidth(), parent.getHeight() + bottomInset);
         return contentWatch.changed(parent, 0, barIndex, watchRegion, shadow);
     }
 
@@ -668,13 +715,15 @@ final class LiquidGlassController implements ViewTreeObserver.OnPreDrawListener 
         glass.setDark(isDark());
         keepIconsLight(lightOnReels());
         glass.setOverMedia(previewOverMedia != null ? previewOverMedia
-                : reelsBlurShown() && LiquidGlassNavBarPatch.REELS_CLEAR_GLASS.get());
+                : turn == 0f && reelsBlurShown() && LiquidGlassNavBarPatch.REELS_CLEAR_GLASS.get());
 
         if (shadow != null && shadow.getAlpha() != 0f) shadow.setAlpha(0f);
 
         stripNativeTabHighlights();
         updateSystemBarInsets();
+        enforceSide();
         enforceGeometry();
+        placeAtSide();
         // Before margins, blur and the floating stack, so they see this frame's slide.
         lens.applyScrollHide();
         enforceContentMargins();
@@ -693,18 +742,23 @@ final class LiquidGlassController implements ViewTreeObserver.OnPreDrawListener 
     private void enforceBacking() {
         if (backing == null) return;
         ViewGroup parent = (ViewGroup) bar.getParent();
-        boolean shown = isBarShown() && !styleSource.get().docked() && contentMarginTarget() > 0
-                && !paintedBehind(parent);
+        // The strip of a bar at the side is the bar's own, in the page's color.
+        boolean shown = isBarShown() && !styleSource.get().docked()
+                && (turn != 0f ? !paintedBehind(parent) || isReelsSelected() : contentMarginTarget() > 0 && !paintedBehind(parent));
         int visibility = shown ? View.VISIBLE : View.GONE;
         if (backing.getVisibility() != visibility) backing.setVisibility(visibility);
         if (!shown) return;
-        int color = isReelsSelected() || themeDark() ? Color.BLACK : Color.WHITE;
+        int color = isReelsSelected() || reelUnderBar || themeDark() ? Color.BLACK : Color.WHITE;
         Drawable bg = backing.getBackground();
         if (!(bg instanceof ColorDrawable) || ((ColorDrawable) bg).getColor() != color) backing.setBackgroundColor(color);
         FrameLayout.LayoutParams lp = (FrameLayout.LayoutParams) backing.getLayoutParams();
-        int height = contentMarginTarget() + bottomInset;
-        if (lp.height == height && lp.bottomMargin == -bottomInset) return;
+        int height = turn != 0f ? ViewGroup.LayoutParams.MATCH_PARENT : contentMarginTarget() + bottomInset;
+        int width = turn != 0f ? besideWidth() : ViewGroup.LayoutParams.MATCH_PARENT;
+        int gravity = turn < 0f ? android.view.Gravity.RIGHT : turn > 0f ? android.view.Gravity.LEFT : android.view.Gravity.BOTTOM;
+        if (lp.height == height && lp.width == width && lp.gravity == gravity && lp.bottomMargin == -bottomInset) return;
         lp.height = height;
+        lp.width = width;
+        lp.gravity = gravity;
         lp.bottomMargin = -bottomInset;
         backing.setLayoutParams(lp);
         relaidOut = true;
@@ -724,7 +778,7 @@ final class LiquidGlassController implements ViewTreeObserver.OnPreDrawListener 
         if (instants == null) return;
         int limit = FloatingAboveBar.NO_LIMIT;
         // The blur stays put while Hide slides the bar, so pinned views stay above it too.
-        if (barShownForLayout()) {
+        if (barShownForLayout() && turn == 0f) {
             // Where the blur above the pill starts, in layout positions (the bar shrinking while
             // scrolling mustn't move what sits above it); a little into its faint top edge.
             ViewGroup parent = (ViewGroup) bar.getParent();
@@ -821,8 +875,10 @@ final class LiquidGlassController implements ViewTreeObserver.OnPreDrawListener 
         bottomBlur.setDark(dark);
         // A solid bar has no glass, and no blur along the bottom either.
         NavbarStyle style = styleSource.get();
+        bottomBlur.setPlain(style.lightweight);
         // On Reels each reel brings its own strip, which scrolls with it.
-        setShown(bottomBlur, barShown && !style.solid && !style.demoVideoHole && !reelsBlurShown(), live);
+        setShown(bottomBlur, barShown && turn == 0f && !style.solid && !style.demoVideoHole && !reelsBlurShown()
+                && !reelUnderBar, live && !style.lightweight);
     }
 
     private static void setShown(View v, boolean shown, boolean live) {
@@ -842,6 +898,7 @@ final class LiquidGlassController implements ViewTreeObserver.OnPreDrawListener 
         for (int i = 0; i < bar.getChildCount(); i++) {
             View child = bar.getChildAt(i);
             if (child.getBackground() instanceof android.graphics.drawable.StateListDrawable) {
+                baseHighlights.put(child, child.getBackground());
                 child.setBackground(null);
             }
         }
@@ -856,6 +913,7 @@ final class LiquidGlassController implements ViewTreeObserver.OnPreDrawListener 
         if (bg == null || bg == glass) return;
         // Another patch's drawable wrapped round ours isn't Instagram changing its colors: keep the hint.
         if (wrapsGlass(bg)) return;
+        baseBackground = bg;
         glass.setHostColorHint(bg instanceof ColorDrawable ? ((ColorDrawable) bg).getColor() : null);
     }
 
@@ -985,6 +1043,168 @@ final class LiquidGlassController implements ViewTreeObserver.OnPreDrawListener 
         return mode == Configuration.UI_MODE_NIGHT_YES;
     }
 
+    // region At the side
+
+    /** How far the bar is turned while it stands at the side of a wide screen (see {@link SideBar}), 0 at the bottom. */
+    private float turn;
+    /** It stood at the side before: the pages' side margins are kept from here on. */
+    private boolean stood;
+    /** Whether Instagram's bar clips its tabs, put back as it lies down. */
+    private boolean clippedTabs;
+    /** How long the standing bar may be, in px. */
+    private int sideLength;
+    private final float[] sidePivot = new float[2];
+
+    /** Whether the bar stands or lies now: a fold, a split screen or the switch can change it at any time. */
+    private void enforceSide() {
+        boolean stand = (preview ? previewWide : bar.getResources().getConfiguration().smallestScreenWidthDp
+                >= SideBar.WIDE_DP) && styleSource.get().atSide && tabsCanTurn();
+        turnTo(stand ? SideBar.turn(bar.getLayoutDirection() == View.LAYOUT_DIRECTION_RTL) : 0f);
+        if (!stand) return;
+        ViewGroup parent = (ViewGroup) bar.getParent();
+        readSideInsets(parent);
+        int length = Math.min(dp(MAX_PILL_WIDTH_DP), parent.getHeight() - sideInsets[1] - sideInsets[3]
+                - 2 * dp(styleSource.get().sideMarginDp));
+        if (length != sideLength) {
+            sideLength = length;
+            appliedForWidth = -1;
+        }
+    }
+
+    private void turnTo(float want) {
+        boolean stand = want != 0f;
+        if (want != turn) {
+            turn = want;
+            stood |= stand;
+            bar.setRotation(want);
+            // A tab is only as wide there as the bar is thick: a wide badge reaches out of it.
+            if (stand) {
+                clippedTabs = bar.getClipChildren();
+                bar.setClipChildren(false);
+            } else {
+                bar.setClipChildren(clippedTabs);
+                SideBar.pivotBack(bar);
+            }
+            lens.setTurn(want);
+            // Nothing of the page is behind it there.
+            if (stand) glass.setBackdropLuminance(-1f);
+            appliedForWidth = -1;
+            relaidOut = true;
+        }
+        if (stood) turnTabs(-want);
+    }
+
+    /** What's in a tab is turned back upright, which takes a tab that's a container, as Instagram's are. */
+    private boolean tabsCanTurn() {
+        for (int i = 0; i < bar.getChildCount(); i++) {
+            if (!(bar.getChildAt(i) instanceof ViewGroup)) return false;
+        }
+        return true;
+    }
+
+    /** Turns each tab's icon and badge together, around the tab's middle: the tab itself keeps its whole place for taps. */
+    private void turnTabs(float back) {
+        for (int i = 0; i < bar.getChildCount(); i++) {
+            if (!(bar.getChildAt(i) instanceof ViewGroup)) continue;
+            ViewGroup tab = (ViewGroup) bar.getChildAt(i);
+            for (int k = 0; k < tab.getChildCount(); k++) {
+                View inside = tab.getChildAt(k);
+                if (back == 0f) {
+                    if (inside.getRotation() == 0f) continue;
+                    inside.setRotation(0f);
+                    SideBar.pivotBack(inside);
+                    continue;
+                }
+                float px = tab.getWidth() / 2f - inside.getLeft(), py = tab.getHeight() / 2f - inside.getTop();
+                if (inside.getRotation() != back) inside.setRotation(back);
+                if (inside.getPivotX() != px) inside.setPivotX(px);
+                if (inside.getPivotY() != py) inside.setPivotY(py);
+            }
+        }
+    }
+
+    /** How far the system bars and the cutout reach into the bar's container: left, top, right, bottom. Read once a frame. */
+    private final int[] sideInsets = new int[4];
+
+    private void readSideInsets(ViewGroup parent) {
+        if (preview) return;
+        android.view.WindowInsets insets = bar.getRootWindowInsets();
+        if (insets == null) return;
+        int left, top, right, bottom;
+        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.R) {
+            android.graphics.Insets i = insets.getInsets(android.view.WindowInsets.Type.systemBars()
+                    | android.view.WindowInsets.Type.displayCutout());
+            left = i.left;
+            top = i.top;
+            right = i.right;
+            bottom = i.bottom;
+        } else {
+            left = insets.getSystemWindowInsetLeft();
+            top = insets.getSystemWindowInsetTop();
+            right = insets.getSystemWindowInsetRight();
+            bottom = insets.getSystemWindowInsetBottom();
+        }
+        View root = bar.getRootView();
+        parent.getLocationInWindow(location);
+        sideInsets[0] = Math.max(0, left - location[0]);
+        sideInsets[1] = Math.max(0, top - location[1]);
+        sideInsets[2] = Math.max(0, right - (root.getWidth() - location[0] - parent.getWidth()));
+        sideInsets[3] = Math.max(0, bottom - (root.getHeight() - location[1] - parent.getHeight()));
+    }
+
+    /** Turns the bar and the lens over it into place: the middle of the bar's bottom at the middle of the edge. */
+    private void placeAtSide() {
+        if (turn == 0f || bar.getWidth() <= 0) return;
+        ViewGroup parent = (ViewGroup) bar.getParent();
+        boolean right = turn < 0f;
+        int top = sideInsets[1], bottom = parent.getHeight() - sideInsets[3];
+        int tx = (right ? parent.getWidth() - sideInsets[2] : sideInsets[0]) - bar.getLeft();
+        int ty = (top + bottom) / 2 - bar.getTop();
+        // On whole pixels, or every icon would be a little soft.
+        int middle = bar.getWidth() / 2;
+        if (((tx + bar.getHeight() + ty - middle) & 1) != 0) ty++;
+        SideBar.pivot(middle, bar.getHeight(), tx, ty, right, sidePivot);
+        if (bar.getPivotX() != sidePivot[0] || bar.getPivotY() != sidePivot[1]) {
+            bar.setPivotX(sidePivot[0]);
+            bar.setPivotY(sidePivot[1]);
+            forceFrames(WAKE_FRAMES);
+        }
+        // The lens is the bar's size and extraTop, half of it on each side (see LiquidGlassLens.sync).
+        float lensY = sidePivot[1] + lens.extraTop / 2f;
+        if (lens.getPivotX() != sidePivot[0]) lens.setPivotX(sidePivot[0]);
+        if (lens.getPivotY() != lensY) lens.setPivotY(lensY);
+    }
+
+    /** The page's room for the bar beside it: the bar with its gap, and that gap again. */
+    private int besideWidth() {
+        return sideInsets[turn < 0f ? 2 : 0] + Math.max(0, appliedHeight) + dp(styleSource.get().bottomGapDp);
+    }
+
+    /** How much of a preview's side the standing bar takes, 0 while it lies. */
+    int beside() {
+        return turn == 0f ? 0 : besideWidth();
+    }
+
+    /** Puts a page beside the standing bar, or back to its whole width. Whether that changed anything. */
+    private boolean setBeside(ViewGroup.MarginLayoutParams lp) {
+        if (!stood) return false;
+        int beside = turn != 0f && barShownForLayout() ? besideWidth() : 0;
+        int left = turn > 0f ? beside : 0, right = turn < 0f ? beside : 0;
+        if (lp.leftMargin == left && lp.rightMargin == right) return false;
+        lp.leftMargin = left;
+        lp.rightMargin = right;
+        return true;
+    }
+
+    /** What's around the standing bar, in its container's coordinates. */
+    private void aroundBar(android.graphics.RectF out) {
+        out.set(glass.getArea());
+        SideBar.toParent(bar, out);
+        out.inset(-dp(24), -dp(24));
+    }
+
+    // endregion
+
     private void enforceGeometry() {
         int width = bar.getWidth();
         if (width <= 0) return;
@@ -1077,7 +1297,7 @@ final class LiquidGlassController implements ViewTreeObserver.OnPreDrawListener 
         if (appliedForWidth == width) return;
 
         int side = dp(style.sideMarginDp);
-        int maxPill = dp(MAX_PILL_WIDTH_DP);
+        int maxPill = turn != 0f ? sideLength : dp(MAX_PILL_WIDTH_DP);
         if (usable - 2 * side > maxPill) side = (usable - maxPill) / 2;
         if (expressiveWidth > 0) side = Math.max(0, (usable - expressiveWidth) / 2);
 
@@ -1109,6 +1329,7 @@ final class LiquidGlassController implements ViewTreeObserver.OnPreDrawListener 
      * more than Instagram's padding; all of it in a preview, and until the insets are known.
      */
     private int keptPadBottom() {
+        if (turn != 0f) return 0;
         if (preview || basePadBottom <= 0 || bar.getHeight() <= 0) return basePadBottom;
         android.view.WindowInsets insets = bar.getRootWindowInsets();
         if (insets == null) return basePadBottom;
@@ -1130,6 +1351,7 @@ final class LiquidGlassController implements ViewTreeObserver.OnPreDrawListener 
      */
     private int sidePadding(int base, boolean left) {
         if (base <= 0) return base;
+        if (turn != 0f) return 0;
         android.view.WindowInsets insets = bar.getRootWindowInsets();
         // Not attached yet: keep Instagram's padding until the insets are known.
         if (insets == null) return base;
@@ -1175,7 +1397,8 @@ final class LiquidGlassController implements ViewTreeObserver.OnPreDrawListener 
      * end up behind the pill. Everywhere else content scrolls underneath the glass.
      */
     private boolean contentBehindBar() {
-        return extendContent && !styleSource.get().docked() && (!isReelsSelected() || reelsBlurShown());
+        return extendContent && !styleSource.get().docked() && !reelUnderBar
+                && (!isReelsSelected() || reelsBlurShown());
     }
 
     /** Reels runs behind the bar, with a strip per reel (see ReelsBlur). */
@@ -1222,6 +1445,25 @@ final class LiquidGlassController implements ViewTreeObserver.OnPreDrawListener 
                 && bar.getTranslationY() >= bar.getHeight();
     }
 
+    /** Whether a reel opened from a post, a profile or Explore shows under the bar (see {@link #findReelUnderBar}). */
+    private boolean reelUnderBar;
+    private final android.graphics.Rect viewerRect = new android.graphics.Rect();
+
+    /**
+     * On a phone Instagram hides its bar while a reel opened from a post, a profile or Explore
+     * shows, with a comment bar at the bottom instead. On an unfolded one it keeps its bar, with the
+     * comment bar above it. The other pages go on behind the floating bar, and so did this one: the
+     * comment bar, the seek bar and the caption were under it (#241). It ends above the bar instead.
+     * Only on a page wider than 9:16, the only one Instagram does this on, and once the reel has
+     * slid in all the way: a phone's bar is gone by then.
+     */
+    private boolean findReelUnderBar() {
+        if (!barShownForLayout() || isReelsSelected() || turn != 0f) return false;
+        View viewer = ReelsBlur.shownViewer(bar.getRootView(), viewerRect);
+        return viewer != null && viewer.getWidth() * 16L > viewer.getHeight() * 9L
+                && viewerRect.width() >= viewer.getWidth();
+    }
+
     private boolean isReelsSelected() {
         if (reelsTabId == 0) return false;
         for (int i = 0; i < bar.getChildCount(); i++) {
@@ -1261,12 +1503,20 @@ final class LiquidGlassController implements ViewTreeObserver.OnPreDrawListener 
             // Only take over the tab bar margin, leave other margins Instagram may set alone.
             boolean page = child.getId() != View.NO_ID
                     && (child.getId() == tabPagerId || child.getId() == mainContainerId);
-            if (isBarMargin(lp.bottomMargin, baseHeight, page) && managedContent.put(child, Boolean.TRUE) == null) {
+            // Beside a standing bar they all go, Home too, which has no margin of its own.
+            if ((isBarMargin(lp.bottomMargin, baseHeight, page) || page && turn != 0f) && !managedContent.containsKey(child)) {
+                managedContent.put(child, new Margin());
                 child.addOnLayoutChangeListener(marginKeeper);
             }
-            if (!managedContent.containsKey(child)) continue;
-            if (lp.bottomMargin != target) {
+            Margin margin = managedContent.get(child);
+            if (margin == null) continue;
+            int now = lp.bottomMargin;
+            if (now != margin.take(now, target)) {
                 lp.bottomMargin = target;
+                child.setLayoutParams(lp);
+                relaidOut = true;
+            }
+            if (setBeside(lp)) {
                 child.setLayoutParams(lp);
                 relaidOut = true;
             }
@@ -1283,6 +1533,8 @@ final class LiquidGlassController implements ViewTreeObserver.OnPreDrawListener 
     private int contentMarginTarget() {
         if (!barShownForLayout()) return 0;
         if (contentBehindBar()) return -bottomInset;
+        // The room it needs is beside the page.
+        if (turn != 0f) return 0;
         // Slid all the way off by Hide: the page takes the bar's room back instead of leaving an
         // empty band where the bar was. It makes room again as the bar starts coming back.
         return lens.hideProgress() >= 1f ? 0 : appliedHeight;
@@ -1296,12 +1548,15 @@ final class LiquidGlassController implements ViewTreeObserver.OnPreDrawListener 
      */
     private final View.OnLayoutChangeListener marginKeeper = (v, left, top, right, bottom,
                                                              oldLeft, oldTop, oldRight, oldBottom) -> {
-        if (preview || baseHeight <= 0 || !managedContent.containsKey(v)) return;
+        if (preview || guard.broken() || baseHeight <= 0) return;
+        Margin margin = managedContent.get(v);
+        if (margin == null) return;
         if (!(v.getLayoutParams() instanceof ViewGroup.MarginLayoutParams)) return;
         ViewGroup.MarginLayoutParams lp = (ViewGroup.MarginLayoutParams) v.getLayoutParams();
         int target = contentMarginTarget();
-        if (lp.bottomMargin == target) return;
-        lp.bottomMargin = target;
+        int now = lp.bottomMargin;
+        if (!setBeside(lp) && now == target) return;
+        lp.bottomMargin = margin.take(now, target);
         v.setLayoutParams(lp);
     };
 
@@ -1310,6 +1565,73 @@ final class LiquidGlassController implements ViewTreeObserver.OnPreDrawListener 
     /** The view the gap was taken from: its bottom margin, or (gapWasPadding) its bottom padding. */
     private java.lang.ref.WeakReference<View> gapView;
     private boolean gapWasPadding;
+    /** HushGram's black strip over the navigation bar, kept off the reel that runs on under it. */
+    private final HushGramNavStrip navStrip = new HushGramNavStrip();
+
+    /** Ended by an error in any of its parts: Instagram gets its own bar back. */
+    private void stopped(Throwable t) {
+        Errors.caught(preview ? "Settings preview" : "Navigation bar: Floating bar", t);
+        bar.getViewTreeObserver().removeOnPreDrawListener(this);
+        // After the frame or the touch it happened in.
+        bar.post(() -> {
+            try {
+                // Hide's status bar sync ran per frame: don't leave the status bar hidden.
+                lens.releaseStatusBar();
+            } catch (Throwable ignored) {
+            }
+            try {
+                lens.standDown();
+            } catch (Throwable ignored) {
+                // The pages still go back.
+            }
+            try {
+                if (!preview) putBarBack();
+            } catch (Throwable ignored) {
+                // On a plain pill, then (see LiquidGlassDrawable.drawPlain).
+            }
+            glass.invalidateSelf();
+            putPagesBack();
+        });
+    }
+
+    /**
+     * The bar as Instagram has it: place, size, background and the mark on the selected tab. Left
+     * to Instagram, those came back only with the next tab, and the bar jumped.
+     */
+    private void putBarBack() {
+        if (baseBackground == null) return;
+        turnTo(0f);
+        for (java.util.Map.Entry<View, Margin> e : managedContent.entrySet()) {
+            View page = e.getKey();
+            if (page == null) continue;
+            page.removeOnLayoutChangeListener(marginKeeper);
+            page.setClipBounds(null);
+            if (!(page.getLayoutParams() instanceof ViewGroup.MarginLayoutParams)) continue;
+            ViewGroup.MarginLayoutParams lp = (ViewGroup.MarginLayoutParams) page.getLayoutParams();
+            // Set by Instagram since, or room for a bar that's hidden now.
+            if (lp.bottomMargin == e.getValue().ours) lp.bottomMargin = barShownForLayout() ? e.getValue().theirs : 0;
+            setBeside(lp);
+            page.setLayoutParams(lp);
+        }
+        managedContent.clear();
+        keepIconsLight(false);
+        for (java.util.Map.Entry<View, Drawable> e : baseHighlights.entrySet()) {
+            View tab = e.getKey();
+            if (tab != null && tab.getParent() == bar && tab.getBackground() == null) tab.setBackground(e.getValue());
+        }
+        baseHighlights.clear();
+        if (bar.getBackground() == glass) bar.setBackground(baseBackground);
+        bar.setPadding(basePadLeft, basePadTop, basePadRight, basePadBottom);
+        bar.setClipToPadding(baseClip);
+        bar.setOutlineProvider(baseOutline);
+        bar.setElevation(baseElevation);
+        if (shadow != null) shadow.setAlpha(baseShadow);
+        ViewGroup.LayoutParams lp = bar.getLayoutParams();
+        if (baseHeight > 0 && lp.height == appliedHeight) {
+            lp.height = baseHeight;
+            bar.setLayoutParams(lp);
+        }
+    }
 
     /** Nothing runs per frame any more: what the header and the reels changed on the pages goes back. */
     private void putPagesBack() {
@@ -1343,6 +1665,7 @@ final class LiquidGlassController implements ViewTreeObserver.OnPreDrawListener 
      */
     private void enforceReelBehindNavigation() {
         boolean want = !preview && !isBarShown() && reelsBlur != null && reelsBlur.behindNavigation();
+        if (!preview) navStrip.keepOff(bar.getRootView(), want);
         View taken = gapView != null ? gapView.get() : null;
         if (!want) {
             if (takenGap < 0) return;
@@ -1467,10 +1790,11 @@ final class LiquidGlassController implements ViewTreeObserver.OnPreDrawListener 
      * slides over it. That old size runs on under the navigation bar, and with its parents no
      * longer clipping, the feed and its frosted header showed under the gesture pill and in the
      * status bar until the slide ended. While the bar is hidden nothing runs edge to edge, so
-     * clip the content to its own bounds, as it is without the patch.
+     * clip the content to its own bounds, as it is without the patch. Beside a standing bar too: the
+     * pager's next page showed in the bar's strip.
      */
     private void clipWhileBarHidden(View child) {
-        if (!barShownForLayout()) {
+        if (!barShownForLayout() || turn != 0f) {
             android.graphics.Rect clip = child.getClipBounds();
             if (clip == null || clip.left != 0 || clip.top != 0
                     || clip.right != child.getWidth() || clip.bottom != child.getHeight()) {

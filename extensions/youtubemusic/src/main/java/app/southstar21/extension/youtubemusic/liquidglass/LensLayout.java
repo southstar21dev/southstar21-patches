@@ -14,6 +14,8 @@ import android.graphics.RectF;
 import android.view.View;
 import android.view.ViewGroup;
 
+import app.southstar21.extension.shared.liquidglass.Spring;
+
 /**
  * Keeps a {@link LiquidGlassLens} in step with the tab bar: the selected tab, the tabs' ink, the
  * pill and the bar's shrink while scrolling.
@@ -52,6 +54,7 @@ final class LensLayout {
 
         View selected = openTab();
         applySwell(selected);
+        boolean snapped = false;
         if (owner.southstar21) owner.glass.setGlow(owner.glow.value, owner.x.value + owner.getLeft() - owner.bar.getLeft());
         if (selected != owner.lastSelected) {
             if (owner.lastSelected == null || selected == null) {
@@ -85,7 +88,7 @@ final class LensLayout {
             float c = owner.centerOf(selected);
             boolean settled = Math.abs(owner.x.value - owner.x.target) < 2 * density;
             if (settled) {
-                if (Math.abs(owner.x.value - c) > 0.5f) owner.x.snap(c);
+                snapped = keepOn(owner.x, c);
             } else if (Math.abs(owner.x.target - c) > 0.5f) {
                 owner.x.target = c;
                 owner.startAnimating();
@@ -95,10 +98,21 @@ final class LensLayout {
         // every frame.
         // An animation asks once and goes on by itself as it's drawn: a lens out of sight (scrolled
         // away, in a preview that's hidden) isn't, and asked for frames without end.
-        if (backdropChanged || owner.tracking || owner.isAnimating() && !owner.asked) {
+        if (backdropChanged || snapped || owner.tracking || owner.isAnimating() && !owner.asked) {
             owner.asked = true;
             owner.invalidate();
         }
+    }
+
+    /**
+     * Keeps the settled selection on its tab: at rest exactly, or it stays up to half a pixel beside
+     * it for good. True if it moved, for that to be drawn.
+     */
+    static boolean keepOn(Spring x, float center) {
+        if (Float.isNaN(center)) return false;
+        if (Math.abs(x.value - center) <= 0.5f && !(x.isAtRest() && x.value != center)) return false;
+        x.snap(center);
+        return true;
     }
 
     /** The tab whose page shows, as far as that can be told: where the lens belongs. */

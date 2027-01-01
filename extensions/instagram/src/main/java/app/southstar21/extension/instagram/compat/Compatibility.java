@@ -44,7 +44,7 @@ public final class Compatibility {
     public enum Source {
         HUSHGRAM("HushGram", "Tested with HushGram 0.0.27 on Instagram %s.",
                 "Its settings open from the top of Instagram's Settings and activity.", "460"),
-        PIKO("Piko", "Tested with Piko 3.13.0 on Instagram %s.",
+        PIKO("Piko", "Tested with Piko 3.13.0 and 3.14.0-dev.3 on Instagram %s.",
                 "Its settings open from Instagram's Settings and activity.", "460");
 
         public final String title;

@@ -10,6 +10,7 @@ import java.util.List;
 import app.southstar21.extension.reddit.BuildConfig;
 import app.southstar21.extension.reddit.compat.Compatibility;
 import app.southstar21.extension.shared.bar.BarApp;
+import app.southstar21.extension.shared.bar.BarSide;
 import app.southstar21.extension.shared.bar.BarTab;
 import app.southstar21.extension.shared.bar.Setting;
 import app.southstar21.extension.shared.community.CommunityApp;
@@ -29,6 +30,16 @@ public final class RedditApp extends BarApp {
         protected CommunityApp community() {
             return new MenuCommunity(this, "reddit").looksFor("Morphe Patches", Compatibility::morpheChanged) // i18n: skip
                     .looksFor("bin0culars", Compatibility::binocularsChanged); // i18n: skip
+        }
+
+        @Override
+        public String stopped() {
+            return BarHooks.gaveUp();
+        }
+
+        @Override
+        public boolean rests() {
+            return CrashGuard.line() != null;
         }
 
         @Override
@@ -84,7 +95,17 @@ public final class RedditApp extends BarApp {
 
     @Override
     public List<Setting> ownBehavior() {
-        return Arrays.asList(SidebarOpener.HOLD_HOME, Avatar.PLAIN);
+        List<Setting> own = new ArrayList<>();
+        if (SearchButton.isIncluded()) own.add(SearchButton.ON);
+        if (PageSide.isIncluded()) own.add(PageSide.ON);
+        own.add(SidebarOpener.HOLD_HOME);
+        own.add(Avatar.PLAIN);
+        return own;
+    }
+
+    @Override
+    public BarSide previewSide(Activity activity) {
+        return SearchButton.isIncluded() && SearchButton.ON.get() ? SearchButton.side(activity) : null;
     }
 
     /** Reddit has a theme setting of its own: the color of its bar tells. */

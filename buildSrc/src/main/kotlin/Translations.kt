@@ -10,7 +10,9 @@ import org.gradle.api.tasks.OutputDirectory
 import org.gradle.api.tasks.PathSensitive
 import org.gradle.api.tasks.PathSensitivity
 import org.gradle.api.tasks.TaskAction
+import java.io.ByteArrayOutputStream
 import java.io.File
+import java.util.zip.Deflater
 
 /**
  * Builds the settings menus' translations (i18n/<code>.json, named in i18n/languages.json) into
@@ -94,10 +96,15 @@ fun placeholders(s: String): List<String> = // Only the conversions the menu use
 
 private const val SEP = '\u0001'
 
-/** Java string literals stay under the class file's 64 KB limit: chunks of at most this many UTF-8 bytes. */
-private const val CHUNK_BYTES = 30_000
+/** Chars in one packed string literal. Each takes one byte in a class file (a zero two), so far below its 65535. */
+private const val PART_CHARS = 20_000
 
+/**
+ * TrData.java. The texts are packed, as plain literals made up most of each app's code: the English keys once, and
+ * each language's translations in the keys' order, both deflated. A menu in English never unpacks anything.
+ */
 fun trDataSource(languages: List<Language>): String {
+    val keys = languages.flatMapTo(sortedSetOf()) { it.table.keys }.toList()
     val out = StringBuilder()
     out.append("package app.southstar21.extension.shared.settings;\n\n")
     out.append("// Made by the build from i18n/*.json (buildSrc/src/main/kotlin/Translations.kt). Don't edit.\n")
@@ -105,33 +112,97 @@ fun trDataSource(languages: List<Language>): String {
     out.append("    static final String[] CODES = {").append(languages.joinToString(", ") { javaLiteral(it.code) }).append("};\n")
     out.append("    static final String[] NAMES = {").append(languages.joinToString(", ") { javaLiteral(it.name) }).append("};\n\n")
     out.append("    private TrData() {\n    }\n\n")
-    out.append("    static String[] chunks(String code) {\n        switch (code) {\n")
+    out.append("    /** English and translation in turn, each ended by \\1. Empty when there's none, or it can't be read. */\n")
+    out.append("    static String[] chunks(String code) {\n")
+    out.append("        try {\n")
+    out.append("            String values;\n")
+    out.append("            switch (code) {\n")
     for (lang in languages) {
-        out.append("            case ").append(javaLiteral(lang.code)).append(":\n                return new String[]{\n")
-        for (chunk in chunks(lang.table)) out.append("                        ").append(javaLiteral(chunk)).append(",\n")
-        out.append("                };\n")
+        out.append("                case ").append(javaLiteral(lang.code)).append(":\n")
+        out.append("                    values = ").append(packed(keys.map { lang.table[it].orEmpty() })).append(";\n")
+        out.append("                    break;\n")
     }
-    out.append("            default:\n                return new String[0];\n        }\n    }\n}\n")
+    out.append("                default:\n                    return new String[0];\n            }\n")
+    out.append("            String keys = ").append(packed(keys)).append(";\n")
+    out.append(MERGE)
     return out.toString()
 }
 
-private fun chunks(table: Map<String, String>): List<String> {
-    val out = mutableListOf<String>()
-    val cur = StringBuilder()
-    var bytes = 0
-    for ((k, v) in table) {
-        val entry = "$k$SEP$v$SEP"
-        val size = entry.toByteArray(Charsets.UTF_8).size
-        if (bytes + size > CHUNK_BYTES && cur.isNotEmpty()) {
-            out += cur.toString()
-            cur.clear()
-            bytes = 0
+private val MERGE = """
+            StringBuilder all = new StringBuilder(keys.length() + values.length());
+            for (int k = 0, v = 0; k < keys.length(); ) {
+                int keyEnd = keys.indexOf(1, k) + 1, valueEnd = values.indexOf(1, v) + 1;
+                // An empty value is a text this language hasn't got.
+                if (valueEnd - v > 1) all.append(keys, k, keyEnd).append(values, v, valueEnd);
+                k = keyEnd;
+                v = valueEnd;
+            }
+            return new String[]{all.toString()};
+        } catch (Throwable t) {
+            return new String[0];
         }
-        cur.append(entry)
-        bytes += size
     }
-    if (cur.isNotEmpty()) out += cur.toString()
-    return out
+
+    /** The {@code length} bytes of UTF-8 text in {@code parts}: deflated, then 7 bits to a char. */
+    private static String unpack(int length, String... parts) throws java.util.zip.DataFormatException {
+        int chars = 0;
+        for (String part : parts) chars += part.length();
+        byte[] packed = new byte[chars * 7 / 8];
+        int bits = 0, held = 0, at = 0;
+        for (String part : parts) {
+            for (int i = 0; i < part.length(); i++) {
+                bits |= part.charAt(i) << held;
+                held += 7;
+                if (held >= 8) {
+                    packed[at++] = (byte) bits;
+                    bits >>>= 8;
+                    held -= 8;
+                }
+            }
+        }
+        byte[] text = new byte[length];
+        java.util.zip.Inflater inflater = new java.util.zip.Inflater();
+        try {
+            inflater.setInput(packed);
+            if (inflater.inflate(text) != length) throw new java.util.zip.DataFormatException("cut short");
+        } finally {
+            inflater.end();
+        }
+        return new String(text, java.nio.charset.StandardCharsets.UTF_8);
+    }
+}
+""".trimStart('\n')
+
+/** The call of unpack that gives back [texts], each ended by [SEP]. */
+private fun packed(texts: List<String>): String {
+    require(texts.none { SEP in it }) { "A text in i18n/ holds the character that separates them (\\u0001)" }
+    val text = texts.joinToString("") { it + SEP }.toByteArray(Charsets.UTF_8)
+    val deflater = Deflater(Deflater.BEST_COMPRESSION)
+    deflater.setInput(text)
+    deflater.finish()
+    val bytes = ByteArrayOutputStream()
+    val buffer = ByteArray(8192)
+    while (!deflater.finished()) bytes.write(buffer, 0, deflater.deflate(buffer))
+    deflater.end()
+    val parts = sevenBits(bytes.toByteArray()).chunked(PART_CHARS)
+    return "unpack(${text.size}, ${parts.joinToString(", ") { javaLiteral(it) }})"
+}
+
+private fun sevenBits(bytes: ByteArray): String {
+    val out = StringBuilder(bytes.size * 8 / 7 + 1)
+    var bits = 0
+    var held = 0
+    for (b in bytes) {
+        bits = bits or ((b.toInt() and 0xff) shl held)
+        held += 8
+        while (held >= 7) {
+            out.append((bits and 127).toChar())
+            bits = bits ushr 7
+            held -= 7
+        }
+    }
+    if (held > 0) out.append(bits.toChar())
+    return out.toString()
 }
 
 fun javaLiteral(s: String): String {

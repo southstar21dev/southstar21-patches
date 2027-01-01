@@ -19,7 +19,8 @@ import app.southstar21.extension.shared.bar.BooleanSetting;
 public final class SidebarOpener {
     static final BooleanSetting HOLD_HOME = new BooleanSetting("reddit_hold_home_sidebar",
             "Hold Home for the sidebar", "Holding Home opens Reddit's sidebar instead of this menu. This menu is at the top of it.",
-            false, false);
+            false, false)
+            .preview(HoldDemo::new);
 
     private static final Set<Object> HELPERS = Collections.newSetFromMap(new WeakHashMap<>());
 

@@ -1,7 +1,13 @@
 package app.southstar21.extension.youtubemusic;
 
 import android.app.Activity;
+import android.os.Handler;
+import android.os.Looper;
 import android.util.Log;
+import android.view.View;
+import android.view.ViewTreeObserver;
+
+import app.southstar21.extension.shared.Errors;
 
 import app.southstar21.extension.shared.bar.BarSettings;
 import app.southstar21.extension.shared.community.ThemeLinks;
@@ -34,6 +40,11 @@ public final class YouTubeMusicHooks {
 
     private static java.lang.ref.WeakReference<Activity> main = new java.lang.ref.WeakReference<>(null);
 
+    static {
+        // Errors caught in the shared parts go where the ones caught here do.
+        Errors.to((what, t) -> Log.e(TAG, what + " stopped", t)); // i18n: skip
+    }
+
     private YouTubeMusicHooks() {
     }
 
@@ -44,6 +55,30 @@ public final class YouTubeMusicHooks {
     public static Activity mainOr(Activity other) {
         Activity activity = main.get();
         return activity == null || activity.isDestroyed() ? other : activity;
+    }
+
+    /**
+     * Called first thing in MusicActivity.onCreate. The window only hears of the focus once YouTube Music has
+     * drawn a few frames: its own bar showed for those, and gave way to ours in one jump. So ours goes on
+     * with the first frame that has a bar, which is laid out again before anything of it shows.
+     */
+    public static void onMainActivityCreate(Activity activity) {
+        if (!LiquidGlassNavBarPatch.isIncluded()) return;
+        start("Settings", () -> Settings.init(activity));
+        // Later: there are no views yet.
+        new Handler(Looper.getMainLooper()).post(() -> start("Liquid Glass", () -> {
+            View decor = activity.isFinishing() || activity.isDestroyed() ? null : activity.getWindow().peekDecorView();
+            if (decor == null) return;
+            decor.getViewTreeObserver().addOnPreDrawListener(new ViewTreeObserver.OnPreDrawListener() {
+                @Override
+                public boolean onPreDraw() {
+                    boolean up = LiquidGlassNavBarPatch.onMainActivityReady(activity);
+                    // With the focus everything starts anyway.
+                    if (up || activity.hasWindowFocus()) decor.getViewTreeObserver().removeOnPreDrawListener(this);
+                    return !up;
+                }
+            });
+        }));
     }
 
     public static void onMainActivityWindowFocusChanged(Activity activity) {
@@ -65,7 +100,8 @@ public final class YouTubeMusicHooks {
         boolean player = PlayerTweaksPatch.isIncluded();
         if (player) start("Player tweaks", () -> PlayerTweaksPatch.onMainActivityReady(activity));
         boolean color = PlayerColorPatch.isIncluded();
-        if (color) start("Neutral player color", () -> PlayerColorPatch.onMainActivityReady(activity));
+        // The lyrics carry the glass player's blurred cover on, too.
+        if (color || glass) start("Neutral player color", () -> PlayerColorPatch.onMainActivityReady(activity));
         boolean home = HomeBackgroundPatch.isIncluded();
         if (home) start("Hide Home background", () -> HomeBackgroundPatch.onMainActivityReady(activity));
         boolean library = LibraryTweaksPatch.isIncluded();

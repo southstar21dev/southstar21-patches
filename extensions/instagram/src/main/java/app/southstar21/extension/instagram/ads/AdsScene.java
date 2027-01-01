@@ -27,14 +27,24 @@ final class AdsScene extends Scene {
         return on ? "Hidden" : "Shown";
     }
 
+    /**
+     * The option whose picture is shown. The patch's own preview shows Sponsored posts, or if that's off,
+     * another that's on, so that Off and On differ.
+     */
+    private Object acted() {
+        if (focus != HideAdsPatch.SETTINGS.enabled || HideAdsPatch.HIDE_SPONSORED.get()) return focus;
+        if (HideAdsPatch.HIDE_FEED_UNITS.get()) return HideAdsPatch.HIDE_FEED_UNITS;
+        return HideAdsPatch.HIDE_GROUP_CHAT.get() ? HideAdsPatch.HIDE_GROUP_CHAT : focus;
+    }
+
     @Override
     protected boolean captionAtBottom() {
-        return focus != HideAdsPatch.HIDE_GROUP_CHAT;
+        return acted() != HideAdsPatch.HIDE_GROUP_CHAT;
     }
 
     @Override
     protected void paintScene(Canvas c) {
-        if (focus == HideAdsPatch.HIDE_GROUP_CHAT) share(c);
+        if (acted() == HideAdsPatch.HIDE_GROUP_CHAT) share(c);
         else feed(c);
     }
 
@@ -55,7 +65,7 @@ final class AdsScene extends Scene {
     // region Feed
 
     private void feed(Canvas c) {
-        boolean units = focus == HideAdsPatch.HIDE_FEED_UNITS;
+        boolean units = acted() == HideAdsPatch.HIDE_FEED_UNITS;
         avatar(c, 24f, 22f, 11f, 0, false);
         words(c, 42f, 17f, 64f, 9f, ink);
         photo(c, 0f, 40f, w, units ? 36f : 24f, 1, 0f);

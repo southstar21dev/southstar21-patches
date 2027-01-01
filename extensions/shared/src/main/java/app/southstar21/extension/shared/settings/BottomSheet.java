@@ -23,6 +23,8 @@ import android.widget.TextView;
 
 import java.util.List;
 
+import app.southstar21.extension.shared.Errors;
+
 /**
  * The menu's bottom sheet, for the settings menu and the studios alike: a rounded card
  * floating a little above the bottom edge. It slides up while what's behind dims,
@@ -82,6 +84,12 @@ public final class BottomSheet {
      */
     public static Runnable present(Activity activity, View content, float dimAmount, boolean dark,
                                    boolean typing, Runnable onDismiss, Runnable onDestroyed) {
+        // Asked for by something that took a while, like signing in: its activity may be gone by now.
+        if (activity.isFinishing() || activity.isDestroyed()) {
+            if (onDestroyed != null) onDestroyed.run();
+            return () -> {
+            };
+        }
         float density = activity.getResources().getDisplayMetrics().density;
         Fluid.Palette p = new Fluid.Palette(dark);
         boolean[] closing = {false};
@@ -312,7 +320,13 @@ public final class BottomSheet {
             window.setStatusBarColor(Color.TRANSPARENT);
             window.setNavigationBarColor(Color.TRANSPARENT);
             // The sheet places itself by the insets, the keyboard's included.
-            if (Build.VERSION.SDK_INT >= 30) window.setDecorFitsSystemWindows(false);
+            if (Build.VERSION.SDK_INT >= 30) {
+                window.setDecorFitsSystemWindows(false);
+            } else {
+                // Or the dim ends at the system bars, with the page bright behind them.
+                window.getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_LAYOUT_STABLE
+                        | View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN | View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION);
+            }
             // From Android 11 the sheet rides up with the keyboard by itself, for any field in it:
             // the window mustn't also pan to the field, or the sheet moves twice.
             int state = typing ? WindowManager.LayoutParams.SOFT_INPUT_STATE_VISIBLE : 0;
@@ -324,7 +338,11 @@ public final class BottomSheet {
         }
         content.setVisibility(View.INVISIBLE);
         dismissWithActivity(activity, sheet);
-        sheet.show();
+        if (!opens(sheet::show)) {
+            closing[0] = true;
+            if (onDestroyed != null) onDestroyed.run();
+            return close[0];
+        }
         content.post(() -> {
             content.setTranslationY(away(content, lift, liftLp, density));
             content.setVisibility(View.VISIBLE);
@@ -333,6 +351,17 @@ public final class BottomSheet {
             dim.animate().alpha(dimAmount).setDuration(300).start();
         });
         return close[0];
+    }
+
+    /** False if the window under it went away just now: there's nothing to open over. */
+    static boolean opens(Runnable show) {
+        try {
+            show.run();
+            return true;
+        } catch (WindowManager.BadTokenException e) {
+            Errors.caught("Opening a sheet", e); // i18n: skip
+            return false;
+        }
     }
 
     /**

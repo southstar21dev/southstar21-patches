@@ -14,9 +14,11 @@ import android.widget.LinearLayout;
 import app.southstar21.extension.shared.settings.ColorMath;
 import app.southstar21.extension.shared.settings.PatchesEntry;
 import java.lang.ref.WeakReference;
+import java.util.List;
 
 import app.southstar21.extension.instagram.InstagramHooks;
 import app.southstar21.extension.instagram.PatchRegistry;
+import app.southstar21.extension.instagram.compat.Compatibility;
 import app.southstar21.extension.instagram.liquidglass.InstagramStyle;
 import app.southstar21.extension.instagram.liquidglass.LiquidGlassNavBarPatch;
 import app.southstar21.extension.instagram.menu.SettingsMenu;
@@ -26,8 +28,8 @@ import app.southstar21.extension.shared.settings.Tr;
 /**
  * The menu's row on Instagram's own Settings and activity screen. Instagram draws that screen in
  * Compose from a list its server sends, so the row can't join the list: it sits above it, in a
- * column that takes the screen's place. HushGram puts its own row there the same way; ours goes
- * right under it, whichever of the two hooks runs first.
+ * column that takes the screen's place. HushGram puts its own row there the same way. Ours stands
+ * for both (see {@link CombinedEntry}), or goes right under it, whichever of the two hooks runs first.
  *
  * Called from the settings screen fragment's onCreateView: {@link #creating} when it starts,
  * {@link #withRow} with each view it returns.
@@ -103,21 +105,48 @@ public final class SettingsScreenRow {
         PatchesEntry row = new PatchesEntry(context);
         row.setTag(TAG);
         row.setColors(0, background, ColorMath.luminance(background) < 0.5f);
-        row.setLine(SettingsScreenRow::line);
+        row.setLine(() -> {
+            follow(row);
+            return line();
+        });
+        boolean dark = ColorMath.luminance(background) < 0.5f;
         row.setOnClickListener(tapped -> {
             Activity activity = activityOf(tapped.getContext());
             if (activity == null) return;
-            SettingsMenu.show(activity, icon(row), "Settings");
+            Runnable ours = () -> SettingsMenu.show(activity, icon(row), "Settings");
+            List<Compatibility.Source> others = CombinedEntry.others();
+            if (others.isEmpty()) ours.run();
+            else CombinedEntry.choose(activity, dark, others, ours, () -> follow(row));
+        });
+        row.addOnAttachStateChangeListener(new View.OnAttachStateChangeListener() {
+            @Override
+            public void onViewAttachedToWindow(View v) {
+                // Only now is HushGram's row there too, if its hook ran after ours.
+                CombinedEntry.shown();
+                follow(row);
+            }
+
+            @Override
+            public void onViewDetachedFromWindow(View v) {
+            }
         });
         return row;
     }
 
+    /** The row's name, and HushGram's row next to it, as the switch for one entry has them now. */
+    private static void follow(PatchesEntry row) {
+        row.setName(Tr.t(CombinedEntry.others().isEmpty() ? "southstar21 Patches" : CombinedEntry.TITLE));
+        CombinedEntry.showOther(row, HUSHGRAM_TAG, !CombinedEntry.replacesHushGramRow());
+    }
+
     /**
-     * The style of the bar that's on, else how many patches there are. The row asks again each time its
+     * The patch sets it stands for when it's the one entry. Else the style of the bar that's on, or how many patches there are. The row asks again each time its
      * window is back in front, so this never throws.
      */
     private static CharSequence line() {
         try {
+            List<Compatibility.Source> others = CombinedEntry.others();
+            if (!others.isEmpty()) return CombinedEntry.names(others);
             if (LiquidGlassNavBarPatch.barActive()) return InstagramStyle.name(InstagramStyle.current());
             int patches = PatchRegistry.includedPatches().size();
             return patches == 0 ? null : Tr.n(patches, "1 patch", "%s patches");

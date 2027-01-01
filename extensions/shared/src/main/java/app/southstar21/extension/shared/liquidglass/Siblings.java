@@ -111,6 +111,13 @@ public final class Siblings {
     public static void draw(Canvas canvas, View child, boolean holes) {
         int save = canvas.save();
         canvas.translate(child.getLeft() + child.getTranslationX(), child.getTop() + child.getTranslationY());
+        drawHere(canvas, child, holes);
+        canvas.restoreToCount(save);
+    }
+
+    /** As {@link #draw(Canvas, View, boolean)}, but at the canvas origin instead of the view's own place. */
+    public static void drawHere(Canvas canvas, View child, boolean holes) {
+        int save = canvas.save();
         try {
             if (child instanceof ViewGroup && holdsSurface(child)) {
                 View root = child.getRootView();

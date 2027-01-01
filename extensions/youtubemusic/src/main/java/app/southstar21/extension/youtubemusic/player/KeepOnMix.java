@@ -42,7 +42,8 @@ final class KeepOnMix {
             } else if (action == MotionEvent.ACTION_CANCEL) {
                 actionTapDown = false;
             }
-            return SongVideoTap.onTouch(event) || MiniPlayerSeek.onMiniPlayerDrag(event);
+            return SongVideoTap.onTouch(event) || HoldToSave.onMiniPlayer(event) || MiniPlayerSeek.onMiniPlayerDrag(event)
+                    || ClosePlayer.onMiniPlayer(event);
         } catch (Throwable t) {
             Log.e(YouTubeMusicHooks.TAG, "Player tweaks touch", t);
             MiniPlayerSeek.drag = MiniPlayerSeek.DRAG_IDLE;
@@ -72,6 +73,7 @@ final class KeepOnMix {
                 Log.i(YouTubeMusicHooks.TAG, "Kept the player open after a button under the song");
                 return false;
             }
+            if (!ClosePlayer.allow(state, name)) return false;
             PlayerTweaksPatch.playerState = name;
             return true;
         } catch (Throwable t) {

@@ -2,15 +2,19 @@ package app.southstar21.patches.instagram.layout.look
 
 import app.morphe.patcher.Fingerprint
 import app.morphe.patcher.extensions.InstructionExtensions.addInstructions
+import app.morphe.patcher.extensions.InstructionExtensions.addInstructionsWithLabels
+import app.morphe.patcher.extensions.InstructionExtensions.getInstruction
 import app.morphe.patcher.extensions.InstructionExtensions.instructions
 import app.morphe.patcher.patch.BytecodePatchContext
 import app.morphe.patcher.patch.bytecodePatch
 import app.morphe.patcher.util.proxy.mutableTypes.MutableMethod
+import app.morphe.patcher.util.smali.ExternalLabel
 import app.southstar21.patches.instagram.misc.extension.sharedExtensionPatch
 import app.southstar21.patches.instagram.shared.Constants.COMPATIBILITY_INSTAGRAM
 import app.southstar21.patches.instagram.shared.isOwnCode
 import app.southstar21.util.markExtensionIncluded
 import app.southstar21.util.optionalHook
+import com.android.tools.smali.dexlib2.AccessFlags
 import com.android.tools.smali.dexlib2.Opcode
 import com.android.tools.smali.dexlib2.builder.BuilderInstruction
 import com.android.tools.smali.dexlib2.iface.ClassDef
@@ -279,6 +283,28 @@ private fun MutableMethod.wrapThemeColorCalls(parser: Method): Int {
     return count
 }
 
+/** Turns a chat theme's list of hex colors into the bubble gradient's ints. The same on 459 and 460. */
+private fun isThemeGradient(classDef: ClassDef, method: Method): Boolean {
+    if (classDef.type != "Lcom/instagram/direct/model/DirectThreadThemeInfo;") return false
+    return AccessFlags.STATIC.isSet(method.accessFlags) && method.returnType == "[I" &&
+        method.parameterTypes.map { it.toString() } == listOf("Ljava/util/List;")
+}
+
+/** The default theme's gradient comes from Look; for any other LookCodeColors.bubbles returns null. */
+private fun MutableMethod.hookThemeGradient(): Int {
+    addInstructionsWithLabels(
+        0,
+        """
+            invoke-static/range { p0 .. p0 }, $CODE_COLORS->bubbles(Ljava/util/List;)[I
+            move-result-object v0
+            if-eqz v0, :instagram
+            return-object v0
+        """,
+        ExternalLabel("instagram", getInstruction(0)),
+    )
+    return 1
+}
+
 @Suppress("unused")
 val lookPatch = bytecodePatch(
     name = "Look",
@@ -315,6 +341,8 @@ val lookPatch = bytecodePatch(
         // The chat theme's color parser, and the methods that may call it (checked once it is known).
         val parsers = mutableListOf<Method>()
         val parserCallers = mutableListOf<Pair<ClassDef, Method>>()
+        // What makes your bubbles' gradient from the theme's colors.
+        val gradients = mutableListOf<Pair<ClassDef, Method>>()
         // Meta's design system themes (Bloks sheets such as Add account) and their blues.
         val dspHits = mutableListOf<Pair<ClassDef, Method>>()
         classDefForEach { classDef ->
@@ -324,6 +352,7 @@ val lookPatch = bytecodePatch(
                 if (isIndigoLink(method)) linkHits += classDef to method
                 if (isThemeColorParser(classDef, method)) parsers += method
                 if (callsStringIntToInt(method)) parserCallers += classDef to method
+                if (isThemeGradient(classDef, method)) gradients += classDef to method
                 if (isDspMetaBlue(method)) dspHits += classDef to method
             }
         }
@@ -365,6 +394,11 @@ val lookPatch = bytecodePatch(
             "indigo button style" to { wrapOnly(styleHits, wide = false) },
             "indigo link" to { wrapOnly(linkHits, wide = true) },
             "chat theme colors" to { wrapThemeColors() },
+            "chat bubbles" to {
+                val (classDef, method) = gradients.singleOrNull()
+                    ?: throw IllegalStateException("${gradients.size} methods match")
+                mutableClassDefBy(classDef).methods.first { it.sameSignature(method) }.hookThemeGradient()
+            },
             "Meta blue" to {
                 if (dspHits.isEmpty()) throw IllegalStateException("no design system theme holds it")
                 dspHits.sumOf { (classDef, method) ->

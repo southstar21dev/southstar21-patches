@@ -76,6 +76,8 @@ final class MorpheSettings {
             get = setting.getMethod("get");
             save = setting.getMethod("save", Object.class);
             fromPath = setting.getMethod("getSettingFromPath", String.class);
+        } catch (ClassNotFoundException notThere) {
+            // No Morphe Patches in this app, which is fine.
         } catch (Throwable t) {
             Log.w(YouTubeHooks.TAG, "Morphe Patches' settings can't be read", t);
         }

@@ -2,6 +2,7 @@ package app.southstar21.extension.youtubemusic.settings;
 
 import android.app.Activity;
 import android.graphics.Canvas;
+import android.graphics.DashPathEffect;
 import android.graphics.LinearGradient;
 import android.graphics.Paint;
 import android.graphics.Path;
@@ -17,6 +18,7 @@ import app.southstar21.extension.shared.settings.SystemColors;
 import app.southstar21.extension.youtubemusic.logo.CustomLogoPatch;
 import app.southstar21.extension.youtubemusic.logo.LogoDrawable;
 import app.southstar21.extension.shared.bar.BarLook;
+import app.southstar21.extension.youtubemusic.liquidglass.BarDemos;
 import app.southstar21.extension.youtubemusic.liquidglass.BarStyles;
 import app.southstar21.extension.youtubemusic.player.SeekBarColor;
 import app.southstar21.extension.youtubemusic.playercolor.PlayerColorPatch;
@@ -37,6 +39,8 @@ final class Arts {
     static View of(Activity activity, PatchSettings patch, Setting demo) {
         switch (patch.title) {
             case Patches.GLASS_TITLE:
+                if (demo == Patches.BAR_FIT) return BarDemos.fit(activity);
+                if (demo == Patches.BAR_SONG_ART) return BarDemos.songArt(activity);
                 // The player's own buttons are the player's picture.
                 return demo == Patches.PLAIN_BUTTONS ? new Player(activity, patch, demo) : new Glass(activity, patch, demo);
             case Patches.ASK_TITLE:
@@ -403,7 +407,8 @@ final class Arts {
                 bar = smooth(3f), timeSize = smooth(11f), bold = smooth(0f), miniArt = smooth(1f), miniSize = smooth(1f),
                 stays = smooth(1f), fadeIn = smooth(0f), fadeOut = smooth(0f), depth = smooth(1f),
                 buttons = smooth(1f), square = smooth(0f), queueCover = smooth(36f), save = smooth(0f), speed = smooth(0f), record = smooth(0f),
-                glass = smooth(1f), cast = smooth(1f), light = smooth(0f);
+                glass = smooth(1f), cast = smooth(1f), light = smooth(0f), gap = smooth(1f), quality = smooth(0f), counts = smooth(0f),
+                onPhone = smooth(1f), onBluetooth = smooth(1f), onWire = smooth(1f);
 
         Player(Activity a, PatchSettings p, Setting d) {
             super(a, p, d);
@@ -411,11 +416,25 @@ final class Arts {
         }
 
         private final Path shape = new Path();
+        private static final DashPathEffect DASHES = new DashPathEffect(new float[]{5f, 5f}, 0f);
 
         private boolean mini() {
             return demo == Patches.HIDE_MINI_COVER || demo == Patches.MINI_COVER_SIZE || demo == Patches.MINI_SEEK
                     || demo == Patches.MINI_DRAG_SEEK || demo == Patches.MINI_SAVE || demo == Patches.HIDE_MINI_CAST
                     || demo == Patches.MINI_SPIN;
+        }
+
+        @Override
+        protected long demoEvery() {
+            // A press, the list coming up, a look at it, and down again.
+            return demo == Patches.MINI_HOLD_SAVE || demo == Patches.MINI_SWIPE_CLOSE || demo == Patches.TITLE_HOLD || demo == Patches.SPEED_MEMORY
+                    ? Math.round(HELD_FOR * 1000) : super.demoEvery();
+        }
+
+        @Override
+        protected int[] demoStops(IntSetting n) {
+            // Red is at both ends of the hues.
+            return n == Patches.SEEK_BAR_HUE ? new int[]{0, 120, 210, 300} : super.demoStops(n);
         }
 
         /** What a long press does, in the mini player. */
@@ -445,8 +464,10 @@ final class Arts {
             miniArt.to(on(Patches.HIDE_MINI_COVER) ? 0f : 1f);
             miniSize.to(new float[]{0.8f, 1f, 1.25f}[Math.max(0, Math.min(2, pick(Patches.MINI_COVER_SIZE)))]);
             stays.to(on(Patches.KEEP_ON_MIX) ? 1f : 0f);
-            fadeIn.to(new float[]{0f, 1f, 2f, 3f, 5f}[Math.max(0, Math.min(4, pick(Patches.FADE_IN)))]);
-            fadeOut.to(new float[]{0f, 2f, 3f, 5f, 8f}[Math.max(0, Math.min(4, pick(Patches.FADE_OUT)))]);
+            // How deep and where the fades are shows only with some.
+            boolean some = demo == Patches.FADE_DEPTH || demo == Patches.FADE_OUTPUT;
+            fadeIn.to(some ? 5f : new float[]{0f, 1f, 2f, 3f, 5f}[Math.max(0, Math.min(4, pick(Patches.FADE_IN)))]);
+            fadeOut.to(some ? 8f : new float[]{0f, 2f, 3f, 5f, 8f}[Math.max(0, Math.min(4, pick(Patches.FADE_OUT)))]);
             buttons.to(new float[]{0.8f, 1f, 1.15f}[Math.max(0, Math.min(2, pick(Patches.BUTTON_SIZE)))]);
             queueCover.to(new float[]{36f, 42f, 48f, 54f}[Math.max(0, Math.min(3, pick(Patches.QUEUE_COVER_SIZE)))]);
             save.to(on(Patches.MINI_SAVE) ? 1f : 0f);
@@ -454,8 +475,15 @@ final class Arts {
             glass.to(on(Patches.PLAIN_BUTTONS) ? 0f : 1f);
             cast.to(on(Patches.HIDE_MINI_CAST) || on(Patches.MINI_SAVE) ? 0f : 1f);
             light.to(on(Patches.COVER_LIGHT) ? 1f : 0f);
-            speed.to(on(Patches.SPEED_BUTTON) ? 1f : 0f);
-            depth.to(new float[]{0.35f, 0.65f, 1f}[Math.max(0, Math.min(2, pick(Patches.FADE_DEPTH)))]);
+            gap.to(on(Patches.CLOSE_BUTTON_GAP) ? 0f : 1f);
+            quality.to(on(Patches.COVER_QUALITY) ? 1f : 0f);
+            counts.to(on(Patches.SONG_COUNTS) ? 1f : 0f);
+            int output = pick(Patches.FADE_OUTPUT);
+            onPhone.to(output == 0 ? 1f : 0f);
+            onBluetooth.to(output == 2 ? 0f : 1f);
+            onWire.to(output == 1 ? 0f : 1f);
+            speed.to(on(Patches.SPEED_BUTTON) || demo == Patches.SPEED_MEMORY ? 1f : 0f);
+            depth.to(new float[]{0.5f, 0.75f, 1f}[Math.max(0, Math.min(2, pick(Patches.FADE_DEPTH)))]);
         }
 
         @Override
@@ -469,6 +497,14 @@ final class Arts {
             glow(c, cx, 150f, 150f, patch.color, 0.9f);
             if (mini() || held()) {
                 paintMini(c, cx);
+            } else if (demo == Patches.MINI_HOLD_SAVE) {
+                paintHoldToSave(c, cx);
+            } else if (demo == Patches.MINI_SWIPE_CLOSE) {
+                paintSwipeToClose(c, cx);
+            } else if (demo == Patches.CLOSE_BUTTON_GAP || demo == Patches.COVER_QUALITY || demo == Patches.SONG_COUNTS) {
+                paintSong(c, cx);
+            } else if (demo == Patches.FADE_OUTPUT) {
+                paintOutputs(c, cx);
             } else if (fades()) {
                 paintFades(c, cx);
             } else if (demo == Patches.KEEP_ON_MIX) {
@@ -478,7 +514,7 @@ final class Arts {
             } else if (starts()) {
                 paintStart(c, cx);
             } else {
-                if (demo == Patches.TITLE_ALBUM) {
+                if (demo == Patches.TITLE_ALBUM || demo == Patches.TITLE_HOLD) {
                     // The buttons end at the player's edge, not beside the album's page.
                     c.save();
                     shape.reset();
@@ -486,11 +522,188 @@ final class Arts {
                     c.clipPath(shape);
                     paintPlayer(c, cx);
                     c.restore();
-                    paintAlbum(c, cx);
+                    if (demo == Patches.TITLE_HOLD) paintHeldTitle(c, cx);
+                    else paintAlbum(c, cx);
                 } else {
                     paintPlayer(c, cx);
                 }
             }
+        }
+
+        /** What {@code SongCounts} writes. */
+        private String countWords;
+
+        private void drawPlay(Canvas c, float x, float y, int color) {
+            shape.rewind();
+            shape.moveTo(x - 5.5f, y - 8.5f);
+            shape.lineTo(x + 9f, y);
+            shape.lineTo(x - 5.5f, y + 8.5f);
+            shape.close();
+            paint.setColor(color);
+            c.drawPath(shape, paint);
+        }
+
+        /** The player's middle, closer: the art's lower part, the song's name and what's under it, down to the controls. */
+        private void paintSong(Canvas c, float cx) {
+            float pw = Math.min(300f, w - 40f), l = cx - pw / 2f, r = l + pw, top = 14f, bottom = 292f, in = l + 24f;
+            float t = time(), empty = demo == Patches.CLOSE_BUTTON_GAP ? gap.clamped() : 0f, said = counts.clamped();
+            box(c, l, top, r, bottom, 26f, SCREEN);
+            // The seek bar and the controls keep their place; what's above them comes down as the row closes.
+            float seek = 224f, row = 52f * empty, name = seek - 52f - row - 20f * said;
+            float side = Math.min(pw - 48f, name - 18f - top - 14f), art = top + 14f;
+            if (demo == Patches.CLOSE_BUTTON_GAP) {
+                side = 76f;
+                art = name - 20f - side;
+            }
+            cover(c, cx - side / 2f, art, side, 12f, 0, 1f);
+            float q = demo == Patches.COVER_QUALITY ? quality.clamped() : 0f;
+            if (q > 0.01f) {
+                text.setShadowLayer(4f, 0f, 1f, withAlpha(0xB0000000, q));
+                say(c, "Opus, 141 kbps", cx, art + side - 14f + 6f * (1f - q), 15f, withAlpha(0xF0FFFFFF, q), true);
+                text.clearShadowLayer();
+            }
+            words(c, in, name, 150f, 12f, 0xF2FFFFFF);
+            words(c, in, name + 20f, 92f, 8f, DIM);
+            if (said > 0.01f) {
+                if (countWords == null) countWords = Tr.f("%s views", "413K") + ", " + Tr.f("%s likes", "4K");
+                text.setTextAlign(Paint.Align.LEFT);
+                say(c, countWords, in, name + 46f - 4f * (1f - said), 14f, withAlpha(0xF0FFFFFF, said), true);
+                text.setTextAlign(Paint.Align.CENTER);
+            }
+            if (empty > 0.01f) {
+                // Where the buttons were.
+                float mid = seek - 24f - row / 2f, high = 32f * empty;
+                paint.setStyle(Paint.Style.STROKE);
+                paint.setStrokeWidth(1.4f);
+                paint.setPathEffect(DASHES);
+                paint.setColor(withAlpha(0x73FFFFFF, empty * empty));
+                float x = in;
+                for (int i = 0; i < 3; i++) {
+                    rect.set(x, mid - high / 2f, x + 74f, mid + high / 2f);
+                    c.drawRoundRect(rect, high / 2f, high / 2f, paint);
+                    x += 82f;
+                }
+                paint.setPathEffect(null);
+                paint.setStyle(Paint.Style.FILL);
+            }
+            float p = (t % 12f) / 12f, far = r - 24f;
+            box(c, in, seek - 1.5f, far, seek + 1.5f, 1.5f, 0x4DFFFFFF);
+            box(c, in, seek - 1.5f, in + (far - in) * p, seek + 1.5f, 1.5f, played());
+            paint.setColor(played());
+            c.drawCircle(in + (far - in) * p, seek, 4.5f, paint);
+            float cy = seek + 36f;
+            drawSkip(c, cx - 66f, cy, -1);
+            drawSkip(c, cx + 66f, cy, 1);
+            paint.setColor(0xFFFFFFFF);
+            c.drawCircle(cx, cy, 21f, paint);
+            drawPlay(c, cx, cy, 0xFF000000);
+        }
+
+        /** How long a hold's act is, and when its list is up, in seconds. */
+        private static final float HELD_FOR = 3.4f, LIST_UP = 2f;
+
+        private static float ease(float f) {
+            f = Math.max(0f, Math.min(1f, f));
+            return f * f * (3f - 2f * f);
+        }
+
+        /** A finger held on the mini player: nothing, or the list of playlists. */
+        private void paintHoldToSave(Canvas c, float cx) {
+            float at = sinceDemo(LIST_UP), pw = Math.min(310f, w - 40f), l = cx - pw / 2f, r = l + pw, top = 14f, bottom = 292f;
+            c.save();
+            shape.rewind();
+            shape.addRoundRect(l, top, r, bottom, 26f, 26f, Path.Direction.CW);
+            c.clipPath(shape);
+            box(c, l, top, r, bottom, 0f, SCREEN);
+            for (int i = 0; i < 4; i++) {
+                float y = top + 14f + i * 48f;
+                cover(c, l + 18f, y, 38f, 6f, i + 1, 1f);
+                words(c, l + 68f, y + 13f, 128f - 16f * (i % 3), 9f, 0xE6FFFFFF);
+                words(c, l + 68f, y + 28f, 76f, 7f, DIM);
+            }
+            float mh = 58f, mt = bottom - 12f - mh, press = ease((at - 0.35f) / 0.2f) * (1f - ease((at - 1.35f) / 0.2f));
+            float fx = l + 148f, fy = mt + mh / 2f;
+            c.save();
+            // It gives a little under the finger.
+            c.scale(1f - 0.025f * press, 1f - 0.025f * press, cx, fy);
+            box(c, l + 10f, mt, r - 10f, mt + mh, 16f, mix(0xFF2A2A2E, 0xFF3A3A40, press));
+            cover(c, l + 20f, mt + 9f, 40f, 6f, 0, 1f);
+            words(c, l + 72f, mt + 22f, 104f, 9f, 0xF2FFFFFF);
+            words(c, l + 72f, mt + 37f, 66f, 7f, DIM);
+            drawPlay(c, r - 70f, fy, 0xFFFFFFFF);
+            drawSkip(c, r - 34f, fy, 1);
+            c.restore();
+            boolean opens = on(Patches.MINI_HOLD_SAVE);
+            float up = opens ? ease((at - 1.05f) / 0.4f) * (1f - ease((at - HELD_FOR + 0.45f) / 0.4f)) : 0f;
+            if (press > 0.01f) {
+                // The finger, and a ring that fills while it's held.
+                float seen = press * (1f - up);
+                paint.setColor(withAlpha(0x59FFFFFF, seen));
+                c.drawCircle(fx, fy, 17f, paint);
+                paint.setStyle(Paint.Style.STROKE);
+                paint.setStrokeWidth(2.6f);
+                paint.setColor(withAlpha(0xFFFFFFFF, seen));
+                rect.set(fx - 23f, fy - 23f, fx + 23f, fy + 23f);
+                c.drawArc(rect, -90f, 360f * Math.max(0f, Math.min(1f, (at - 0.4f) / 0.6f)), false, paint);
+                paint.setStyle(Paint.Style.FILL);
+            }
+            if (up > 0.001f) {
+                paint.setColor(withAlpha(0x99000000, up));
+                c.drawRect(l, top, r, bottom, paint);
+                float st = lerp(bottom, bottom - 196f, up);
+                box(c, l, st, r, bottom + 30f, 24f, 0xFF2A2A2E);
+                box(c, cx - 16f, st + 9f, cx + 16f, st + 12.5f, 2f, 0x66FFFFFF);
+                icon(c, "save", l + 32f, st + 36f, 22f, 0xFFFFFFFF, 2f, 1f);
+                words(c, l + 54f, st + 36f, 118f, 10f, 0xF2FFFFFF);
+                for (int i = 0; i < 3; i++) {
+                    float y = st + 60f + i * 45f;
+                    cover(c, l + 20f, y, 36f, 7f, i + 2, 1f);
+                    words(c, l + 68f, y + 12f, 112f - 18f * (i % 2), 9f, 0xE6FFFFFF);
+                    words(c, l + 68f, y + 26f, 58f, 7f, DIM);
+                    icon(c, "plus", r - 34f, y + 18f, 22f, 0xFFFFFFFF, 1.8f, 0.9f);
+                }
+            }
+            c.restore();
+        }
+
+        /** A finger pulls the mini player down: it stays, or it's gone until the next song. */
+        private void paintSwipeToClose(Canvas c, float cx) {
+            float at = sinceDemo(LIST_UP), pw = Math.min(310f, w - 40f), l = cx - pw / 2f, r = l + pw, top = 14f, bottom = 292f;
+            boolean closes = on(Patches.MINI_SWIPE_CLOSE);
+            c.save();
+            shape.rewind();
+            shape.addRoundRect(l, top, r, bottom, 26f, 26f, Path.Direction.CW);
+            c.clipPath(shape);
+            box(c, l, top, r, bottom, 0f, SCREEN);
+            for (int i = 0; i < 5; i++) {
+                float y = top + 14f + i * 48f;
+                cover(c, l + 18f, y, 38f, 6f, i + 1, 1f);
+                words(c, l + 68f, y + 13f, 128f - 16f * (i % 3), 9f, 0xE6FFFFFF);
+                words(c, l + 68f, y + 28f, 76f, 7f, DIM);
+            }
+            // The tabs, with the mini player going down behind them.
+            float tabs = bottom - 50f, mh = 54f, press = ease((at - 0.35f) / 0.2f) * (1f - ease((at - 1.15f) / 0.2f));
+            float pull = ease((at - 0.6f) / 0.5f);
+            float down = closes ? 74f * pull * (1f - ease((at - HELD_FOR + 0.5f) / 0.4f)) : 7f * pull * (1f - ease((at - 1.15f) / 0.3f));
+            float mt = tabs - 6f - mh + down, fx = l + 148f, fy = tabs - 6f - mh / 2f + (closes ? 74f : 40f) * pull;
+            box(c, l + 10f, mt, r - 10f, mt + mh, 16f, 0xFF2A2A2E);
+            cover(c, l + 20f, mt + 7f, 40f, 6f, 0, 1f);
+            words(c, l + 72f, mt + 20f, 104f, 9f, 0xF2FFFFFF);
+            words(c, l + 72f, mt + 35f, 66f, 7f, DIM);
+            drawPlay(c, r - 70f, mt + mh / 2f, 0xFFFFFFFF);
+            drawSkip(c, r - 34f, mt + mh / 2f, 1);
+            box(c, l, tabs, r, bottom + 2f, 0f, 0xFF1C1C1E);
+            for (int i = 0; i < 3; i++) {
+                float x = l + pw * (i + 0.5f) / 3f;
+                paint.setColor(i == 0 ? 0xFFFFFFFF : 0x80FFFFFF);
+                c.drawCircle(x, tabs + 19f, 7f, paint);
+                box(c, x - 14f, tabs + 33f, x + 14f, tabs + 37f, 2f, i == 0 ? 0xE6FFFFFF : DIM);
+            }
+            if (press > 0.01f) {
+                paint.setColor(withAlpha(0x59FFFFFF, press));
+                c.drawCircle(fx, fy, 17f, paint);
+            }
+            c.restore();
         }
 
         /** A tap on the title, then the album's page over the player. */
@@ -503,7 +716,28 @@ final class Arts {
             }
             if (!on(Patches.TITLE_ALBUM) || cycle < 0.8f) return;
             float up = Math.min(1f, (cycle - 0.8f) / 0.35f) * Math.min(1f, (3.4f - cycle) / 0.35f);
-            up = up * up * (3f - 2f * up);
+            albumPage(c, l, r, ease(up));
+        }
+
+        /** A finger held on the title: the album's page comes under it, or once it lets go. */
+        private void paintHeldTitle(Canvas c, float cx) {
+            float at = sinceDemo(LIST_UP), l = cx - 120f, r = cx + 120f, opens = on(Patches.TITLE_HOLD) ? 0.95f : 2f;
+            float press = ease((at - 0.35f) / 0.2f) * (1f - ease((at - 1.8f) / 0.2f));
+            float up = ease((at - opens) / 0.35f) * (1f - ease((at - HELD_FOR + 0.4f) / 0.35f));
+            if (up > 0.001f) albumPage(c, l, r, up);
+            if (press <= 0.01f) return;
+            paint.setColor(withAlpha(0x59FFFFFF, press));
+            c.drawCircle(l + 66f, 148f, 15f, paint);
+            paint.setStyle(Paint.Style.STROKE);
+            paint.setStrokeWidth(2.4f);
+            paint.setColor(withAlpha(0xFFFFFFFF, press));
+            rect.set(l + 45f, 127f, l + 87f, 169f);
+            c.drawArc(rect, -90f, 360f * Math.max(0f, Math.min(1f, (at - 0.4f) / 0.55f)), false, paint);
+            paint.setStyle(Paint.Style.FILL);
+        }
+
+        /** The album's page over the player, {@code up} of the way. */
+        private void albumPage(Canvas c, float l, float r, float up) {
             c.save();
             shape.reset();
             shape.addRoundRect(l, 22f, r, 296f, 26f, 26f, Path.Direction.CW);
@@ -528,6 +762,9 @@ final class Arts {
             // The album art: its size, or gone, with everything under it moving up.
             float a = art.clamped(), side = 96f * size.x * a;
             float top = 38f;
+            // The speed's memory: on to the next song, at the same speed or at its own.
+            float since = demo == Patches.SPEED_MEMORY ? sinceDemo(LIST_UP) : 0f;
+            boolean nextSong = since > 1.4f;
             float lit = demo == Patches.COVER_LIGHT ? light.clamped() : 0f;
             if (lit > 0.01f) {
                 c.save();
@@ -570,12 +807,12 @@ final class Arts {
                     c.drawCircle(cx, top + 48f, 8f + 16f * ring, paint);
                 }
             } else {
-                cover(c, cx - side / 2f, top + (96f - 96f * size.x) * a / 2f, side, 10f, 0, a);
+                cover(c, cx - side / 2f, top + (96f - 96f * size.x) * a / 2f, side, 10f, nextSong ? 2 : 0, a);
             }
             float speedShown = speed.clamped();
             if (speedShown > 0.01f) {
                 text.setTextAlign(Paint.Align.CENTER);
-                say(c, "1.5×", l + 28f, 48f, 13f, withAlpha(0xFFFFFFFF, speedShown), true);
+                say(c, nextSong && pick(Patches.SPEED_MEMORY) == 1 ? "1×" : "1.5×", l + 28f, 48f, 13f, withAlpha(0xFFFFFFFF, speedShown), true);
             }
             float y = top + 96f * a + 14f;
             words(c, l + 22f, y, 120f, 10f, 0xF2FFFFFF);
@@ -583,18 +820,26 @@ final class Arts {
             // The buttons under it: with their names or icons only; dislike can go.
             y += 34f;
             String[] kinds = {"like", "dislike", "save", "share"};
-            float x = l + 18f;
-            float lab = labels.clamped();
+            float lab = labels.clamped(), there = dislike.clamped(), gapped = 5f;
+            // With their names they share the player's width, so the last one ends inside it.
+            float whole = Math.min(64f, (pw - 36f - gapped * (2f + there)) / (3f + there)), each = lerp(30f, whole, lab);
+            float moved = 0f;
+            if (demo == Patches.BUTTON_ORDER && animating()) {
+                // The third one goes to the front, and back.
+                float cycle = t % 4f;
+                moved = ease((cycle - 0.8f) / 0.45f) * (1f - ease((cycle - 2.8f) / 0.45f));
+            }
             int ground = demo != Patches.BUTTON_GROUND ? 0xFF2E2E30
                     : new int[]{0x33FFFFFF, 0xFF141414, 0xFF3A3A3C}[Math.max(0, Math.min(2, pick(Patches.BUTTON_GROUND)))];
             for (int i = 0; i < kinds.length; i++) {
-                float shown = i == 1 ? dislike.clamped() : 1f;
+                float shown = i == 1 ? there : 1f;
                 if (shown <= 0.01f) continue;
-                float bw = (30f + 34f * lab) * shown;
+                float bw = each * shown, step = each + gapped;
+                float x = l + 18f + (i > 1 ? step * (i - 1 + there) : step * i);
+                x += moved * (i < 2 ? step : i == 2 ? -step * (1f + there) : 0f);
                 box(c, x, y, x + bw, y + 26f, 13f, withAlpha(ground, shown));
                 icon(c, kinds[i], x + 15f * shown, y + 13f, 15f, 0xFFFFFFFF, 2f, shown);
-                if (lab > 0.05f) words(c, x + 28f, y + 13f, 26f * lab * shown, 6f, withAlpha(DIM, lab * shown));
-                x += bw + 6f * shown;
+                if (lab > 0.05f) words(c, x + 25f, y + 13f, (whole - 33f) * lab * shown, 6f, withAlpha(DIM, lab * shown));
             }
             // The seek bar and the times, at their size and weight.
             y += 42f;
@@ -615,6 +860,11 @@ final class Arts {
             float cy = y + 30f + timeSize.x;
             c.save();
             c.scale(buttons.x, buttons.x, cx, cy);
+            float tapped = (since - 1.1f) / 0.5f;
+            if (tapped > 0f && tapped < 1f) {
+                paint.setColor(withAlpha(0x66FFFFFF, 1f - tapped));
+                c.drawCircle(cx + 62f, cy, 12f + 14f * tapped, paint);
+            }
             if (demo == Patches.FULL_PLAYER_SEEK && on(Patches.FULL_PLAYER_SEEK)) {
                 float hold = (t % 1.2f) / 1.2f;
                 paint.setColor(withAlpha(0x66FFFFFF, 1f - hold));
@@ -637,12 +887,13 @@ final class Arts {
             drawSkip(c, cx + 62f, cy, 1);
             paint.setColor(withAlpha(0xFFFFFFFF, 1f - glassy));
             c.drawCircle(cx, cy, 22f, paint);
-            icon(c, "play", cx + 1f, cy, 20f, mix(0xFF000000, 0xFFFFFFFF, glassy), 2.6f, 1f);
+            drawPlay(c, cx, cy, mix(0xFF000000, 0xFFFFFFFF, glassy));
             c.restore();
         }
 
         /** The color of what has played. */
         private int played() {
+            if (demo == Patches.SEEK_BAR_HUE) return SeekBarColor.ofHue(num(Patches.SEEK_BAR_HUE));
             return SeekBarColor.color(pick(Patches.SEEK_BAR_COLOR), 0xFFFFFFFF);
         }
 
@@ -679,7 +930,7 @@ final class Arts {
                     box(c, l + mw - 40f + i * 8f, top + 32f - bar, l + mw - 36f + i * 8f, top + 32f + bar, 2f, 0xFFFFFFFF);
                 }
             } else {
-                icon(c, "play", l + mw - 30f, top + 32f, 20f, 0xFFFFFFFF, 2.4f, 1f);
+                drawPlay(c, l + mw - 31f, top + 32f, 0xFFFFFFFF);
             }
         }
 
@@ -725,7 +976,7 @@ final class Arts {
             words(c, wl, top + 25f, 104f, 9f, 0xF2FFFFFF);
             words(c, wl, top + 40f, 66f, 7f, DIM);
             drawSkip(c, l + mw - 30f, top + mh / 2f, 1);
-            icon(c, "play", l + mw - 66f, top + mh / 2f, 20f, 0xFFFFFFFF, 2.4f, 1f);
+            drawPlay(c, l + mw - 68f, top + mh / 2f, 0xFFFFFFFF);
             // Progress along the bottom; a press or a drag seeks.
             float p = (t % 10f) / 10f;
             box(c, l + 12f, top + mh - 4f, l + mw - 12f, top + mh - 2f, 1f, 0x4DFFFFFF);
@@ -815,6 +1066,62 @@ final class Arts {
             float p = (time() % 6f) / 6f;
             box(c, l + gw * p - 1f, top - 6f, l + gw * p + 1f, base, 1f, 0x80FFFFFF);
             icon(c, "volume", l + 4f, 78f, 18f, 0xFFFFFFFF, 2f, 0.8f);
+        }
+
+        /** A song on the phone's speaker, on Bluetooth and on a headset: fading at its ends there, or loud all through. */
+        private void paintOutputs(Canvas c, float cx) {
+            float gw = Math.min(320f, w - 50f), l = cx - gw / 2f, base = 230f, top = 138f, room = 14f, each = (gw - 2f * room) / 3f;
+            box(c, l - 14f, 60f, l + gw + 14f, 262f, 22f, SCREEN);
+            Spring[] there = {onPhone, onBluetooth, onWire};
+            float p = (time() % 6f) / 6f;
+            for (int i = 0; i < 3; i++) {
+                float f = there[i].clamped(), x = l + i * (each + room), mid = x + each / 2f, end = x + each, slope = each * 0.27f;
+                float low = lerp(top, base, f);
+                paint.setStyle(Paint.Style.STROKE);
+                paint.setStrokeWidth(2.2f);
+                paint.setStrokeCap(Paint.Cap.ROUND);
+                paint.setStrokeJoin(Paint.Join.ROUND);
+                paint.setColor(withAlpha(0xFFFFFFFF, 0.45f + 0.55f * f));
+                shape.rewind();
+                output(i, mid, 100f);
+                c.drawPath(shape, paint);
+                shape.rewind();
+                shape.moveTo(x, low);
+                shape.lineTo(x + slope, top);
+                shape.lineTo(end - slope, top);
+                shape.lineTo(end, low);
+                c.drawPath(shape, paint);
+                shape.lineTo(end, base);
+                shape.lineTo(x, base);
+                shape.close();
+                paint.setStyle(Paint.Style.FILL);
+                paint.setStrokeCap(Paint.Cap.BUTT);
+                paint.setStrokeJoin(Paint.Join.MITER);
+                paint.setColor(withAlpha(patch.color, 0.18f + 0.27f * f));
+                c.drawPath(shape, paint);
+                box(c, x + each * p - 0.8f, top - 4f, x + each * p + 0.8f, base, 0.8f, 0x80FFFFFF);
+            }
+        }
+
+        /** Adds an output's sign to {@link #shape}: a phone, Bluetooth's rune, or headphones. */
+        private void output(int kind, float x, float y) {
+            if (kind == 0) {
+                shape.addRoundRect(x - 8f, y - 14f, x + 8f, y + 14f, 4f, 4f, Path.Direction.CW);
+                shape.moveTo(x - 2f, y + 9.5f);
+                shape.lineTo(x + 2f, y + 9.5f);
+            } else if (kind == 1) {
+                shape.moveTo(x - 7f, y - 7f);
+                shape.lineTo(x + 7f, y + 7f);
+                shape.lineTo(x, y + 14f);
+                shape.lineTo(x, y - 14f);
+                shape.lineTo(x + 7f, y - 7f);
+                shape.lineTo(x - 7f, y + 7f);
+            } else {
+                shape.moveTo(x - 12f, y + 4f);
+                shape.cubicTo(x - 12f, y - 16f, x + 12f, y - 16f, x + 12f, y + 4f);
+                shape.addRoundRect(x - 14f, y + 1f, x - 7f, y + 13f, 3f, 3f, Path.Direction.CW);
+                shape.addRoundRect(x + 7f, y + 1f, x + 14f, y + 13f, 3f, 3f, Path.Direction.CW);
+            }
         }
 
         private void paintMix(Canvas c, float cx) {

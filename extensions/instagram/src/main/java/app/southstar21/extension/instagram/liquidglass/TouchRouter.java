@@ -60,8 +60,23 @@ final class TouchRouter extends GlassTouchRouter<LiquidGlassLens> {
     }
 
     @Override
+    protected void onTouch(MotionEvent event) {
+        if (window == null || event.getActionMasked() != MotionEvent.ACTION_UP || touchedSheet) return;
+        float slop = ViewConfiguration.get(lens.getContext()).getScaledTouchSlop();
+        if (event.getEventTime() - event.getDownTime() < ViewConfiguration.getLongPressTimeout()
+                && Math.abs(event.getRawX() - downX) <= slop && Math.abs(event.getRawY() - downY) <= slop) {
+            lens.onReelTap();
+        }
+    }
+
+    /** Where the gesture started, on the screen. */
+    private float downX, downY;
+
+    @Override
     protected void onGestureStart(MotionEvent event) {
         scrolled = false;
+        downX = event.getRawX();
+        downY = event.getRawY();
         findTouched(event.getRawX(), event.getRawY());
     }
 

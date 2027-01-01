@@ -165,7 +165,7 @@ private fun findColor(beside: ClassDef, color: FieldReference) = beside.method("
     method.isStatic && method.returnType == "J" && method.takes(COMPOSER) && method.code.any { it.field?.toString() == color.toString() }
 }
 
-/** The sizes and the opacity of a graphicsLayer: each notes its change with a bit of its own. */
+/** The sizes, the opacity and the way down of a graphicsLayer: each notes its change with a bit of its own. */
 context(_: BytecodePatchContext)
 private fun findLayerSetters(): List<Method> {
     fun ClassDef.setters(bit: Int) = virtualMethods.filter { method ->
@@ -174,13 +174,15 @@ private fun findLayerSetters(): List<Method> {
     }
     val found = mutableListOf<ClassDef>()
     forEachOfXs { classDef ->
-        if (classDef.type.startsWith("Landroidx/compose/ui/graphics/") && listOf(1, 2, 4).all { classDef.setters(it).size == 1 }) {
+        if (classDef.type.startsWith("Landroidx/compose/ui/graphics/") && LAYER_BITS.all { classDef.setters(it).size == 1 }) {
             found += classDef
         }
     }
     val scope = found.theOnly("layer whose size and opacity can be set")
-    return listOf(1, 2, 4).map { scope.setters(it).single() }
+    return LAYER_BITS.map { scope.setters(it).single() }
 }
+
+private val LAYER_BITS = listOf(1, 2, 4, 16)
 
 context(_: BytecodePatchContext)
 internal fun fillPostButtonStubs(button: PostButton) {

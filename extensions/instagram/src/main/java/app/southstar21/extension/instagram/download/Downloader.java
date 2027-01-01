@@ -24,98 +24,101 @@ import java.io.OutputStream;
 import java.net.HttpURLConnection;
 import java.net.URL;
 import java.nio.ByteBuffer;
-import java.util.Collections;
-import java.util.HashSet;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
-import java.util.Set;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
 
-import app.southstar21.extension.instagram.Health;
 import app.southstar21.extension.shared.Background;
-import app.southstar21.extension.shared.settings.Tr;
 
 /**
- * Loads a post's photos and videos and puts them in the gallery, off the main thread. Says when it
- * starts, and when it's done or didn't work. Nothing half loaded is left behind.
+ * Loads a photo, a video or its sound and puts it in the gallery, off the main thread. Nothing half
+ * loaded is left behind.
  */
 final class Downloader {
     private static final String TAG = "southstar21/Download";
-    private static final Health.Feature SAVING = Health.feature("Download button", "Saving");
-    private static final int CONNECT_MS = 15_000, READ_MS = 30_000, TRIES = 2;
+    private static final int CONNECT_MS = 15_000, READ_MS = 30_000, TRIES = 2, SCAN_MS = 5_000;
+    static final String PICTURES = Environment.DIRECTORY_PICTURES, MOVIES = Environment.DIRECTORY_MOVIES,
+            MUSIC = Environment.DIRECTORY_MUSIC;
     /** More than any video Instagram takes, so a server that never stops can't fill the phone. */
     private static final long MAX_BYTES = 4L * 1024 * 1024 * 1024;
 
-    /** The posts being saved right now, so a second tap doesn't save one twice. */
-    private static final Set<String> running = Collections.synchronizedSet(new HashSet<>());
+    /** A file in the gallery. */
+    static final class Saved {
+        /** Null if the phone didn't say where it put it. */
+        final Uri uri;
+        final String mime;
+
+        Saved(Uri uri, String mime) {
+            this.uri = uri;
+            this.mime = mime;
+        }
+    }
+
+    /** Told how much of a file is there, from 0 to 1, on the thread that loads it. */
+    interface Progress {
+        void at(float part);
+    }
+
+    /** Neither the sound's own stream nor the video has any sound in it. */
+    static final class NoSound extends IOException {
+        NoSound(String found) {
+            super("No audio stream" + found);
+        }
+    }
+
+    /** Instagram answered, but not with the file. */
+    static final class Refused extends IOException {
+        Refused(int code) {
+            super("Server said " + code);
+        }
+    }
 
     private Downloader() {
-    }
-
-    /**
-     * Saves {@code items}, the photos and videos of one post. {@code id} is the post, {@code names}
-     * the files' names without their endings, {@code pages} how many the post has: one that can't be read
-     * isn't in {@code items}.
-     */
-    static void save(Context context, String id, List<Item> items, List<String> names, int pages) {
-        Context app = context.getApplicationContext();
-        if (!running.add(id)) {
-            say(app, Tr.t("Already downloading"));
-            return;
-        }
-        say(app, items.size() == 1 ? Tr.t("Downloading") : Tr.f("Downloading %d files", items.size()));
-        Background.runLong(() -> {
-            int saved = 0;
-            Throwable why = null;
-            try {
-                for (int i = 0; i < items.size(); i++) {
-                    try {
-                        one(app, items.get(i), names.get(i));
-                        saved++;
-                    } catch (Throwable t) {
-                        why = t;
-                        Log.w(TAG, "Couldn't save " + (i + 1) + " of " + items.size(), t);
-                    }
-                }
-            } finally {
-                running.remove(id);
-            }
-            // A lost connection isn't a fault of the patch.
-            if (why != null && !(why instanceof IOException)) Health.report(SAVING, why);
-            say(app, result(saved, pages));
-        });
-    }
-
-    static String result(int saved, int all) {
-        if (saved == all) return Tr.t("Saved to the gallery");
-        if (saved == 0) return Tr.t("Couldn't download. Check your connection and try again.");
-        return Tr.f("Saved %1$d of %2$d. Try again for the rest.", saved, all);
     }
 
     static void say(Context app, String text) {
         Background.post(() -> Toast.makeText(app, text, Toast.LENGTH_SHORT).show());
     }
 
-    private static void one(Context app, Item item, String name) throws Exception {
-        if (!item.video) {
-            HttpURLConnection c = open(item.file.url);
-            try {
-                String mime = type(c), ending = Item.imageEnding(mime);
-                if (ending == null) throw new IOException("Not a photo: " + mime);
-                write(app, name + "." + ending, mime, false, out -> copy(c, out));
-            } finally {
-                c.disconnect();
-            }
-            return;
+    /**
+     * Saves one photo, or what's to {@code keep} of a video. Takes as long as the network does: never
+     * on the main thread. {@code name} is the file's name without its ending.
+     */
+    static Saved save(Context app, Item item, Job.Keep keep, String name, Progress progress) throws Exception {
+        if (!item.video) return picture(app, item.file, name, progress);
+        switch (keep) {
+            case COVER:
+                if (item.cover == null) throw new IOException("No cover");
+                return picture(app, item.cover, name, progress);
+            case SOUND:
+                return sound(app, item, name, progress);
+            default:
+                return video(app, item, name, progress);
         }
+    }
+
+    private static Saved picture(Context app, Rendition from, String name, Progress progress) throws IOException {
+        HttpURLConnection c = open(from.url);
+        try {
+            String mime = type(c), ending = Item.imageEnding(mime);
+            if (ending == null) throw new IOException("Not a photo: " + mime);
+            return write(app, name + "." + ending, mime, PICTURES, out -> copy(c, out, progress));
+        } finally {
+            c.disconnect();
+        }
+    }
+
+    private static Saved video(Context app, Item item, String name, Progress progress) throws Exception {
         if (item.streams != null) {
             try {
-                File joined = join(app, item.streams);
+                File joined = join(app, item.streams, progress);
                 try {
-                    write(app, name + ".mp4", "video/mp4", true, out -> copy(joined, out));
+                    return write(app, name + ".mp4", "video/mp4", MOVIES, out -> copy(joined, out));
                 } finally {
                     delete(joined);
                 }
-                return;
             } catch (Exception e) {
                 if (item.file == null) throw e;
                 Log.w(TAG, "The sharper version didn't work, saving the ordinary one", e);
@@ -127,10 +130,43 @@ final class Downloader {
             if (mime != null && (mime.startsWith("text/") || mime.startsWith("image/"))) {
                 throw new IOException("Not a video: " + mime);
             }
-            write(app, name + ".mp4", "video/mp4", true, out -> copy(c, out));
+            return write(app, name + ".mp4", "video/mp4", MOVIES, out -> copy(c, out, progress));
         } finally {
             c.disconnect();
         }
+    }
+
+    /**
+     * The sound as an M4A: from its own stream, or if that has none or doesn't come, taken out of
+     * the video, as it is.
+     */
+    private static Saved sound(Context app, Item item, String name, Progress progress) throws Exception {
+        List<String> from = new ArrayList<>(2);
+        if (item.sound != null) from.add(item.sound);
+        if (item.file != null) from.add(item.file.url);
+        IOException failed = null;
+        NoSound none = new NoSound("");
+        for (String address : from) {
+            File whole = null, sound = null;
+            try {
+                whole = fetch(app, address, progress);
+                sound = temporary(app, ".m4a");
+                mux(null, whole, sound);
+                File ready = sound;
+                return write(app, name + ".m4a", "audio/mp4", MUSIC, out -> copy(ready, out));
+            } catch (NoSound e) {
+                Log.w(TAG, (address.equals(item.sound) ? "The sound's stream" : "The video") + ": " + e.getMessage()); // i18n: skip
+                none = e;
+            } catch (IOException e) {
+                Log.w(TAG, "Couldn't take the sound from " + (address.equals(item.sound) ? "its stream" : "the video"), e); // i18n: skip
+                failed = e;
+            } finally {
+                delete(whole);
+                delete(sound);
+            }
+        }
+        if (failed != null) throw failed;
+        throw none;
     }
 
     // region Loading
@@ -146,7 +182,7 @@ final class Downloader {
                 c.setRequestProperty("Accept-Encoding", "identity");
                 int code = c.getResponseCode();
                 if (code == HttpURLConnection.HTTP_OK) return c;
-                throw new IOException("Server said " + code);
+                throw new Refused(code);
             } catch (IOException e) {
                 c.disconnect();
                 last = e;
@@ -162,26 +198,27 @@ final class Downloader {
         return (end < 0 ? type : type.substring(0, end)).trim().toLowerCase(Locale.ROOT);
     }
 
-    private static void copy(HttpURLConnection from, OutputStream to) throws IOException {
+    private static void copy(HttpURLConnection from, OutputStream to, Progress progress) throws IOException {
         try (InputStream in = from.getInputStream()) {
-            copy(in, to, from.getContentLengthLong());
+            copy(in, to, from.getContentLengthLong(), progress);
         }
     }
 
     private static void copy(File from, OutputStream to) throws IOException {
         try (InputStream in = new FileInputStream(from)) {
-            copy(in, to, from.length());
+            copy(in, to, from.length(), null);
         }
     }
 
     /** Copies everything. {@code length} is how much there should be, or below 0 if that's not known. */
-    static void copy(InputStream in, OutputStream out, long length) throws IOException {
+    static void copy(InputStream in, OutputStream out, long length, Progress progress) throws IOException {
         byte[] buffer = new byte[64 * 1024];
         long total = 0;
         for (int n; (n = in.read(buffer)) >= 0; ) {
             total += n;
             if (total > MAX_BYTES) throw new IOException("Too large");
             out.write(buffer, 0, n);
+            if (progress != null && length > 0) progress.at(Math.min(1f, (float) total / length));
         }
         if (total == 0) throw new IOException("Empty");
         if (length >= 0 && total != length) throw new IOException("Cut off at " + total + " of " + length);
@@ -201,14 +238,14 @@ final class Downloader {
         if (file != null && file.exists() && !file.delete()) Log.w(TAG, "Couldn't delete a temporary file");
     }
 
-    private static File fetch(Context app, String address) throws IOException {
+    private static File fetch(Context app, String address, Progress progress) throws IOException {
         File file = temporary(app, ".mp4");
         HttpURLConnection c = null;
         boolean done = false;
         try {
             c = open(address);
             try (OutputStream out = new FileOutputStream(file)) {
-                copy(c, out);
+                copy(c, out, progress);
             }
             done = true;
             return file;
@@ -218,12 +255,13 @@ final class Downloader {
         }
     }
 
-    private static File join(Context app, Dash streams) throws Exception {
+    private static File join(Context app, Dash streams, Progress progress) throws Exception {
         File video = null, audio = null, out = null;
         boolean done = false;
         try {
-            video = fetch(app, streams.video.url);
-            audio = streams.audio == null ? null : fetch(app, streams.audio);
+            // The picture is nearly all of it.
+            video = fetch(app, streams.video.url, f -> progress.at(f * 0.9f));
+            audio = streams.audio == null ? null : fetch(app, streams.audio, f -> progress.at(0.9f + f * 0.1f));
             out = temporary(app, ".mp4");
             mux(video, audio, out);
             done = true;
@@ -235,35 +273,40 @@ final class Downloader {
         }
     }
 
-    /** Puts the picture of {@code video} and the sound of {@code audio} into one file, as they are. */
+    /**
+     * Puts the picture of {@code video} and the sound of {@code audio} into one file, as they are.
+     * Either can be null, for a file with only the other.
+     */
     static void mux(File video, File audio, File out) throws IOException {
-        MediaExtractor picture = new MediaExtractor(), sound = audio == null ? null : new MediaExtractor();
+        MediaExtractor picture = video == null ? null : new MediaExtractor(),
+                sound = audio == null ? null : new MediaExtractor();
         MediaMuxer muxer = null;
         boolean started = false;
         try {
-            MediaFormat pictureFormat = select(picture, video, "video/");
+            MediaFormat pictureFormat = picture == null ? null : select(picture, video, "video/");
             MediaFormat soundFormat = sound == null ? null : select(sound, audio, "audio/");
             muxer = new MediaMuxer(out.getAbsolutePath(), MediaMuxer.OutputFormat.MUXER_OUTPUT_MPEG_4);
-            int pictureTrack = muxer.addTrack(pictureFormat);
+            int pictureTrack = pictureFormat == null ? -1 : muxer.addTrack(pictureFormat);
             int soundTrack = soundFormat == null ? -1 : muxer.addTrack(soundFormat);
             muxer.start();
             started = true;
             ByteBuffer buffer = ByteBuffer.allocateDirect(Math.max(size(pictureFormat), size(soundFormat)));
             MediaCodec.BufferInfo info = new MediaCodec.BufferInfo();
-            boolean morePicture = true, moreSound = sound != null;
+            boolean morePicture = picture != null, moreSound = sound != null;
+            long start = start(morePicture ? picture.getSampleTime() : 0, moreSound ? sound.getSampleTime() : 0);
             // Whichever comes first in time, so the file plays without jumping around in it.
             while (morePicture || moreSound) {
                 boolean takePicture = morePicture
                         && (!moreSound || picture.getSampleTime() <= sound.getSampleTime());
                 boolean more = sample(takePicture ? picture : sound, muxer, takePicture ? pictureTrack : soundTrack,
-                        buffer, info);
+                        buffer, info, start);
                 if (takePicture) morePicture = more;
                 else moreSound = more;
             }
             started = false;
             muxer.stop();
         } finally {
-            picture.release();
+            if (picture != null) picture.release();
             if (sound != null) sound.release();
             if (muxer != null) {
                 try {
@@ -278,15 +321,28 @@ final class Downloader {
 
     private static MediaFormat select(MediaExtractor extractor, File file, String kind) throws IOException {
         extractor.setDataSource(file.getAbsolutePath());
+        StringBuilder found = new StringBuilder();
         for (int i = 0; i < extractor.getTrackCount(); i++) {
             MediaFormat format = extractor.getTrackFormat(i);
             String mime = format.getString(MediaFormat.KEY_MIME);
+            found.append(' ').append(mime);
             if (mime == null || !mime.startsWith(kind)) continue;
             extractor.selectTrack(i);
-            if (extractor.getSampleTime() < 0) throw new IOException("Nothing in the " + kind + " stream");
+            // Not the time: AAC may start a little before zero.
+            if (extractor.getSampleTrackIndex() < 0) break;
             return format;
         }
-        throw new IOException("No " + kind + " stream");
+        String what = " in" + (found.length() == 0 ? " an empty file" : found); // i18n: skip
+        if (kind.startsWith("audio")) throw new NoSound(what);
+        throw new IOException("No " + kind + " stream" + what);
+    }
+
+    /**
+     * What to take off every time so that none is below zero, which the muxer refuses. The same for
+     * picture and sound, so they stay together. 0 when both start at or after zero.
+     */
+    static long start(long picture, long sound) {
+        return Math.min(0, Math.min(picture, sound));
     }
 
     private static int size(MediaFormat format) {
@@ -297,11 +353,11 @@ final class Downloader {
 
     /** Moves one piece over. False once there are no more. */
     private static boolean sample(MediaExtractor from, MediaMuxer to, int track, ByteBuffer buffer,
-                                  MediaCodec.BufferInfo info) {
+                                  MediaCodec.BufferInfo info, long start) {
         int n = from.readSampleData(buffer, 0);
         if (n < 0) return false;
         boolean key = (from.getSampleFlags() & MediaExtractor.SAMPLE_FLAG_SYNC) != 0;
-        info.set(0, n, from.getSampleTime(), key ? MediaCodec.BUFFER_FLAG_KEY_FRAME : 0);
+        info.set(0, n, Math.max(0, from.getSampleTime() - start), key ? MediaCodec.BUFFER_FLAG_KEY_FRAME : 0);
         to.writeSampleData(track, buffer, info);
         return from.advance();
     }
@@ -314,11 +370,9 @@ final class Downloader {
         void write(OutputStream out) throws IOException;
     }
 
-    private static void write(Context app, String name, String mime, boolean video, Content content) throws IOException {
-        String folder = video ? Environment.DIRECTORY_MOVIES : Environment.DIRECTORY_PICTURES;
+    private static Saved write(Context app, String name, String mime, String folder, Content content) throws IOException {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) {
-            writeFile(app, folder, name, mime, content);
-            return;
+            return new Saved(writeFile(app, folder, name, mime, content), mime);
         }
         ContentResolver resolver = app.getContentResolver();
         ContentValues values = new ContentValues();
@@ -326,9 +380,10 @@ final class Downloader {
         values.put(MediaStore.MediaColumns.MIME_TYPE, mime);
         values.put(MediaStore.MediaColumns.RELATIVE_PATH, folder + "/Instagram");
         values.put(MediaStore.MediaColumns.IS_PENDING, 1);
-        Uri uri = resolver.insert(video
-                ? MediaStore.Video.Media.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY)
-                : MediaStore.Images.Media.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY), values);
+        String disk = MediaStore.VOLUME_EXTERNAL_PRIMARY;
+        Uri uri = resolver.insert(MOVIES.equals(folder) ? MediaStore.Video.Media.getContentUri(disk)
+                : MUSIC.equals(folder) ? MediaStore.Audio.Media.getContentUri(disk)
+                : MediaStore.Images.Media.getContentUri(disk), values);
         if (uri == null) throw new IOException("The gallery refused the file");
         boolean done = false;
         try {
@@ -340,13 +395,14 @@ final class Downloader {
             values.put(MediaStore.MediaColumns.IS_PENDING, 0);
             resolver.update(uri, values, null, null);
             done = true;
+            return new Saved(uri, mime);
         } finally {
             if (!done) resolver.delete(uri, null, null);
         }
     }
 
     /** Android 9 has no gallery that takes files itself: the file is written next to the others. */
-    private static void writeFile(Context app, String folder, String name, String mime, Content content)
+    private static Uri writeFile(Context app, String folder, String name, String mime, Content content)
             throws IOException {
         File dir = new File(Environment.getExternalStoragePublicDirectory(folder), "Instagram");
         if (!dir.isDirectory() && !dir.mkdirs()) throw new IOException("Can't create " + dir);
@@ -360,7 +416,19 @@ final class Downloader {
         } finally {
             if (!done) delete(file);
         }
-        MediaScannerConnection.scanFile(app, new String[]{file.getAbsolutePath()}, new String[]{mime}, null);
+        // The gallery's address of it, to open or share it. The file is there without it too.
+        Uri[] found = {null};
+        CountDownLatch scanned = new CountDownLatch(1);
+        MediaScannerConnection.scanFile(app, new String[]{file.getAbsolutePath()}, new String[]{mime}, (path, uri) -> {
+            found[0] = uri;
+            scanned.countDown();
+        });
+        try {
+            return scanned.await(SCAN_MS, TimeUnit.MILLISECONDS) ? found[0] : null;
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            return null;
+        }
     }
 
     /** A file in {@code dir} that doesn't exist yet: "name.jpg", then "name (1).jpg" and so on. */

@@ -59,8 +59,8 @@ export const SOURCES = [
     app('youtube'),
 ];
 
-/** Files in SOURCES with no menu text: report bodies (sent in English), shaders, file formats. */
-const SKIP_FILES = ['community/Diagnostics.java', 'community/Metadata.java', 'liquidglass/LiquidGlassDrawable.java',
+/** Files in SOURCES with no menu text: report bodies (sent in English), error messages, shaders, file formats. */
+const SKIP_FILES = ['community/Diagnostics.java', 'community/Metadata.java', 'community/SafeMessage.java', 'liquidglass/LiquidGlassDrawable.java',
     'liquidglass/LiquidGlassLens.java', 'look/LookEngine.java', 'download/Dash.java', 'look/RepostIcons.java', 'liquidglass/RenderLoop.java'];
 
 /** Calls whose string arguments are never shown: logs, keys, reflection, comparisons. */

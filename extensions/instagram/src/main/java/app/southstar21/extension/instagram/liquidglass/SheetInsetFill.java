@@ -10,6 +10,8 @@ import android.view.ViewParent;
 
 import java.lang.ref.WeakReference;
 
+import app.southstar21.extension.instagram.IgIds;
+
 /**
  * Instagram's bottom sheets (comments, share, ...) stop above the gesture bar and leave the strip
  * under them to whatever is behind: the tab bar, in stock Instagram. With pages running on behind
@@ -20,12 +22,12 @@ import java.lang.ref.WeakReference;
  * Drawn in the window's overlay, over everything of Instagram's, only below the sheets' area.
  */
 final class SheetInsetFill extends Drawable {
-    private static final String PKG = "com.instagram.android";
     /** Taller than any rounded top corner, so the copied background is flat in the strip. */
     private static final float FLAT_PAD_DP = 160f;
 
     private final View root;
     private final int contentId;
+    private final SheetSearch search;
     private WeakReference<View> sheet;
     private Drawable fill;
     /** The background {@link #fill} was copied from, and its alpha and color then (see {@link #look}). */
@@ -38,7 +40,9 @@ final class SheetInsetFill extends Drawable {
 
     SheetInsetFill(View root) {
         this.root = root;
-        contentId = root.getResources().getIdentifier("bottom_sheet_content_container", "id", PKG);
+        search = new SheetSearch(root);
+        contentId = root.getResources().getIdentifier("bottom_sheet_content_container", "id",
+                IgIds.packageOf(root.getResources()));
         flatPad = Math.round(FLAT_PAD_DP * root.getResources().getDisplayMetrics().density);
     }
 
@@ -106,7 +110,7 @@ final class SheetInsetFill extends Drawable {
         if (cached != null && cached.isAttachedToWindow() && cached.getId() == contentId) {
             return cached.isShown() ? cached : null;
         }
-        View found = root.findViewById(contentId);
+        View found = search.find(contentId);
         sheet = found != null ? new WeakReference<>(found) : null;
         return found != null && found.isShown() && found.getParent() instanceof View ? found : null;
     }

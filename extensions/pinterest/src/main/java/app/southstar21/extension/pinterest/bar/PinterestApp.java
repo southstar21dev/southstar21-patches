@@ -34,6 +34,11 @@ public final class PinterestApp extends BarApp {
         }
 
         @Override
+        public String stopped() {
+            return PinterestNavBar.failure();
+        }
+
+        @Override
         public List<Overlap> overlaps(Context context) {
             return Compatibility.overlaps();
         }

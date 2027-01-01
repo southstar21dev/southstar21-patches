@@ -125,6 +125,22 @@ public final class Patches {
             .help(EDGE_ONLY_HELP).shownWhen(BOTTOM_BLUR).usableIf(FULL_GLASS)
             .then(LiquidGlassNavBarPatch::onLookChanged).notCounted();
 
+    static final String BAR_FIT_HELP = "On, the bar is only as wide as its buttons need, in the middle of the screen: with three buttons "
+            + "it's narrower than with five. Off, it goes from side to side. The Expressive bars always fit their buttons.";
+    static final String BAR_SONG_ART_HELP = "On, the round album art with its progress ring is at the left of the song bar, next to the "
+            + "title, and the navigation bar has only its buttons. Off, it stands next to the buttons.";
+    /** After either, the bar and the docked player are laid out anew. */
+    private static final Setting.Apply BAR_LAYOUT = a -> {
+        PlayerTweaksPatch.refresh();
+        LiquidGlassNavBarPatch.onGlassModeChanged(a);
+    };
+    static final BooleanSetting BAR_FIT = new BooleanSetting(Settings.BAR_FIT, "Fit the bar to its buttons",
+            "Narrower with fewer of them.").help(BAR_FIT_HELP).onlyIf(() -> BarStyles.style() != BarMenu.EXPRESSIVE)
+            .then(BAR_LAYOUT).notCounted();
+    static final BooleanSetting BAR_SONG_ART = new BooleanSetting(Settings.BAR_SONG_ART, "Album art in the song bar",
+            "Next to the title instead of the buttons.").help(BAR_SONG_ART_HELP)
+            .usableIf(() -> !PlayerTweaksPatch.miniCoverHidden()).then(BAR_LAYOUT).notCounted();
+
     static final String JELLY_HELP = "Glass moves like a soft jelly, calmly. The docked player melts out of the tab "
             + "bar and back, and the player's previous and next buttons out of play. Tap play and both lean in a "
             + "little, tap previous or next and only that one does. The song bar gives as you "
@@ -176,6 +192,9 @@ public final class Patches {
                 .words(() -> BarStyles.lookName(style)).notCounted().row(CustomRows::look);
     }
 
+    /** The three styles' looks. */
+    static final List<Setting> LOOKS = Arrays.asList(GLASS_LOOK, SOLID_LOOK, EXPRESSIVE_LOOK);
+
     private static final String[] STYLE_NOTES = {
             "A plain floating bar. The lightest on your phone, on any Android version.", null,
             "Bold shapes that spring, in your wallpaper's colors. Nearly as light as Solid."};
@@ -191,10 +210,11 @@ public final class Patches {
         int style = BarStyles.style();
         SettingsGroup styles = new SettingsGroup("Style", STYLE_NOTES[style], BAR_STYLE);
         if (style != BarMenu.GLASS) return Arrays.asList(styles, new SettingsGroup(null, null,
-                style == BarMenu.SOLID ? SOLID_LOOK : EXPRESSIVE_LOOK));
+                style == BarMenu.SOLID ? SOLID_LOOK : EXPRESSIVE_LOOK), new SettingsGroup(null, null, BAR_FIT, BAR_SONG_ART));
         return Arrays.asList(styles, new SettingsGroup(null, null, GLASS_LOOK, GLASS_STYLE),
                 new SettingsGroup(null, Settings.lightweightGlass() ? "The blur needs Full Liquid Glass." : null,
                         BOTTOM_BLUR, EDGE_ONLY),
+                new SettingsGroup(null, null, BAR_FIT, BAR_SONG_ART),
                 new SettingsGroup(null, null, PLAIN_BUTTONS),
                 new SettingsGroup(null, jellyFooter(), JELLY));
     }
@@ -396,10 +416,34 @@ public final class Patches {
             + "button under the song, with no gap: like stays as a button of its own. It changes the next time "
             + "YouTube Music builds the buttons, usually on the next song.";
 
+    static final String CLOSE_GAP_HELP = "For when another patch hides every button under the song (like, lyrics, save, mix): on, the "
+            + "empty row they leave closes, and the title sits right above the seek bar. With any button left, nothing changes.";
+    static final String COVER_QUALITY_HELP = "On, the album art in the full player shows what you're hearing near its bottom, for example "
+            + "\"Opus, 48 kHz, 141 kbps, Stereo\". It comes from YouTube Music's own player. Nothing shows while it isn't known, "
+            + "such as when you cast, or for videos.";
+    static final String SONG_COUNTS_HELP = "On, the full player shows how often the song was played and liked, under the artist. The numbers "
+            + "are the ones YouTube Music already loaded with the song; one it didn't load is left out.";
+    static final String MINI_HOLD_SAVE_HELP = "On, holding the mini player opens YouTube Music's Save to playlist list for the song that's on. "
+            + "Nothing is saved until you pick a playlist. On the song bar above the tabs, while dragging to seek is on, hold the title and lift "
+            + "your finger without moving it. The previous and next buttons keep their own long press.";
+
+    static final String MINI_SWIPE_CLOSE_HELP = "On, swiping the mini player or the song bar above the tabs down stops the song and hides the mini player "
+            + "until something plays again or YouTube Music restarts. Morphe Patches' Enable swipe to dismiss miniplayer does the same: one of the two is enough.";
+
     private static final Setting.Condition NO_GLASS_MINI = () -> !LiquidGlassNavBarPatch.active();
 
     static final BooleanSetting ICON_ONLY = new BooleanSetting(Settings.ICON_ONLY_BUTTONS, "Icon-only buttons",
             "Under the song: like, lyrics, save, mix…").help(ICONS_HELP).then(PLAYER);
+    static final BooleanSetting CLOSE_BUTTON_GAP = new BooleanSetting(Settings.CLOSE_BUTTON_GAP, "Close the empty row",
+            "With every button under the song hidden.").help(CLOSE_GAP_HELP).then(PLAYER);
+    static final BooleanSetting COVER_QUALITY = new BooleanSetting(Settings.COVER_QUALITY, "Audio quality on the album art",
+            "Codec, sample rate, bitrate and channels.").help(COVER_QUALITY_HELP).usableIf(() -> !Settings.hidePlayerCover()).then(PLAYER);
+    static final BooleanSetting SONG_COUNTS = new BooleanSetting(Settings.SONG_COUNTS, "Views and likes",
+            "Under the artist.").help(SONG_COUNTS_HELP).then(PLAYER);
+    static final BooleanSetting MINI_HOLD_SAVE = new BooleanSetting(Settings.MINI_HOLD_SAVE, "Hold to save",
+            "Opens YouTube Music's playlist list.").help(MINI_HOLD_SAVE_HELP);
+    static final BooleanSetting MINI_SWIPE_CLOSE = new BooleanSetting(Settings.MINI_SWIPE_CLOSE, "Swipe down to close",
+            "Stops the song and hides the mini player.").help(MINI_SWIPE_CLOSE_HELP).then(PLAYER);
     static final BooleanSetting HIDE_DISLIKE = new BooleanSetting(Settings.HIDE_DISLIKE, "Hide dislike",
             "Like stays, on its own.").help(DISLIKE_HELP);
     static final BooleanSetting HIDE_PLAYER_COVER = new BooleanSetting(Settings.HIDE_PLAYER_COVER, "Hide album art",
@@ -731,7 +775,10 @@ public final class Patches {
     static final BooleanSetting SEARCH_DOWNLOADS = new BooleanSetting(Settings.SEARCH_DOWNLOADS,
             "Search in downloads", "A Downloads tab in search.").help(SEARCH_DOWNLOADS_HELP).restart();
     static final BooleanSetting REMEMBER_FILTER = new BooleanSetting(Settings.REMEMBER_LIBRARY_FILTER,
-            "Remember the filter", "The Library opens with your last chip.").help(REMEMBER_FILTER_HELP);
+            "Remember the filter", "The Library opens with your last chip.").help(REMEMBER_FILTER_HELP)
+            .then(a -> LibraryTweaksPatch.onRememberFilterChanged())
+            // Picks can only be noted from Android 10 (see LibraryTweaksPatch).
+            .onlyIf(() -> android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.Q);
 
     // endregion
 
@@ -838,11 +885,11 @@ public final class Patches {
         list.add(new PatchSettings(PLAYER_TITLE, PLAYER_DESCRIPTION, Icons.Glyph.PLAYER, BLUE,
                 PlayerTweaksPatch::isIncluded)
                 .about(PLAYER_WHAT, PLAYER_WHY)
-                .groups(new SettingsGroup("Player", null, ICON_ONLY, BUTTON_GROUND, HIDE_DISLIKE, HIDE_PLAYER_COVER, SQUARE_ART, COVER_SIZE,
-                                COVER_LIGHT, COVER_DOUBLE_TAP, TITLE_ALBUM, TITLE_HOLD, BUTTON_SIZE, QUEUE_COVER_SIZE, KEEP_ON_MIX),
+                .groups(new SettingsGroup("Player", null, ICON_ONLY, BUTTON_GROUND, HIDE_DISLIKE, CLOSE_BUTTON_GAP, HIDE_PLAYER_COVER, SQUARE_ART, COVER_SIZE,
+                                COVER_LIGHT, COVER_QUALITY, COVER_DOUBLE_TAP, SONG_COUNTS, TITLE_ALBUM, TITLE_HOLD, BUTTON_SIZE, QUEUE_COVER_SIZE, KEEP_ON_MIX),
                         new SettingsGroup(null, BUTTON_ORDER_FOOTER, BUTTON_ORDER),
                         new SettingsGroup("Mini player", null, HIDE_MINI_COVER, MINI_COVER_SIZE, MINI_SPIN,
-                                MINI_SAVE, HIDE_MINI_CAST, MINI_DRAG_SEEK),
+                                MINI_SAVE, HIDE_MINI_CAST, MINI_HOLD_SAVE, MINI_DRAG_SEEK, MINI_SWIPE_CLOSE),
                         new SettingsGroup("Long press to seek", null, MINI_SEEK, HOLD_TO_SEEK, FULL_PLAYER_SEEK, HIDE_SEEK_NOTICE),
                         new SettingsGroup("Seek bar and times", "The seek bar and the elapsed and total time under it.",
                                 PROGRESS_BAR, SEEK_BAR_COLOR, SEEK_BAR_HUE, TIME_SIZE, TIME_BOLD),
