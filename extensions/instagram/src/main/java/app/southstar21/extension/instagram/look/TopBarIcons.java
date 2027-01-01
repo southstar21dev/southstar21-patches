@@ -2,6 +2,7 @@ package app.southstar21.extension.instagram.look;
 
 import android.app.Activity;
 import android.content.Context;
+import android.content.res.ColorStateList;
 import android.content.res.Resources;
 import android.graphics.Bitmap;
 import android.graphics.Canvas;
@@ -10,18 +11,22 @@ import android.graphics.PorterDuff;
 import android.graphics.PorterDuffColorFilter;
 import android.graphics.Rect;
 import android.graphics.drawable.Drawable;
+import android.graphics.drawable.LayerDrawable;
 import android.os.SystemClock;
 import android.util.TypedValue;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.ViewTreeObserver;
 import android.widget.ImageView;
+import android.widget.TextView;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.HashSet;
 import java.util.Set;
 import java.util.WeakHashMap;
 import app.southstar21.extension.instagram.Health;
+import app.southstar21.extension.instagram.liquidglass.HeaderBlurController;
 
 /**
  * Look's color on the icons in the bars at the top of Home, Explore, Messages and profiles, and
@@ -30,8 +35,9 @@ import app.southstar21.extension.instagram.Health;
  * the texts of nearly every screen share, so the resource table can't change it. The icons get a
  * color filter on their image views instead: only plain ones in that text color, told by what they
  * draw, so profile pictures, colored icons and other patches' own icons stay as they are. A badge
- * on an icon keeps its color, as Instagram's badge drawable filters the icon alone. The title and
- * its chevron stay in the text's color.
+ * on an icon keeps its color, as Instagram's badge drawable filters the icon alone. Home's title ("For you",
+ * or a text of your own) wears it in the logo's place, and so does your name on your profile and over your
+ * messages, each with its chevron.
  */
 public final class TopBarIcons {
     /** Where it records that it stopped working. */
@@ -39,6 +45,11 @@ public final class TopBarIcons {
     private static final String PKG = "com.instagram.android";
     private static final String[] BARS = {"main_feed_action_bar", "explore_action_bar", "profile_action_bar",
             "newsfeed_action_bar_container", "direct_inbox_action_bar"};
+    /** Those with a title that is colored too, and what Instagram calls its text there. */
+    private static final Set<String> TITLED = new HashSet<>(Arrays.asList("main_feed_action_bar", "profile_action_bar",
+            "direct_inbox_action_bar"));
+    private static final Set<String> TITLES = new HashSet<>(Arrays.asList("title_text", "action_bar_title",
+            "igds_action_bar_title"));
     /** The least time between two looks through the window for bars. */
     private static final long SEARCH_MS = 250;
     private static final int MAX_VIEWS = 2500, MAX_DEPTH = 40;
@@ -101,11 +112,23 @@ public final class TopBarIcons {
         long retryAt;
     }
 
+    /** A title in our color, and the text it was last looked at with. */
+    private static final class Title {
+        final ColorStateList ours;
+        CharSequence text;
+
+        Title(ColorStateList ours) {
+            this.ours = ours;
+        }
+    }
+
     private static final class Watcher
             implements ViewTreeObserver.OnPreDrawListener, ViewTreeObserver.OnGlobalLayoutListener {
         private final View decor;
         private final Set<Integer> bars;
         private final int colorId, textAttr;
+        private final WeakHashMap<TextView, Title> titles = new WeakHashMap<>();
+        private final ArrayList<TextView> shownTitles = new ArrayList<>();
         private final WeakHashMap<ImageView, Icon> known = new WeakHashMap<>();
         private final ArrayList<ImageView> shown = new ArrayList<>();
         private boolean changed = true;
@@ -143,9 +166,13 @@ public final class TopBarIcons {
                 changed = false;
                 searchedAt = now;
                 shown.clear();
+                shownTitles.clear();
                 left = MAX_VIEWS;
-                search(decor, false, 0);
+                search(decor, false, false, 0);
+                // Another chevron lays the title out again.
+                for (Title title : titles.values()) title.text = null;
             }
+            for (int i = 0; i < shownTitles.size(); i++) check(shownTitles.get(i));
             for (int i = 0; i < shown.size(); i++) {
                 ImageView view = shown.get(i);
                 Icon icon = known.get(view);
@@ -154,23 +181,59 @@ public final class TopBarIcons {
             }
         }
 
-        private void search(View view, boolean inBar, int depth) {
+        private void search(View view, boolean inBar, boolean titled, int depth) {
             if (view.getVisibility() != View.VISIBLE || --left < 0 || depth > MAX_DEPTH) return;
             int id = view.getId();
-            if (!inBar && id != View.NO_ID) inBar = bars.contains(id);
-            else if (inBar && id != View.NO_ID && isTitle(view, id)) return;
-            if (view instanceof ImageView) {
+            if (!inBar && id != View.NO_ID) {
+                inBar = bars.contains(id);
+                titled = inBar && TITLED.contains(name(view, id));
+            } else if (inBar && id != View.NO_ID && (titled ? isBadge(name(view, id)) : isTitle(name(view, id)))) return;
+            if (view instanceof TextView) {
+                if (titled && id != View.NO_ID && TITLES.contains(name(view, id))) shownTitles.add((TextView) view);
+            } else if (view instanceof ImageView) {
                 if (inBar) shown.add((ImageView) view);
             } else if (view instanceof ViewGroup) {
                 ViewGroup group = (ViewGroup) view;
-                for (int i = 0; i < group.getChildCount(); i++) search(group.getChildAt(i), inBar, depth + 1);
+                // A list's rows are posts, not bars: only a page that fills it can hold one.
+                boolean list = !inBar && PostShapes.nested(group);
+                for (int i = 0; i < group.getChildCount(); i++) {
+                    View child = group.getChildAt(i);
+                    if (list && !fills(child.getWidth(), child.getHeight(), group.getWidth(), group.getHeight())) continue;
+                    search(child, inBar, titled, depth + 1);
+                }
+            }
+        }
+
+        /** A bar's title, like an icon: only while it has the text's color. */
+        private void check(TextView title) {
+            ColorStateList colors = title.getTextColors();
+            if (HeaderBlurController.isTitleWhite(colors)) return;
+            Title known = titles.get(title);
+            if (known != null && colors == known.ours && title.getText() == known.text) return;
+            int text = textColor(title.getContext());
+            if (known == null || colors != known.ours) {
+                if (colors.getDefaultColor() != text) return;
+                titles.put(title, known = new Title(ColorStateList.valueOf(title.getContext().getColor(colorId))));
+                title.setTextColor(known.ours);
+            }
+            known.text = title.getText();
+            // Over the messages the chevron is in the same view, beside the text.
+            for (Drawable drawable : title.getCompoundDrawables()) color(drawable, text, known.ours);
+        }
+
+        private static void color(Drawable drawable, int text, ColorStateList ours) {
+            if (drawable instanceof LayerDrawable) {
+                LayerDrawable layers = (LayerDrawable) drawable;
+                for (int i = 0; i < layers.getNumberOfLayers(); i++) color(layers.getDrawable(i), text, ours);
+            } else if (drawable != null && !drawable.getBounds().isEmpty() && kind(drawable, text) == PLAIN) {
+                drawable.setColorFilter(new PorterDuffColorFilter(ours.getDefaultColor(), PorterDuff.Mode.SRC_IN));
             }
         }
 
         private void check(ImageView view, Icon icon, long now) {
             Drawable drawable = view.getDrawable();
             ColorFilter filter = view.getColorFilter();
-            if (drawable == icon.drawable && filter == icon.filter) return;
+            if (drawable == icon.drawable && filter == icon.filter || HeaderBlurController.isTitleWhite(filter)) return;
             // Not laid out yet: looked at on a later frame.
             if (drawable != null && (drawable.getBounds().isEmpty() || now < icon.retryAt)) return;
             if (filter != null && filter == icon.ours) {
@@ -205,20 +268,30 @@ public final class TopBarIcons {
         }
     }
 
-    /** Whether this part of a bar belongs to its title, in which case it keeps the text's color. */
-    private static boolean isTitle(View view, int id) {
+    /** Whether a list's child is a page of it: at least 4/5 of its width and height. */
+    static boolean fills(int width, int height, int listWidth, int listHeight) {
+        return width >= listWidth * 4 / 5 && height >= listHeight * 4 / 5;
+    }
+
+    /** What Instagram calls the view with {@code id}; empty for an id made in code. */
+    private static String name(View view, int id) {
         try {
-            return isTitle(view.getResources().getResourceEntryName(id));
+            return view.getResources().getResourceEntryName(id);
         } catch (Resources.NotFoundException e) {
-            // An id made in code.
-            return false;
+            return "";
         }
     }
 
+    /** Whether this part of a bar belongs to its title, in which case it keeps the text's color where that does. */
     static boolean isTitle(String name) {
         // The switcher holds the logo next to the title's texts and chevrons.
         return name.contains("chevron") && !name.equals("title_logo_chevron_container")
-                || name.contains("username") || name.contains("title_verified") || name.contains("title_not_verified");
+                || name.contains("username") || isBadge(name);
+    }
+
+    /** The check mark of a verified account, beside its name. */
+    static boolean isBadge(String name) {
+        return name.contains("title_verified") || name.contains("title_not_verified");
     }
 
     private static int kind(Drawable drawable, int color) {

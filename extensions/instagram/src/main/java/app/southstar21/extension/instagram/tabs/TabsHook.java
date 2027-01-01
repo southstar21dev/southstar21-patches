@@ -6,13 +6,15 @@ import java.util.ArrayList;
 import java.util.List;
 
 import app.southstar21.extension.instagram.InstagramHooks;
+import app.southstar21.extension.instagram.liquidglass.LiquidGlassNavBarPatch;
 import app.southstar21.extension.instagram.navbuttons.HideNavigationButtonsPatch;
 import app.southstar21.extension.instagram.Health;
 
 /**
  * Removes tabs from the bottom bar. Instagram builds the bar, and the pages you can swipe
  * between, from one list of IgTab enum constants (FEED, SEARCH, CLIPS, DIRECT, PROFILE, ...),
- * which the patches filter here. Home and Profile are never removed.
+ * which the patches filter here. Home and Profile are never removed. Search goes to the end while the
+ * navigation bar has it on its own there.
  */
 public final class TabsHook {
     /** Where it records that it stopped working. */
@@ -40,11 +42,37 @@ public final class TabsHook {
                 if (!isHidden(tab)) kept.add(tab);
             }
             // Never leave Instagram without tabs.
-            return kept.isEmpty() ? tabs : kept;
+            if (kept.isEmpty()) return tabs;
+            if (searchLast()) moveLast(kept, "SEARCH");
+            return kept;
         } catch (Throwable t) {
             Log.e(InstagramHooks.TAG, "Failed to filter tabs", t);
             Health.report(TABS, t);
             return tabs;
+        }
+    }
+
+    private static Boolean searchLast;
+
+    /**
+     * Whether Search is the last tab: with "Search on its own" it stands past the others at the end of the
+     * bar, and swiping from page to page still came by it before Profile (#264). Decided once, so every
+     * list Instagram makes has the same order until it restarts.
+     */
+    private static boolean searchLast() {
+        if (searchLast == null) searchLast = LiquidGlassNavBarPatch.searchStandsApart();
+        return searchLast;
+    }
+
+    /** Moves the tab called {@code name} to the end of {@code tabs}, if it's there. */
+    static void moveLast(List<Object> tabs, String name) {
+        for (int i = 0; i < tabs.size() - 1; i++) {
+            Object tab = tabs.get(i);
+            if (tab instanceof Enum && name.equals(((Enum<?>) tab).name())) {
+                tabs.remove(i);
+                tabs.add(tab);
+                return;
+            }
         }
     }
 

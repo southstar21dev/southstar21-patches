@@ -109,6 +109,8 @@ final class ReelButtonsGlass {
         View v = video == null ? null : video.get();
         if (v == null) return;
         canvas.translate(videoX, videoY);
+        float by = ReelsBlur.grownBy(v);
+        if (by != 1f) canvas.scale(by, by);
         ReelsBlur.drawVideoLayers(canvas, v);
     }
 

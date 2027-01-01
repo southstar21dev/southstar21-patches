@@ -460,8 +460,11 @@ final class GlassSeekBar extends GuardedDrawable {
             rc.drawColor(Color.BLACK);
             int save = rc.save();
             rc.translate(videoX - nodeLeft, videoY - nodeTop);
-            if (video != null) ReelsBlur.drawVideoLayers(rc, video);
-            else picture.accept(rc);
+            if (video != null) {
+                float by = ReelsBlur.grownBy(video);
+                if (by != 1f) rc.scale(by, by);
+                ReelsBlur.drawVideoLayers(rc, video);
+            } else picture.accept(rc);
             rc.restoreToCount(save);
             // The strip under the lens, magnified with the video.
             rc.translate(-nodeLeft, -nodeTop);
